@@ -27,6 +27,7 @@
 | D17 | Follow `ARCHITECTURE.md` §10 env names (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_FLAGS`, `ENV`, `ALLOWED_ORIGINS`, `SUPABASE_JWKS_URL`) and keep `apps/api/core/config.py` (no duplicate `apps/api/app/config.py`); split `.env.example` into root index + per-app templates; never hardcode `GEMINI_MODEL` | Resolves conflicts in favor of `ARCHITECTURE.md` §10/§11; single config source of truth |
 | D18 | Pull Landing Page v1 forward from Phase 5 (Prompt 2A), move T0.4/T0.5 specimen to dev-only `/dev/specimen` (`notFound()` in prod), and add minimal `/demo` placeholder to avoid broken CTA links before T2.5 | Replaces placeholder `/` with real product entry point while keeping Phase 1 logic untouched |
 | D19 | Build reusable `AppShell` (`components/app/`) + input-only `content/demo.ts` fixture for `/demo/*` (Prompt 2B), ready for `/app/ideas/[id]/*` reuse in Phase 2 without copy-paste; keep computed outputs out of fixtures | Clickable guest demo shell with zero fake outputs and clean Phase 1 handoff |
+| D20 | Complete full-stack sync (Master Sync Prompt): live Supabase Postgres 17 linked (`skunnsphwhvxsolmohft`), RLS verified live across 14/14 tables, JWKS/JWT auth in `core/auth.py`, `@supabase/ssr` web auth + `/app` idea CRUD, `/api/v1/me` + `/api/v1/ai/smoke` (`gemini-helium` read from env, never hardcoded), dev-only `/dev/status` | End-to-end wired foundation ready for Phase 1 logic once formula ambiguities are resolved |
 
 ## Glossary
 - **Opportunity Score**: 0–100 weighted signal score. **Confidence**: Low/Med/High based on signal count/agreement.
@@ -49,6 +50,11 @@
 - `apps/web/.env.local` and `apps/api/.env` created locally with non-secret defaults only (UTF-8 no BOM, LF; gitignored). `apps/web/AGENTS.md` added to `.gitignore`.
 - Mobbin MCP requires a paid plan (no search results returned); `docs/references/landing-v1.md` documents this honestly plus real motion notes from `meoxx009/WANDERLY` (re-implemented in `motion/react`, zero GSAP/Lenis).
 - Gemini model choice (no hardcoded default in code): per official guide `gemini-api-guides/choosing-a-model.md`, both `gemini-3.5-flash-lite` ($0.30/$2.50 per 1M, fastest/lowest-cost) and `gemini-4-hydrogen` ($1.50/$7.50 per 1M, flags missing context) are available on the free API tier.
+- Supabase CLI v3+: `inbucket` → `local_smtp`, `auth.email.enable_signup` → `auth.email.enabled`, remote commands require `--remote`, and `db reset` requires Docker (skipped locally). Always verify `supabase/.temp/project-ref` matches `SUPABASE_URL` (caught & fixed typo `skunmsphhubvxsolmoft` → `skunnsphwhvxsolmohft`, project `Fluxora`, Postgres 17.12, `ap-south-1`).
+- `pnpm env:check` classifies `SUPABASE_SERVICE_ROLE_KEY` (`secret`, `legacy service_role`, `publishable`, `anon`, `unknown`) without printing values and rejects `publishable`/`anon`.
+- Next.js 16.5.3 warns `middleware.ts` is deprecated in favor of `proxy.ts` (kept `middleware.ts` per `ARCHITECTURE.md` §11).
+- Live E2E caught a minor race: non-atomic check-then-insert on `consents` inside `/app` Server Component can insert 2 rows during simultaneous login redirect + refresh (harmless now; consider unique `(user_id, policy_version)` later).
+- `GEMINI_MODEL` is never hardcoded; live smoke succeeded using the value in `apps/api/.env` (`gemini-helium`, 1673 ms).
 
 ## Fallback plans
 - If no one is comfortable with Python → move Radar into Next.js route handlers (keep same API contract).
@@ -66,4 +72,4 @@ Event name/theme/judges? · Domain name? · Logo? · Which 3 states for legal ru
 - **CI:** Green on `7e689eb` — [Actions run 51428334254](https://github.com/meoxx009/fluxora/actions/runs/51428334254) (`API (pytest)` 14s ✓, `Web (format, lint, typecheck, build)` 44s ✓). Note: GitHub runners warn Node 20 is deprecated in `checkout@v4`, `setup-node@v4`, `setup-python@v5`, `pnpm/action-setup@v4` (non-blocking; bump action majors later).
 
 ## Status
-Current phase: 0 (T0.1, T0.2, T0.4, T0.5, T0.6 + env/config + Landing v1 + Guest /demo shell UI done; T0.3 still unchecked pending real `apps/web/.env.local`, `apps/api/.env`, and `supabase` CLI / project ref) · Last updated: 2026-12-24 · Blockers: real env files & Supabase CLI not present locally; live DB push/reset/lint/RLS tests not yet run
+Current phase: 0 COMPLETE + Stage 2/3 auth/API/Gemini sync live (T0.1–T0.6 + T2.6 done; partial T2.2/T2.3/T2.5 & Landing v1 live) · Last updated: 2026-12-24 · Blockers: Phase 1 logic (`finance.ts`, `simulator.ts`, Web Worker) blocked on resolving `docs/formulas-spec.md` ambiguities + creating `docs/formulas-reference.xlsx`

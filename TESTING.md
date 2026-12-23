@@ -52,6 +52,13 @@ cd apps/api
 ```
 It creates 2 temporary users, verifies JWKS/JWT acceptance + tamper/expiry rejection, checks all 8 user-owned tables, anon access, read-only `legal_rules`/`suppliers`, server-only `cache`/`waitlist`/`contact_messages`, and cleans up all temp rows/users in a `finally` block.
 
+### Running the live end-to-end auth + isolation Playwright test
+`apps/web/scripts/test-e2e-sync.mjs` auto-skips in CI when Supabase env vars are absent. Run against a running production build (`pnpm --filter @fluxora/web start -- -H 127.0.0.1 -p 3000`):
+```powershell
+pnpm --filter @fluxora/web test:e2e
+```
+Set `CAPTURE_SCREENSHOTS=1` to refresh `docs/screenshots/sync-v1-*.png`.
+
 ## 6. E2E (Playwright)
 1. **Guest demo:** landing → Try demo → Radar (sample) → Finance → Simulator (move slider, range changes) → Legal → Suppliers → Blueprint preview. No errors, no network dependency.
 2. **Auth:** signup (mock email) → onboarding → idea created → protected route access → logout → redirect to login.
