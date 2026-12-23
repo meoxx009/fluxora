@@ -16,8 +16,8 @@ Next.js · TypeScript · Tailwind · shadcn/ui · Motion · Recharts · FastAPI 
 ## Quick start
 ```bash
 git clone <repo> && cd fluxora
-cp .env.example apps/web/.env.local   # fill web values
-cp .env.example apps/api/.env         # fill api values
+cp apps/web/.env.example apps/web/.env.local   # fill web values
+cp apps/api/.env.example apps/api/.env         # fill api values
 # Web
 pnpm install && pnpm dev
 # API (new terminal)

@@ -53,6 +53,10 @@ Add a dependency only if it saves substantial time and is maintained. Record: na
 - `apps/web` (runtime, Radix UI primitives for accessible shadcn/ui base components): `@radix-ui/react-accordion@^1.3.6`, `@radix-ui/react-dialog@^1.3.6`, `@radix-ui/react-slot@^1.5.4`, `@radix-ui/react-switch@^1.4.6`, `@radix-ui/react-tabs@^1.2.6`, `@radix-ui/react-toast@^1.3.6` (tree-shakeable primitives; locked in `pnpm-lock.yaml`).
 - `apps/web` (dev, accessibility testing): `axe-core@^4.14.1`, `jsdom@^31.3.0`, `@playwright/test@^1.66.1`, `@axe-core/playwright@^4.14.1` (0 client bundle impact; Playwright uses system Chrome locally via `scripts/check-a11y.mjs`).
 
+### Installed baseline (Prompt 1 — env & config)
+- `apps/web` (runtime): `zod@^4.6.7` (public env schema validation in `lib/env.ts`; reused for forms in later phases).
+- `apps/web` (dev): `vitest@^5.1.2` (unit tests for `lib/env.ts` and upcoming Phase 1 logic; 0 client bundle impact).
+
 ## Rejected (for MVP)
 Streamlit (UI/perf limits) · microservices/queues/K8s (complexity) · GSAP + Framer together (bloat) ·
 Redux (overkill) · custom auth (risk) · live marketplace/payments (out of scope).

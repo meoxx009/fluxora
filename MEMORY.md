@@ -24,6 +24,7 @@
 | D14 | Pin `eslint@^9.39.5` and `typescript@^5.9.3` (instead of ESLint 10 / TS 7) | Satisfies `eslint-config-next@16.5.3` and plugin peer ranges with zero peer warnings |
 | D15 | Add FK `legal_progress.rule_id -> legal_rules(id) on delete cascade` and parent-`ideas` ownership check in RLS for all 5 idea-child tables | Stronger referential integrity and prevents cross-tenant attachment of child rows to another user's `idea_id` |
 | D16 | Use **Telli** as landing-page layout reference and **WANDERLY** as interaction/animation reference; bind shadcn/ui CSS vars directly to FLUXORA tokens in `globals.css` | Keeps all UI consistent with the approved 6-color palette and guides Phase 5 landing design |
+| D17 | Follow `ARCHITECTURE.md` §10 env names (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_FLAGS`, `ENV`, `ALLOWED_ORIGINS`, `SUPABASE_JWKS_URL`) and keep `apps/api/core/config.py` (no duplicate `apps/api/app/config.py`); split `.env.example` into root index + per-app templates; never hardcode `GEMINI_MODEL` | Resolves conflicts in favor of `ARCHITECTURE.md` §10/§11; single config source of truth |
 
 ## Glossary
 - **Opportunity Score**: 0–100 weighted signal score. **Confidence**: Low/Med/High based on signal count/agreement.
@@ -41,6 +42,9 @@
 - Starlette 1.11.2 logs a deprecation warning recommending `httpx2` for `TestClient` (not a one-line `httpx` version bump); keep `httpx` per `TECH_STACK.md` unless Starlette drops support.
 - Windows `core.autocrlf=true` converts checked-out files to CRLF and breaks `prettier --check .` on fresh clones → fixed via `.gitattributes` (`* text=auto eol=lf`).
 - Real-browser contrast/a11y check (reusable in T6.2): run `A11Y_URL=http://127.0.0.1:3000/ pnpm --filter @fluxora/web test:a11y` (Playwright + `@axe-core/playwright` against a running production build; see `TESTING.md` §4). jsdom misses CSS cascade/tints and produces false `incomplete` flags.
+- `next dev` (Next.js 16.5.3) auto-generates `apps/web/AGENTS.md` unless `agentRules: false` is set in `next.config.ts`; do not commit it accidentally.
+- Per-app env templates live at `apps/web/.env.example` and `apps/api/.env.example` (root `.env.example` is an index only). Run `pnpm test:env` to block forbidden `NEXT_PUBLIC_*` secret names (`SERVICE_ROLE`, `SECRET`, `GEMINI`).
+- Gemini model choice (no hardcoded default in code): per official guide `gemini-api-guides/choosing-a-model.md`, both `gemini-3.5-flash-lite` ($0.30/$2.50 per 1M, fastest/lowest-cost) and `gemini-4-hydrogen` ($1.50/$7.50 per 1M, flags missing context) are available on the free API tier.
 
 ## Fallback plans
 - If no one is comfortable with Python → move Radar into Next.js route handlers (keep same API contract).
@@ -58,4 +62,4 @@ Event name/theme/judges? · Domain name? · Logo? · Which 3 states for legal ru
 - **CI:** Green on `7e689eb` — [Actions run 51428334254](https://github.com/meoxx009/fluxora/actions/runs/51428334254) (`API (pytest)` 14s ✓, `Web (format, lint, typecheck, build)` 44s ✓). Note: GitHub runners warn Node 20 is deprecated in `checkout@v4`, `setup-node@v4`, `setup-python@v5`, `pnpm/action-setup@v4` (non-blocking; bump action majors later).
 
 ## Status
-Current phase: 0 (T0.1, T0.2, T0.4, T0.5, T0.6 done & pushed; T0.3 local SQL/RLS ready, awaiting Supabase project/CLI) · Last updated: 2026-12-24 · Blockers: T0.3 live DB validation pending user Supabase env values
+Current phase: 0 (T0.1, T0.2, T0.4, T0.5, T0.6 + env/config validation done; T0.3 still unchecked pending real `apps/web/.env.local`, `apps/api/.env`, and `supabase` CLI / project ref) · Last updated: 2026-12-24 · Blockers: real env files & Supabase CLI not present locally; live DB push/reset/lint/RLS tests not yet run
