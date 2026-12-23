@@ -16,7 +16,7 @@
 | D6 | Legal = rule-based JSON with official links, AI only explains | Accuracy, trust |
 | D7 | Suppliers = curated shortlist, no verification claims | Honesty, feasibility |
 | D8 | Guest `/demo` mode always works offline from APIs | Demo reliability |
-| D9 | Web palette: Linen, Cotton, Powder Blue #A8C9C8, Ice Silver, Taupe, Black Hole | Final brand palette |
+| D9 | Web palette: Linen, Cotton, Powder Blue #A8C9C8, Ice Silver, Taupe, Black Hole (linen/cotton re-toned to Soft Ivory `#FAF8F3` / Warm Ivory `#F2ECDF` in D21) | Final brand palette |
 | D10 | Fonts: Sora (display), Inter (body), Space Grotesk (numbers/labels) | Modern techy, readable |
 | D11 | Worst/Best shown as P10/P90, never as absolute extremes | Statistical honesty |
 | D12 | No fake social proof on landing | Credibility with experts |
@@ -28,6 +28,7 @@
 | D18 | Pull Landing Page v1 forward from Phase 5 (Prompt 2A), move T0.4/T0.5 specimen to dev-only `/dev/specimen` (`notFound()` in prod), and add minimal `/demo` placeholder to avoid broken CTA links before T2.5 | Replaces placeholder `/` with real product entry point while keeping Phase 1 logic untouched |
 | D19 | Build reusable `AppShell` (`components/app/`) + input-only `content/demo.ts` fixture for `/demo/*` (Prompt 2B), ready for `/app/ideas/[id]/*` reuse in Phase 2 without copy-paste; keep computed outputs out of fixtures | Clickable guest demo shell with zero fake outputs and clean Phase 1 handoff |
 | D20 | Complete full-stack sync (Master Sync Prompt): live Supabase Postgres 17 linked (`skunnsphwhvxsolmohft`), RLS verified live across 14/14 tables, JWKS/JWT auth in `core/auth.py`, `@supabase/ssr` web auth + `/app` idea CRUD, `/api/v1/me` + `/api/v1/ai/smoke` (`gemini-helium` read from env, never hardcoded), dev-only `/dev/status` | End-to-end wired foundation ready for Phase 1 logic once formula ambiguities are resolved |
+| D21 | Background re-toned from yellow Linen (`#FAF3E1`) / Cotton (`#F5E7C6`) to Soft Ivory (`#FAF8F3`, `SURFACE_BASE`) / Warm Ivory (`#F2ECDF`, `SURFACE_ALT`); variable/class names kept (`--color-linen`, `--color-cotton`); added derived `--color-card-border: rgba(34,34,34,0.12)` for crisp white-card and pill separation. _(Note: Prompt 4A referred to this as D20; numbered D21 because D20 was already assigned to the Master Sync Prompt.)_ PPT palette doc must follow. | Reason: yellow cast on previous backgrounds; cleaner editorial ivory surface rhythm |
 
 ## Glossary
 - **Opportunity Score**: 0–100 weighted signal score. **Confidence**: Low/Med/High based on signal count/agreement.

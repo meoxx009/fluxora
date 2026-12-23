@@ -3,7 +3,7 @@
 Tokens and components live in DESIGN_SYSTEM.md. This file defines WHAT each screen is.
 
 ## 1. Design concept
-"Calm intelligence." Warm, paper-like neutrals (Linen/Cotton) + cool Ice Silver + Powder Blue accents,
+"Calm intelligence." Warm, paper-like neutrals (Soft Ivory `#FAF8F3` / Warm Ivory `#F2ECDF`, token names `linen`/`cotton` kept for compatibility per D21; re-toned from yellow Linen/Cotton due to yellow cast) + cool Ice Silver + Powder Blue accents,
 with Black Hole used for authority: primary buttons, dark sections, key numbers.
 The brand motif is an **orbit ring / black-hole accretion disc** (thin concentric rings, slow rotation)
 and a **tree-flow diagram** (nodes + elbow connectors) used for problem, workflow and results.
@@ -49,7 +49,7 @@ for patterns: Linear, Stripe, Vercel, Notion, Mercury, Ramp, Cal.com.
 
 ## 4. Landing page (section-by-section)
 Container max-width 1200px; section padding 96px desktop / 64px mobile; alternate backgrounds
-Linen → Cotton → Linen; Security section on Black Hole.
+Soft Ivory (`bg-linen`) → Warm Ivory (`bg-cotton`) → Soft Ivory (`bg-linen`); Security section on Black Hole. (Note: PPT palette doc must follow D21 ivory re-tone.)
 
 | # | Section | Layout | Content | Animation |
 |---|---|---|---|---|

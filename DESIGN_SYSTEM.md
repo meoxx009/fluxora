@@ -3,36 +3,41 @@
 ## 1. Color palette (brand)
 | Name | HEX | Role |
 |---|---|---|
-| Sustainable Linen | `#FAF3E1` | Page background |
-| Recycled Cotton | `#F5E7C6` | Alternate sections, warm cards |
+| Soft Ivory (`SURFACE_BASE`, token `--color-linen`) | `#FAF8F3` | Page background (re-toned from Sustainable Linen `#FAF3E1`, D21) |
+| Warm Ivory (`SURFACE_ALT`, token `--color-cotton`) | `#F2ECDF` | Alternate sections, warm cards (re-toned from Recycled Cotton `#F5E7C6`, D21) |
 | Powder Blue | `#A8C9C8` | Primary accent: highlights, chips, chart "best", icon backgrounds |
 | Ice Silver | `#DDE3E8` | Borders, inputs, dividers, cool panels |
 | Taupe | `#A28089` | Secondary accent: tags, illustrations, chart "worst" (large/graphic use only) |
 | Black Hole | `#222222` | Text, primary buttons, dark sections, key numbers |
 
 ### Derived tokens (added for usability; not in the brand list)
-| Token | HEX | Use |
+| Token | HEX / Value | Use |
 |---|---|---|
-| `ink-muted` | `#5C5A54` | Secondary text (≈6:1 on Linen) |
-| `surface-white` | `#FFFFFF` | Elevated cards/inputs on Linen (use sparingly) |
+| `ink-muted` | `#5C5A54` | Secondary text (6.50:1 on Soft Ivory, 5.86:1 on Warm Ivory, 6.90:1 on White) |
+| `surface-white` | `#FFFFFF` | Elevated cards/inputs on Soft Ivory (always pair with `card-border` and/or shadow) |
+| `card-border` | `rgba(34, 34, 34, 0.12)` | Subtle low-opacity Black Hole hairline so white cards & ivory pills stay distinct on `#FAF8F3` / `#F2ECDF` |
 | `success` | `#4F7F6D` | Success status |
 | `warning` | `#B7791F` | Warning status |
 | `danger` | `#B3473F` | Error / destructive |
 
-### Contrast rules (WCAG 2.1 exact ratios, computed in T0.4)
-- Black Hole `#222222` on Linen `#FAF3E1`: **14.37:1 (AAA)** ✅
-- Black Hole `#222222` on Cotton `#F5E7C6`: **12.98:1 (AAA)** ✅
-- Black Hole `#222222` on Powder Blue `#A8C9C8`: **8.98:1 (AAA)** ✅
-- Black Hole `#222222` on Ice Silver `#DDE3E8`: **12.29:1 (AAA)** ✅
-- Black Hole `#222222` on White `#FFFFFF`: **15.91:1 (AAA)** ✅
-- Linen `#FAF3E1` on Black Hole `#222222`: **14.37:1 (AAA)** ✅ (dark sections)
-- Powder Blue `#A8C9C8` on Black Hole `#222222`: **8.98:1 (AAA)** ✅ (dark-section accents)
-- `ink-muted` `#5C5A54` on Linen `#FAF3E1`: **6.23:1 (AA)** ✅ · on Cotton `#F5E7C6`: **5.62:1 (AA)** ✅ · on White: **6.90:1 (AA)** ✅
+### Contrast table (WCAG 2.1 exact ratios, recomputed in Prompt 4A)
+| Foreground | On `SURFACE_BASE` (`#FAF8F3`) | On `SURFACE_ALT` (`#F2ECDF`) | On White (`#FFFFFF`) | Usage rule |
+|---|---|---|---|---|
+| Black Hole `#222222` | **14.99:1 (AAA)** ✅ | **13.52:1 (AAA)** ✅ | **15.91:1 (AAA)** ✅ | Primary text, headings, KPIs |
+| `ink-muted` `#5C5A54` | **6.50:1 (AA)** ✅ | **5.86:1 (AA)** ✅ | **6.90:1 (AA)** ✅ | Secondary/body text on all light surfaces |
+| `danger` `#B3473F` | **5.09:1 (AA)** ✅ | **4.59:1 (AA)** ✅ | **5.40:1 (AA)** ✅ | Error/destructive text & borders |
+| `success` `#4F7F6D` | **4.31:1 (AA-large/UI)** | **3.89:1 (AA-large/UI)** | **4.58:1 (AA)** ✅ | Icons/borders/outlines paired with `ink` text |
+| `warning` `#B7791F` | **3.43:1 (AA-large/UI)** | **3.09:1 (AA-large/UI)** | **3.64:1 (AA-large/UI)** | Icons/borders/accents paired with `ink` text (no orange/neon) |
+| Taupe `#A28089` | **3.31:1 (AA-large/UI)** | **2.98:1 (FAIL)** ❌ | **3.51:1 (AA-large/UI)** | Large text/icons/borders on `#FAF8F3`/`#FFFFFF` only; pair with `ink` text on `#F2ECDF` |
+| Powder Blue `#A8C9C8` | **1.67:1 (FAIL)** ❌ | **1.50:1 (FAIL)** ❌ | **1.77:1 (FAIL)** ❌ | Never use as text on light surfaces; fills/accents only |
+| Surface White `#FFFFFF` | **1.06:1** | **1.18:1** | — | White cards on ivory MUST use `card-border` + shadow |
+| Ice Silver `#DDE3E8` | **1.22:1** | **1.10:1** | **1.29:1** | Subtle dividers/cool panels only; prefer `card-border` for card/pill edges |
+
+Additional surface pairings:
+- Soft Ivory `#FAF8F3` on Black Hole `#222222`: **14.99:1 (AAA)** ✅ (dark sections, primary button text)
+- Warm Ivory `#F2ECDF` on Black Hole `#222222`: **13.52:1 (AAA)** ✅
+- Powder Blue `#A8C9C8` on Black Hole `#222222` (and Black Hole on Powder Blue): **8.98:1 (AAA)** ✅
 - Black Hole `#222222` on Taupe `#A28089` (and reverse): **4.53:1 (AA)** ✅
-- `danger` `#B3473F` on Linen: **4.88:1 (AA)** ✅ · on White: **5.40:1 (AA)** ✅
-- `success` `#4F7F6D` on Linen: **4.13:1 (AA-large)** — use for icons, borders, pill outlines paired with `ink` text
-- `warning` `#B7791F` on Linen: **3.29:1 (AA-large)** — use for icons, borders, accents paired with `ink` text (no orange/neon)
-- Taupe `#A28089` on Linen `#FAF3E1`: **3.17:1 (AA-large)** → large text (≥ 24px / 18.66px bold), icons, borders only ❌ not body text
 - White `#FFFFFF` on Powder Blue `#A8C9C8`: **1.77:1 (FAIL)** ❌ never
 - Charts must not rely on color alone: always add labels/markers/patterns.
 
@@ -63,7 +68,8 @@ Letter-spacing: Display −0.02em. Max line length 65–72ch. Format INR with `I
 Grid 12 cols desktop, 4 cols mobile, gap 24/16. Breakpoints: 360, 768, 1024, 1440.
 
 ## 5. Elevation & surfaces
-Cards: `bg-surface` or `bg-cotton`, 1px `ice` border, radius-lg, shadow-sm; hover shadow-md + translateY(-2px).
+Cards: `bg-surface` or `bg-cotton`, 1px `card-border` (`rgba(34,34,34,0.12)`), radius-lg, shadow-sm; hover shadow-md + translateY(-2px).
+Small `bg-cotton` elements (badges, pills, tabs track, warm boxes) MUST carry `border-card-border` or a semantic border so they remain clearly distinguishable on both `SURFACE_BASE` and `SURFACE_ALT`.
 Dark sections: `bg-ink`, subtle orbit-ring SVG at 8–12% opacity in Powder Blue.
 
 ## 6. Components
@@ -112,4 +118,4 @@ WCAG AA contrast, visible focus (2px ink ring), 44px touch targets, semantic lan
 
 ## 11. Dos & Don'ts
 ✅ Black Hole for key actions and numbers · generous whitespace · one accent per component.
-❌ White text on Powder Blue · Taupe body text · more than 2 accent colors in one component · gradients beyond a soft Linen→Cotton wash · custom colors outside tokens.
+❌ White text on Powder Blue · Taupe body text · more than 2 accent colors in one component · gradients beyond a soft Soft Ivory→Warm Ivory wash · custom colors outside tokens.
