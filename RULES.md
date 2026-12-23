@@ -44,6 +44,7 @@
 31. Rate-limit every public write endpoint.
 32. Collect minimal personal data. Settings must include "Delete my account and data".
 33. Never log emails, tokens, or business-idea text in server logs.
+34. Exclude `.env*` files from every `grep` / `Select-String` search. Only `pnpm env:check` may read `.env*` files (printing variable names, `SET`/`EMPTY`, and key type only).
 
 ## F. Definition of Done (per task)
 - Acceptance criteria in PRD/TASKS met · tests added/passing · lint + typecheck clean ·

@@ -29,6 +29,7 @@
 | D19 | Build reusable `AppShell` (`components/app/`) + input-only `content/demo.ts` fixture for `/demo/*` (Prompt 2B), ready for `/app/ideas/[id]/*` reuse in Phase 2 without copy-paste; keep computed outputs out of fixtures | Clickable guest demo shell with zero fake outputs and clean Phase 1 handoff |
 | D20 | Complete full-stack sync (Master Sync Prompt): live Supabase Postgres 17 linked (`skunnsphwhvxsolmohft`), RLS verified live across 14/14 tables, JWKS/JWT auth in `core/auth.py`, `@supabase/ssr` web auth + `/app` idea CRUD, `/api/v1/me` + `/api/v1/ai/smoke` (`gemini-helium` read from env, never hardcoded), dev-only `/dev/status` | End-to-end wired foundation ready for Phase 1 logic once formula ambiguities are resolved |
 | D21 | Background re-toned from yellow Linen (`#FAF3E1`) / Cotton (`#F5E7C6`) to Soft Ivory (`#FAF8F3`, `SURFACE_BASE`) / Warm Ivory (`#F2ECDF`, `SURFACE_ALT`); variable/class names kept (`--color-linen`, `--color-cotton`); added derived `--color-card-border: rgba(34,34,34,0.12)` for crisp white-card and pill separation. PPT palette doc must follow. | Reason: yellow cast on previous backgrounds; cleaner editorial ivory surface rhythm |
+| D22 | Explicit idempotent consent (Prompt 4C): pushed `003_consents_unique.sql` adding `UNIQUE (user_id, policy_version)` after dedup; replaced auto-insert on `/app` and metadata-fallback insert in `/auth/callback` with shared `recordConsent()` (`ON CONFLICT DO NOTHING`) + `ConsentGate` layout covering `/app` and all deep links. Ideas CRUD stays on Supabase + RLS (no FastAPI `/ideas` endpoints). | Prevents silent/unconsented writes and duplicate consent rows while preserving original `accepted_at` |
 
 ## Glossary
 - **Opportunity Score**: 0–100 weighted signal score. **Confidence**: Low/Med/High based on signal count/agreement.
@@ -54,8 +55,8 @@
 - Supabase CLI v3+: `inbucket` → `local_smtp`, `auth.email.enable_signup` → `auth.email.enabled`, remote commands require `--remote`, and `db reset` requires Docker (skipped locally). Always verify `supabase/.temp/project-ref` matches `SUPABASE_URL` (caught & fixed typo `skunmsphhubvxsolmoft` → `skunnsphwhvxsolmohft`, project `Fluxora`, Postgres 17.12, `ap-south-1`).
 - `pnpm env:check` classifies `SUPABASE_SERVICE_ROLE_KEY` (`secret`, `legacy service_role`, `publishable`, `anon`, `unknown`) without printing values and rejects `publishable`/`anon`.
 - Next.js 16.5.3 warns `middleware.ts` is deprecated in favor of `proxy.ts` (kept `middleware.ts` per `ARCHITECTURE.md` §11).
-- Live E2E caught a minor race: non-atomic check-then-insert on `consents` inside `/app` Server Component can insert 2 rows during simultaneous login redirect + refresh (harmless now; consider unique `(user_id, policy_version)` later).
 - `GEMINI_MODEL` is never hardcoded; live smoke succeeded using the value in `apps/api/.env` (`gemini-helium`, 1673 ms).
+- Exclude `.env*` files from every `grep` / `Select-String` command (`RULES.md` #34); only `pnpm env:check` may inspect them.
 
 ## Fallback plans
 - If no one is comfortable with Python → move Radar into Next.js route handlers (keep same API contract).

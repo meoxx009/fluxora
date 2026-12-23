@@ -55,9 +55,13 @@ function assert(cond, msg) {
   if (!cond) throw new Error(`E2E ASSERTION FAILED: ${msg}`);
 }
 
-async function createTempUser(label) {
+async function createTempUser(label, withConsentMeta = false) {
   const email = `fluxora-e2e-${label}-${crypto.randomUUID().slice(0, 8)}@example.invalid`;
   const password = `Fx!${crypto.randomBytes(16).toString("base64url")}`;
+  const metadata = { full_name: `E2E ${label}` };
+  if (withConsentMeta) {
+    metadata.consent_policy_version = "v1.0";
+  }
   const res = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
     method: "POST",
     headers: {
@@ -69,12 +73,37 @@ async function createTempUser(label) {
       email,
       password,
       email_confirm: true,
-      user_metadata: { full_name: `E2E ${label}`, consent_policy_version: "v1.0" },
+      user_metadata: metadata,
     }),
   });
   assert(res.ok, `Admin create user ${label} failed with HTTP ${res.status}`);
   const body = await res.json();
   return { id: body.id, email, password };
+}
+
+async function signInJwt(email, password) {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey: ANON_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  assert(res.ok, `Password sign-in failed with HTTP ${res.status}`);
+  const body = await res.json();
+  return body.access_token;
+}
+
+async function fetchUserConsents(userId, userJwt) {
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/consents?user_id=eq.${userId}&select=id,policy_version,accepted_at`,
+    {
+      headers: {
+        apikey: ANON_KEY,
+        Authorization: `Bearer ${userJwt}`,
+      },
+    },
+  );
+  assert(res.ok, `Fetch consents failed with HTTP ${res.status}`);
+  return res.json();
 }
 
 async function deleteTempUser(userId) {
@@ -144,13 +173,14 @@ try {
     await mobAuth.close();
   }
 
-  // Create temp users A and B (verified email so login works immediately without SMTP)
+  // Create temp users A and B WITHOUT pre-existing consent rows or consent metadata
   const userA = await createTempUser("a");
   createdIds.push(userA.id);
   const userB = await createTempUser("b");
   createdIds.push(userB.id);
+  const jwtA = await signInJwt(userA.email, userA.password);
 
-  // User A logs in via UI
+  // User A logs in via UI -> must see ConsentGate (0 rows before accepting)
   const ctxA = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const pA = await ctxA.newPage();
   await pA.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
@@ -159,21 +189,81 @@ try {
   await pA.getByRole("button", { name: "Log in" }).click();
   await pA.waitForURL(`${WEB_URL}/app`, { timeout: 15000 });
   await pA.waitForLoadState("networkidle");
-  console.log("[E2E] User A login -> /app: PASS");
+  await pA.getByRole("heading", { name: "Review and accept to continue" }).waitFor({
+    state: "visible",
+    timeout: 10000,
+  });
+  console.log("[E2E] User A login -> ConsentGate shown: PASS");
 
-  // Confirm consent row was created automatically on /app
-  const consentRes = await fetch(
-    `${SUPABASE_URL}/rest/v1/consents?user_id=eq.${userA.id}&select=id,policy_version`,
-    {
-      headers: {
-        apikey: SERVICE_KEY,
-        Authorization: `Bearer ${SERVICE_KEY}`,
-      },
-    },
+  // Run axe on ConsentGate (color-contrast ON)
+  await runAxe(pA, "/app (ConsentGate)");
+
+  // Verify 0 consent rows exist before acceptance (using User A's own JWT)
+  const beforeConsent = await fetchUserConsents(userA.id, jwtA);
+  assert(
+    beforeConsent.length === 0,
+    `Expected 0 consent rows before accept, got ${beforeConsent.length}`,
   );
-  const consents = await consentRes.json();
-  assert(Array.isArray(consents) && consents.length >= 1, "Consent row missing for user A");
-  console.log(`[E2E] User A consent row verified (count=${consents.length}): PASS`);
+  console.log(`[E2E] Before accept consent rows=${beforeConsent.length}: PASS`);
+
+  // Verify deep link is also gated and writes 0 rows
+  await pA.goto(`${WEB_URL}/app/ideas/00000000-0000-0000-0000-000000000001`, {
+    waitUntil: "networkidle",
+  });
+  assert(
+    await pA.getByRole("heading", { name: "Review and accept to continue" }).isVisible(),
+    "Deep link bypassed ConsentGate",
+  );
+  const afterDeepLink = await fetchUserConsents(userA.id, jwtA);
+  assert(afterDeepLink.length === 0, `Deep link created consent rows: ${afterDeepLink.length}`);
+  console.log(`[E2E] Deep link gated, consent rows=${afterDeepLink.length}: PASS`);
+
+  // Submitting without ticking checkbox shows inline error and keeps 0 rows
+  await pA.goto(`${WEB_URL}/app`, { waitUntil: "networkidle" });
+  await pA.getByRole("button", { name: "Continue" }).click();
+  await pA.getByText("Please accept the Privacy Policy and Terms to continue.").waitFor({
+    state: "visible",
+  });
+  assert(
+    (await fetchUserConsents(userA.id, jwtA)).length === 0,
+    "Unchecked submit inserted consent",
+  );
+
+  // Tick checkbox and accept consent -> enters /app workspace with exactly 1 row
+  await pA.getByRole("checkbox").check();
+  await pA.getByRole("button", { name: "Continue" }).click();
+  await pA.getByRole("button", { name: "New idea" }).waitFor({ state: "visible", timeout: 10000 });
+
+  const afterAccept = await fetchUserConsents(userA.id, jwtA);
+  assert(
+    afterAccept.length === 1,
+    `Expected 1 consent row after accept, got ${afterAccept.length}`,
+  );
+  const firstAcceptedAt = afterAccept[0].accepted_at;
+  console.log(`[E2E] After explicit accept consent rows=${afterAccept.length}: PASS`);
+
+  // Confirm duplicate sequential + concurrent upserts with User A's JWT keep count == 1 & original accepted_at
+  const doUpsert = () =>
+    fetch(`${SUPABASE_URL}/rest/v1/consents?on_conflict=user_id,policy_version`, {
+      method: "POST",
+      headers: {
+        apikey: ANON_KEY,
+        Authorization: `Bearer ${jwtA}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=ignore-duplicates,return=minimal",
+      },
+      body: JSON.stringify({ user_id: userA.id, policy_version: "v1.0" }),
+    });
+  await doUpsert();
+  await Promise.all([doUpsert(), doUpsert(), doUpsert()]);
+  const afterDuplicates = await fetchUserConsents(userA.id, jwtA);
+  assert(
+    afterDuplicates.length === 1 && afterDuplicates[0].accepted_at === firstAcceptedAt,
+    `Duplicate upsert mutated consents: count=${afterDuplicates.length}`,
+  );
+  console.log(
+    `[E2E] After duplicate+concurrent upserts consent rows=${afterDuplicates.length}, accepted_at unchanged: PASS`,
+  );
 
   // Create an idea in UI
   const ideaTitle = "E2E Spice Tea Brand";
@@ -241,7 +331,7 @@ try {
   console.log("[E2E] Logout + protected redirect: PASS");
   await ctxA.close();
 
-  // User B logs in and verifies A's idea is invisible (list + direct URL)
+  // User B logs in, accepts consent, and verifies A's idea is invisible (list + direct URL)
   const ctxB = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const pB = await ctxB.newPage();
   await pB.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
@@ -250,6 +340,9 @@ try {
   await pB.getByRole("button", { name: "Log in" }).click();
   await pB.waitForURL(`${WEB_URL}/app`, { timeout: 15000 });
   await pB.waitForLoadState("networkidle");
+  await pB.getByRole("checkbox").check();
+  await pB.getByRole("button", { name: "Continue" }).click();
+  await pB.getByRole("button", { name: "New idea" }).waitFor({ state: "visible", timeout: 10000 });
 
   assert((await pB.getByText(ideaTitle).count()) === 0, "User B saw User A's idea in /app!");
   const directRes = await pB.goto(ideaUrl, { waitUntil: "networkidle" });

@@ -8,6 +8,7 @@ Never prints any keys, tokens, emails, or URLs.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
@@ -15,12 +16,14 @@ import secrets
 from typing import Any
 import uuid
 
+from fastapi.testclient import TestClient
 import httpx
 import jwt
 import pytest
 
 from core.auth import verify_supabase_jwt
 from core.config import Settings
+from main import create_app
 
 API_ROOT = Path(__file__).resolve().parents[2]
 WEB_ENV_PATH = API_ROOT.parent / "web" / ".env.local"
@@ -174,6 +177,97 @@ def test_rls_isolation_jwks_and_jwt_verification() -> None:
             with pytest.raises(Exception):
                 verify_supabase_jwt(expired_hs, settings)
             print("[JWT] Expired token rejected: OK")
+
+            # 4C: Prove /api/v1/me returns only the verified caller's own id and email
+            api_app = create_app(settings=settings, enforce_config=False)
+            with TestClient(api_app) as api_client:
+                me_a = api_client.get("/api/v1/me", headers={"Authorization": f"Bearer {jwt_a}"})
+                me_b = api_client.get("/api/v1/me", headers={"Authorization": f"Bearer {jwt_b}"})
+                assert me_a.status_code == 200 and me_b.status_code == 200
+                body_a = me_a.json()
+                body_b = me_b.json()
+                assert set(body_a.keys()) == {"id", "email"}
+                assert body_a["id"] == uid_a and body_a["email"] == email_a
+                assert body_b["id"] == uid_b and body_b["email"] == email_b
+                print("[API] /api/v1/me returns caller-only id & email for A and B: OK")
+
+            # 4C: Prove idempotent consent upsert (sequential + concurrent) keeps exactly 1 row & original accepted_at
+            def _upsert_consent_a() -> int:
+                with httpx.Client(timeout=15.0) as c:
+                    res = c.post(
+                        f"{base}/rest/v1/consents?on_conflict=user_id,policy_version",
+                        headers=_headers(
+                            anon,
+                            jwt_a,
+                            prefer="resolution=ignore-duplicates,return=minimal",
+                        ),
+                        json={"user_id": uid_a, "policy_version": "v1.0"},
+                    )
+                    return res.status_code
+
+            s1 = _upsert_consent_a()
+            assert s1 in {200, 201, 204}
+            first_rows = client.get(
+                f"{base}/rest/v1/consents?user_id=eq.{uid_a}&policy_version=eq.v1.0&select=id,accepted_at",
+                headers=_headers(anon, jwt_a),
+            ).json()
+            assert len(first_rows) == 1
+            original_accepted_at = first_rows[0]["accepted_at"]
+
+            # Second sequential upsert
+            s2 = _upsert_consent_a()
+            assert s2 in {200, 201, 204}
+            # 5 concurrent upserts
+            with ThreadPoolExecutor(max_workers=5) as pool:
+                concurrent_statuses = list(pool.map(lambda _: _upsert_consent_a(), range(5)))
+            assert all(code in {200, 201, 204} for code in concurrent_statuses)
+
+            after_rows = client.get(
+                f"{base}/rest/v1/consents?user_id=eq.{uid_a}&policy_version=eq.v1.0&select=id,accepted_at",
+                headers=_headers(anon, jwt_a),
+            ).json()
+            print(
+                f"[CONSENT] after 2 sequential + 5 concurrent upserts: rows={len(after_rows)}, accepted_at_unchanged={after_rows[0]['accepted_at'] == original_accepted_at}"
+            )
+            assert len(after_rows) == 1
+            assert after_rows[0]["accepted_at"] == original_accepted_at
+
+            # 4C: Explicit idea ownership check via Supabase REST (A owns idea, B attempts list/get/update/delete)
+            res_idea_a = client.post(
+                f"{base}/rest/v1/ideas",
+                headers=_headers(anon, jwt_a, prefer="return=representation"),
+                json={
+                    "user_id": uid_a,
+                    "title": "A private idea",
+                    "business_type": "perfume",
+                    "city": "Jaipur",
+                    "budget_inr": 200000,
+                },
+            )
+            assert res_idea_a.status_code in {200, 201}
+            idea_a_id = res_idea_a.json()[0]["id"]
+            b_list = client.get(f"{base}/rest/v1/ideas?select=id", headers=_headers(anon, jwt_b))
+            b_get = client.get(
+                f"{base}/rest/v1/ideas?id=eq.{idea_a_id}",
+                headers=_headers(anon, jwt_b),
+            )
+            b_upd = client.patch(
+                f"{base}/rest/v1/ideas?id=eq.{idea_a_id}",
+                headers=_headers(anon, jwt_b, prefer="return=representation"),
+                json={"title": "B overwrite"},
+            )
+            b_del = client.delete(
+                f"{base}/rest/v1/ideas?id=eq.{idea_a_id}",
+                headers=_headers(anon, jwt_b, prefer="return=representation"),
+            )
+            b_list_rows = len(b_list.json()) if b_list.status_code == 200 else 0
+            b_get_rows = len(b_get.json()) if b_get.status_code == 200 else 0
+            b_upd_rows = len(b_upd.json()) if b_upd.status_code == 200 else 0
+            b_del_rows = len(b_del.json()) if b_del.status_code == 200 else 0
+            print(
+                f"[IDEAS-REST] B vs A's idea: list={b_list_rows}, get={b_get_rows}, update={b_upd_rows}, delete={b_del_rows}"
+            )
+            assert (b_list_rows, b_get_rows, b_upd_rows, b_del_rows) == (0, 0, 0, 0)
 
             # Seed one temp legal_rule & supplier via service role for FK + read-only tests
             r_seed = client.post(
