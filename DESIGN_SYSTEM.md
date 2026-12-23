@@ -39,6 +39,7 @@ Additional surface pairings:
 - Powder Blue `#A8C9C8` on Black Hole `#222222` (and Black Hole on Powder Blue): **8.98:1 (AAA)** ✅
 - Black Hole `#222222` on Taupe `#A28089` (and reverse): **4.53:1 (AA)** ✅
 - White `#FFFFFF` on Powder Blue `#A8C9C8`: **1.77:1 (FAIL)** ❌ never
+- **Small-text contrast guard (automated):** Do NOT use `text-taupe`, `text-warning`, or `text-success` for small text (`< 18px` regular / `< 14px` bold) — keep text in Black Hole `#222222` or `ink-muted` `#5C5A54` and use colored tokens only for icons, dots, borders, or background tints. Enforced by `apps/web/lib/contrast-guard.test.ts` (requires an explicit `contrast-ok: <reason>` comment for any large-text exemption).
 - Charts must not rely on color alone: always add labels/markers/patterns.
 
 ## 2. CSS tokens (implemented in `apps/web/styles/globals.css`, Tailwind v4)
