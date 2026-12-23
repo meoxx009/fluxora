@@ -11,6 +11,11 @@ Feel: premium fintech/SaaS, editorial, lots of whitespace, rounded cards, soft s
 Not: neon, glassmorphism overload, stock-photo clutter, fake social proof.
 
 ## 2. Reference patterns (verify on Mobbin; save notes to docs/references/<screen>.md)
+**Primary project references (confirmed in T0.4):**
+- **Telli** — landing-page layout reference (section pacing, visual hierarchy, editorial whitespace).
+- **WANDERLY** — interaction and animation reference (calm, purposeful motion timing and transitions; all implemented strictly with `motion/react` + `prefers-reduced-motion` fallbacks).
+- Specific reference notes will be captured in `docs/references/` before building the Phase 5 landing page.
+
 | Screen | Pattern to look for | Borrow (idea, not pixels) |
 |---|---|---|
 | Landing hero | Bold headline + interactive product preview | Product visible above the fold |

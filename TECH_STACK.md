@@ -45,6 +45,10 @@ Add a dependency only if it saves substantial time and is maintained. Record: na
 - No new npm or pip dependencies added (config validation uses Python stdlib `tomllib`).
 - Database config: `supabase/config.toml` targeting PostgreSQL major version `15` (Supabase CLI not yet installed locally; Docker Desktop installed but daemon stopped).
 
+### Installed baseline (T0.4)
+- No new npm or pip dependencies added.
+- Fonts configured via built-in `next/font/google` in `apps/web/app/layout.tsx`: `Sora` (600, 700), `Inter` (400, 500, 600), `Space_Grotesk` (500, 600, 700) with `display: "swap"` and CSS variables `--font-sora`, `--font-inter`, `--font-space-grotesk`.
+
 ## Rejected (for MVP)
 Streamlit (UI/perf limits) · microservices/queues/K8s (complexity) · GSAP + Framer together (bloat) ·
 Redux (overkill) · custom auth (risk) · live marketplace/payments (out of scope).

@@ -23,6 +23,7 @@
 | D13 | Standardize API endpoints under `/api/v1/*`; keep `GET /health` unversioned | Resolves ARCHITECTURE.md §4/§5 mismatch; simple uptime pings |
 | D14 | Pin `eslint@^9.39.5` and `typescript@^5.9.3` (instead of ESLint 10 / TS 7) | Satisfies `eslint-config-next@16.5.3` and plugin peer ranges with zero peer warnings |
 | D15 | Add FK `legal_progress.rule_id -> legal_rules(id) on delete cascade` and parent-`ideas` ownership check in RLS for all 5 idea-child tables | Stronger referential integrity and prevents cross-tenant attachment of child rows to another user's `idea_id` |
+| D16 | Use **Telli** as landing-page layout reference and **WANDERLY** as interaction/animation reference; bind shadcn/ui CSS vars directly to FLUXORA tokens in `globals.css` | Keeps all UI consistent with the approved 6-color palette and guides Phase 5 landing design |
 
 ## Glossary
 - **Opportunity Score**: 0–100 weighted signal score. **Confidence**: Low/Med/High based on signal count/agreement.

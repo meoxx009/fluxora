@@ -2,3 +2,310 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+
+/* ============================================================================
+ * FLUXORA Design Tokens (single source of truth — DESIGN_SYSTEM.md)
+ * Approved 6-color brand palette:
+ *   Sustainable Linen #FAF3E1 · Recycled Cotton #F5E7C6 · Powder Blue #A8C9C8
+ *   Ice Silver #DDE3E8 · Taupe #A28089 · Black Hole #222222
+ * Derived utility tokens are strictly for accessibility, elevated surfaces,
+ * and semantic status feedback (no orange, no neon).
+ * ============================================================================ */
+
+:root {
+  /* Core brand palette */
+  --color-linen: #faf3e1;
+  --color-cotton: #f5e7c6;
+  --color-powder: #a8c9c8;
+  --color-ice: #dde3e8;
+  --color-taupe: #a28089;
+  --color-ink: #222222;
+
+  /* Derived functional tokens (DESIGN_SYSTEM.md §1) */
+  --color-ink-muted: #5c5a54;
+  --color-surface: #ffffff;
+  --color-success: #4f7f6d;
+  --color-warning: #b7791f;
+  --color-danger: #b3473f;
+
+  /* Semantic role tokens */
+  --color-bg: var(--color-linen);
+  --color-bg-alt: var(--color-cotton);
+  --color-surface-elevated: var(--color-surface);
+  --color-surface-warm: var(--color-cotton);
+  --color-surface-inverse: var(--color-ink);
+  --color-text: var(--color-ink);
+  --color-text-muted: var(--color-ink-muted);
+  --color-text-inverse: var(--color-linen);
+  --color-border: var(--color-ice);
+  --color-primary: var(--color-ink);
+  --color-primary-fg: var(--color-linen);
+  --color-secondary: var(--color-powder);
+  --color-secondary-fg: var(--color-ink);
+  --color-accent: var(--color-powder);
+  --color-accent-alt: var(--color-taupe);
+
+  /* Layout containers */
+  --container-marketing: 1200px;
+  --container-app: 1400px;
+
+  /* Spacing scale (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+
+  /* Border radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+  --radius: var(--radius-md);
+
+  /* Elevation shadows (tinted with Black Hole rgba(34, 34, 34)) */
+  --shadow-sm: 0 1px 2px rgba(34, 34, 34, 0.06);
+  --shadow-md: 0 6px 20px rgba(34, 34, 34, 0.08);
+  --shadow-lg: 0 18px 50px rgba(34, 34, 34, 0.12);
+
+  /* Motion & transitions */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-base: 250ms;
+  --dur-slow: 400ms;
+  --dur-stagger: 60ms;
+
+  /* shadcn/ui semantic mappings (all bound to FLUXORA tokens) */
+  --background: var(--color-bg);
+  --foreground: var(--color-text);
+  --card: var(--color-surface-elevated);
+  --card-foreground: var(--color-text);
+  --popover: var(--color-surface-elevated);
+  --popover-foreground: var(--color-text);
+  --primary: var(--color-primary);
+  --primary-foreground: var(--color-primary-fg);
+  --secondary: var(--color-secondary);
+  --secondary-foreground: var(--color-secondary-fg);
+  --muted: var(--color-bg-alt);
+  --muted-foreground: var(--color-text-muted);
+  --accent: var(--color-accent);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-danger);
+  --destructive-foreground: var(--color-linen);
+  --border: var(--color-border);
+  --input: var(--color-border);
+  --ring: var(--color-ink);
+}
+
+@theme inline {
+  /* Brand & derived colors */
+  --color-linen: var(--color-linen);
+  --color-cotton: var(--color-cotton);
+  --color-powder: var(--color-powder);
+  --color-ice: var(--color-ice);
+  --color-taupe: var(--color-taupe);
+  --color-ink: var(--color-ink);
+  --color-ink-muted: var(--color-ink-muted);
+  --color-surface: var(--color-surface);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-danger: var(--color-danger);
+
+  /* Semantic roles */
+  --color-bg: var(--color-bg);
+  --color-bg-alt: var(--color-bg-alt);
+  --color-surface-elevated: var(--color-surface-elevated);
+  --color-surface-warm: var(--color-surface-warm);
+  --color-surface-inverse: var(--color-surface-inverse);
+  --color-text: var(--color-text);
+  --color-text-muted: var(--color-text-muted);
+  --color-text-inverse: var(--color-text-inverse);
+  --color-border-token: var(--color-border);
+
+  /* shadcn/ui theme bridge */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Typography */
+  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono-num: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-body);
+
+  /* Border radius */
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-pill: var(--radius-pill);
+
+  /* Shadows */
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  /* Motion */
+  --ease-out: var(--ease-out);
+  --duration-fast: var(--dur-fast);
+  --duration-base: var(--dur-base);
+  --duration-slow: var(--dur-slow);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--color-border);
+  }
+
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 26px;
+    min-height: 100vh;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    color: var(--color-text);
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Typography scale utilities (DESIGN_SYSTEM.md §3) */
+@layer components {
+  .type-display {
+    font-family: var(--font-display);
+    font-size: clamp(2.5rem, 5vw + 1rem, 4rem);
+    line-height: 1.06;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .type-h1 {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 3vw + 1rem, 3rem);
+    line-height: 1.08;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  .type-h2 {
+    font-family: var(--font-display);
+    font-size: clamp(1.625rem, 2vw + 0.875rem, 2.25rem);
+    line-height: 1.17;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .type-h3 {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.25;
+    font-weight: 600;
+  }
+
+  .type-body-lg {
+    font-family: var(--font-body);
+    font-size: 1.125rem;
+    line-height: 1.56;
+    font-weight: 400;
+  }
+
+  .type-body {
+    font-family: var(--font-body);
+    font-size: 1rem;
+    line-height: 1.625;
+    font-weight: 400;
+  }
+
+  .type-small {
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    line-height: 1.57;
+  }
+
+  .type-label {
+    font-family: var(--font-mono-num);
+    font-size: 0.75rem;
+    line-height: 1.33;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .type-numeric {
+    font-family: var(--font-mono-num);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .container-marketing {
+    margin-inline: auto;
+    width: 100%;
+    max-width: var(--container-marketing);
+    padding-inline: var(--space-4);
+  }
+
+  @media (min-width: 768px) {
+    .container-marketing {
+      padding-inline: var(--space-6);
+    }
+  }
+}
+
+/* Accessibility: respect prefers-reduced-motion globally (RULES.md #24) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

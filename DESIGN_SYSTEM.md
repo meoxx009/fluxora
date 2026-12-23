@@ -19,44 +19,30 @@
 | `warning` | `#B7791F` | Warning status |
 | `danger` | `#B3473F` | Error / destructive |
 
-### Contrast rules (approximate; verify with a checker)
-- Black Hole on Linen ≈ 14:1 ✅ · Black Hole on Powder Blue ≈ 9:1 ✅ · Black Hole on Cotton ✅
-- Linen on Black Hole ✅ (dark sections)
-- White on Powder Blue ≈ 1.8:1 ❌ never
-- Taupe on Linen ≈ 3.2:1 → large text (≥ 24px / 18.66px bold), icons, borders only ❌ not body text
+### Contrast rules (WCAG 2.1 exact ratios, computed in T0.4)
+- Black Hole `#222222` on Linen `#FAF3E1`: **14.37:1 (AAA)** ✅
+- Black Hole `#222222` on Cotton `#F5E7C6`: **12.98:1 (AAA)** ✅
+- Black Hole `#222222` on Powder Blue `#A8C9C8`: **8.98:1 (AAA)** ✅
+- Black Hole `#222222` on Ice Silver `#DDE3E8`: **12.29:1 (AAA)** ✅
+- Black Hole `#222222` on White `#FFFFFF`: **15.91:1 (AAA)** ✅
+- Linen `#FAF3E1` on Black Hole `#222222`: **14.37:1 (AAA)** ✅ (dark sections)
+- Powder Blue `#A8C9C8` on Black Hole `#222222`: **8.98:1 (AAA)** ✅ (dark-section accents)
+- `ink-muted` `#5C5A54` on Linen `#FAF3E1`: **6.23:1 (AA)** ✅ · on Cotton `#F5E7C6`: **5.62:1 (AA)** ✅ · on White: **6.90:1 (AA)** ✅
+- Black Hole `#222222` on Taupe `#A28089` (and reverse): **4.53:1 (AA)** ✅
+- `danger` `#B3473F` on Linen: **4.88:1 (AA)** ✅ · on White: **5.40:1 (AA)** ✅
+- `success` `#4F7F6D` on Linen: **4.13:1 (AA-large)** — use for icons, borders, pill outlines paired with `ink` text
+- `warning` `#B7791F` on Linen: **3.29:1 (AA-large)** — use for icons, borders, accents paired with `ink` text (no orange/neon)
+- Taupe `#A28089` on Linen `#FAF3E1`: **3.17:1 (AA-large)** → large text (≥ 24px / 18.66px bold), icons, borders only ❌ not body text
+- White `#FFFFFF` on Powder Blue `#A8C9C8`: **1.77:1 (FAIL)** ❌ never
 - Charts must not rely on color alone: always add labels/markers/patterns.
 
-## 2. CSS tokens (Tailwind v4 `@theme` in `globals.css`; if on v3, mirror in tailwind.config)
-```css
-@theme {
-  --color-linen: #FAF3E1;
-  --color-cotton: #F5E7C6;
-  --color-powder: #A8C9C8;
-  --color-ice: #DDE3E8;
-  --color-taupe: #A28089;
-  --color-ink: #222222;
-  --color-ink-muted: #5C5A54;
-  --color-surface: #FFFFFF;
-  --color-success: #4F7F6D;
-  --color-warning: #B7791F;
-  --color-danger: #B3473F;
+## 2. CSS tokens (implemented in `apps/web/styles/globals.css`, Tailwind v4)
+All colors, radii, shadows, spacing, layout widths, motion durations, easing, semantic role aliases (`--color-bg`, `--color-bg-alt`, `--color-text`, `--color-text-muted`, `--color-primary`, `--color-secondary`, `--color-accent`, `--color-border`), and shadcn/ui variables (`--background`, `--foreground`, `--card`, `--primary`, `--secondary`, `--muted`, `--accent`, `--destructive`, `--border`, `--input`, `--ring`) are defined centrally in `apps/web/styles/globals.css` with `:root` + `@theme inline`. Components must never hardcode hex values.
 
-  --font-display: var(--font-sora);
-  --font-body: var(--font-inter);
-  --font-mono-num: var(--font-space-grotesk);
-
-  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px; --radius-pill: 999px;
-
-  --shadow-sm: 0 1px 2px rgba(34,34,34,.06);
-  --shadow-md: 0 6px 20px rgba(34,34,34,.08);
-  --shadow-lg: 0 18px 50px rgba(34,34,34,.12);
-
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 150ms; --dur-base: 250ms; --dur-slow: 400ms;
-}
-```
-Semantic usage: `bg-linen` page, `bg-cotton` alt section, `bg-ink text-linen` dark section/primary button,
-`bg-powder text-ink` accent, `border-ice` borders.
+Global accessibility & motion defaults in `globals.css`:
+- `focus-visible`: 2px solid Black Hole outline with 2px offset (use light `outline-linen` on dark `bg-ink` surfaces).
+- `@media (prefers-reduced-motion: reduce)`: disables CSS animations, transitions, and smooth scrolling globally.
+- Typography classes: `.type-display`, `.type-h1`, `.type-h2`, `.type-h3`, `.type-body-lg`, `.type-body`, `.type-small`, `.type-label`, `.type-numeric` (fluid `clamp()` scales from 360px to 1440px).
 
 ## 3. Typography
 | Style | Font | Size/Line | Weight | Use |

@@ -1,5 +1,27 @@
 import type { Metadata } from "next";
+import { Inter, Sora, Space_Grotesk } from "next/font/google";
 import "../styles/globals.css";
+
+const sora = Sora({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-sora",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-space-grotesk",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "FLUXORA — Simulate before you invest.",
@@ -13,8 +35,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" className={`${sora.variable} ${inter.variable} ${spaceGrotesk.variable}`}>
+      <body className="bg-linen font-body text-ink antialiased">{children}</body>
     </html>
   );
 }
