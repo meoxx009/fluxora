@@ -325,6 +325,20 @@
   animation: accordion-up var(--dur-base) var(--ease-out);
 }
 
+/* Slow orbit-ring rotation motif (DESIGN.md §1 & §4; disabled under reduced motion) */
+@keyframes orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-orbit {
+  animation: orbit-spin 60s linear infinite;
+}
+
 /* Accessibility: respect prefers-reduced-motion globally (RULES.md #24) */
 @media (prefers-reduced-motion: reduce) {
   html {

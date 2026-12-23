@@ -104,6 +104,16 @@ try {
   await page.goto(targetUrl, { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready);
 
+  // Scroll smoothly through the page so scroll-reveal animations settle before axe color-contrast checks.
+  const totalHeight = await page.evaluate(() => document.body.scrollHeight);
+  for (let y = 0; y <= totalHeight; y += 600) {
+    await page.evaluate((pos) => window.scrollTo(0, pos), y);
+    await page.waitForTimeout(180);
+  }
+  await page.waitForTimeout(550);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(150);
+
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
