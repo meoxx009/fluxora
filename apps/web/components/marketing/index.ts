@@ -1,0 +1,9 @@
+export { Navbar } from "./navbar";
+export { HeroSection } from "./hero-section";
+export { ProblemSection } from "./problem-section";
+export { HowItWorksSection } from "./how-it-works-section";
+export { ModulesSection } from "./modules-section";
+export { HonestyStrip } from "./honesty-strip";
+export { FaqSection } from "./faq-section";
+export { FinalCtaSection } from "./final-cta-section";
+export { Footer } from "./footer";
