@@ -1,0 +1,41 @@
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from core.config import Settings, get_settings
+from core.errors import register_exception_handlers
+from routers.health import router as health_router
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    app_settings = settings or get_settings()
+
+    app = FastAPI(
+        title="FLUXORA API",
+        version="0.1.0",
+        description="Backend API for FLUXORA (Decision Brain for Indian D2C founders).",
+        docs_url="/docs" if app_settings.env != "production" else None,
+        redoc_url="/redoc" if app_settings.env != "production" else None,
+    )
+    app.state.settings = app_settings
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=app_settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "Accept"],
+    )
+
+    register_exception_handlers(app)
+
+    # Unversioned health check for warm-up and uptime probes.
+    app.include_router(health_router)
+
+    # Versioned API router (/api/v1/*); domain routers mount here in later tasks.
+    api_v1_router = APIRouter(prefix=app_settings.api_v1_prefix)
+    app.include_router(api_v1_router)
+
+    return app
+
+
+app = create_app()

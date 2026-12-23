@@ -37,6 +37,10 @@ Add a dependency only if it saves substantial time and is maintained. Record: na
 - `apps/web` (dev): `tailwindcss@^4.3.5`, `@tailwindcss/postcss@^4.3.5`, `tw-animate-css@^1.5.0`, `typescript@^5.9.3` (pinned `<6.1.0` for `eslint-config-next` peer compatibility), `eslint@^9.39.5` (pinned `^9` for ESLint plugin peer compatibility), `eslint-config-next@^16.5.3`, `@types/node@^26.6.12`, `@types/react@^19.3.4`, `@types/react-dom@^19.3.0`.
 - Package manager: `pnpm@12.14.0` (locked via `pnpm-lock.yaml`).
 
+### Installed baseline (T0.2)
+- `apps/api` (runtime, `requirements.txt`): `fastapi==0.168.4`, `uvicorn[standard]==0.58.0`, `pydantic==2.14.4`, `pydantic-settings==2.16.4`, `httpx==0.29.0` (Python 3.14.6 venv).
+- `apps/api` (dev, `requirements-dev.txt`): `pytest==9.2.0`.
+
 ## Rejected (for MVP)
 Streamlit (UI/perf limits) · microservices/queues/K8s (complexity) · GSAP + Framer together (bloat) ·
 Redux (overkill) · custom auth (risk) · live marketplace/payments (out of scope).

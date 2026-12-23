@@ -4,7 +4,7 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 
 ## Phase 0 — Foundation (Day 1–2)
 - [x] T0.1 (FE) Create monorepo, Next.js app (App Router, TS strict), Tailwind, shadcn/ui, lint/format, Husky.
-- [ ] T0.2 (BE) FastAPI skeleton, `/health`, CORS, config, Pydantic settings.
+- [x] T0.2 (BE) FastAPI skeleton, `/health`, CORS, config, Pydantic settings.
 - [ ] T0.3 (BE) Supabase project, run migrations from DATABASE_SCHEMA.md, enable RLS policies.
 - [ ] T0.4 (FE) Implement design tokens (DESIGN_SYSTEM.md) in `globals.css`; load fonts via `next/font`.
 - [ ] T0.5 (FE) Base UI components: Button, Card, Input, Badge/Pill, Toggle, Tabs, Dialog, Accordion, Toast, Skeleton.
