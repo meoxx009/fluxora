@@ -8,11 +8,11 @@ const cardVariants = cva(
   {
     variants: {
       variant: {
-        basic: "border-ice bg-surface shadow-sm",
+        basic: "border-card-border bg-surface shadow-sm",
         interactive:
-          "border-ice bg-surface shadow-sm hover:-translate-y-0.5 hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-        warm: "border-ice bg-cotton shadow-sm",
-        kpi: "border-ice bg-surface shadow-sm",
+          "border-card-border bg-surface shadow-sm hover:-translate-y-0.5 hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+        warm: "border-card-border bg-cotton shadow-sm",
+        kpi: "border-card-border bg-surface shadow-sm",
         dark: "border-ink bg-ink text-linen shadow-md",
       },
     },

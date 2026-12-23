@@ -15,7 +15,7 @@ const badgeVariants = cva(
         live: "border-success bg-success/10 text-ink",
         cached: "border-ice bg-ice text-ink",
         sample: "border-taupe bg-transparent text-ink",
-        assumption: "border-ice bg-cotton text-ink",
+        assumption: "border-card-border bg-cotton text-ink",
       },
     },
     defaultVariants: {

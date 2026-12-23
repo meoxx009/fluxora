@@ -3,20 +3,20 @@ import { UiShowcase } from "@/components/ui-showcase";
 
 const BRAND_SWATCHES = [
   {
-    name: "Sustainable Linen",
+    name: "Soft Ivory (linen)",
     token: "--color-linen",
-    hex: "#FAF3E1",
-    role: "Primary page background",
-    contrastNote: "Ink on Linen: 14.37:1 (AAA)",
-    surfaceClass: "bg-linen text-ink border border-ice",
+    hex: "#FAF8F3",
+    role: "Primary page background (SURFACE_BASE; re-toned from #FAF3E1)",
+    contrastNote: "Ink on Soft Ivory: 14.99:1 (AAA)",
+    surfaceClass: "bg-linen text-ink border border-card-border",
   },
   {
-    name: "Recycled Cotton",
+    name: "Warm Ivory (cotton)",
     token: "--color-cotton",
-    hex: "#F5E7C6",
-    role: "Alternate sections & warm cards",
-    contrastNote: "Ink on Cotton: 12.98:1 (AAA)",
-    surfaceClass: "bg-cotton text-ink border border-ice",
+    hex: "#F2ECDF",
+    role: "Alternate sections & warm cards (SURFACE_ALT; re-toned from #F5E7C6)",
+    contrastNote: "Ink on Warm Ivory: 13.52:1 (AAA)",
+    surfaceClass: "bg-cotton text-ink border border-card-border",
   },
   {
     name: "Powder Blue",
@@ -39,7 +39,7 @@ const BRAND_SWATCHES = [
     token: "--color-taupe",
     hex: "#A28089",
     role: "Secondary accent, tags, worst range (large/graphic only)",
-    contrastNote: "Ink on Taupe: 4.53:1 (AA) · On Linen: 3.17:1 (AA-large)",
+    contrastNote: "Ink on Taupe: 4.53:1 (AA) · On Soft Ivory: 3.31:1 (AA-large)",
     surfaceClass: "bg-taupe text-ink border border-ice",
   },
   {
@@ -47,7 +47,7 @@ const BRAND_SWATCHES = [
     token: "--color-ink",
     hex: "#222222",
     role: "Text, primary actions, dark sections, key numbers",
-    contrastNote: "Linen on Ink: 14.37:1 (AAA)",
+    contrastNote: "Soft Ivory on Ink: 14.99:1 (AAA)",
     surfaceClass: "bg-ink text-linen border border-ink",
   },
 ] as const;
@@ -57,35 +57,35 @@ const DERIVED_TOKENS = [
     name: "Ink Muted",
     token: "--color-ink-muted",
     hex: "#5C5A54",
-    note: "Secondary body text (6.23:1 on Linen)",
+    note: "Secondary body text (6.50:1 on Soft Ivory, 5.86:1 on Warm Ivory)",
     swatchClass: "bg-ink-muted",
   },
   {
     name: "Surface White",
     token: "--color-surface",
     hex: "#FFFFFF",
-    note: "Elevated cards & inputs on Linen",
+    note: "Elevated cards & inputs on Soft Ivory (pair with card-border)",
     swatchClass: "bg-surface border border-ice",
   },
   {
     name: "Success",
     token: "--color-success",
     hex: "#4F7F6D",
-    note: "Positive status icons/borders (4.13:1 on Linen)",
+    note: "Positive status icons/borders (4.31:1 on Soft Ivory, 3.89:1 on Warm Ivory)",
     swatchClass: "bg-success",
   },
   {
     name: "Warning",
     token: "--color-warning",
     hex: "#B7791F",
-    note: "Caution status icons/borders (3.29:1 on Linen)",
+    note: "Caution status icons/borders (3.43:1 on Soft Ivory, 3.09:1 on Warm Ivory)",
     swatchClass: "bg-warning",
   },
   {
     name: "Danger",
     token: "--color-danger",
     hex: "#B3473F",
-    note: "Errors & destructive states (4.88:1 on Linen)",
+    note: "Errors & destructive states (5.09:1 on Soft Ivory, 4.59:1 on Warm Ivory)",
     swatchClass: "bg-danger",
   },
 ] as const;
@@ -312,7 +312,8 @@ export default function TokenSpecimenPage() {
           <div>
             <p className="font-display text-xl font-semibold">Dark surface contrast check</p>
             <p className="type-small mt-1 text-linen/80">
-              Linen on Black Hole: 14.37:1 (AAA). Powder Blue accent on Black Hole: 8.98:1 (AAA).
+              Soft Ivory on Black Hole: 14.99:1 (AAA). Powder Blue accent on Black Hole: 8.98:1
+              (AAA).
             </p>
           </div>
           <a

@@ -14,7 +14,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border border-ice bg-cotton p-1 text-ink-muted",
+      "inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border border-card-border bg-cotton p-1 text-ink-muted",
       className,
     )}
     {...props}

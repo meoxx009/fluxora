@@ -92,7 +92,7 @@ export function Navbar() {
           aria-expanded={menuOpen}
           aria-controls="mobile-nav-drawer"
           onClick={() => setMenuOpen((prev) => !prev)}
-          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-ice bg-surface text-ink transition-colors hover:bg-cotton motion-reduce:transition-none md:hidden"
+          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-card-border bg-surface text-ink transition-colors hover:bg-cotton motion-reduce:transition-none md:hidden"
         >
           {menuOpen ? (
             <X className="size-5" strokeWidth={1.5} aria-hidden="true" />

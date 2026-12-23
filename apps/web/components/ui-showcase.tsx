@@ -150,7 +150,7 @@ export function UiShowcase() {
           <Card variant="basic">
             <CardHeader>
               <CardTitle>Basic card</CardTitle>
-              <CardDescription>Elevated white surface on Linen.</CardDescription>
+              <CardDescription>Elevated white surface on Soft Ivory.</CardDescription>
             </CardHeader>
             <CardContent>
               <p className="type-small text-ink-muted">Static container with subtle Ice border.</p>
@@ -172,7 +172,7 @@ export function UiShowcase() {
           <Card variant="warm">
             <CardHeader>
               <CardTitle>Warm card</CardTitle>
-              <CardDescription>Recycled Cotton background.</CardDescription>
+              <CardDescription>Warm Ivory background (SURFACE_ALT).</CardDescription>
             </CardHeader>
             <CardContent>
               <p className="type-small text-ink-muted">Ideal for highlights and notes.</p>

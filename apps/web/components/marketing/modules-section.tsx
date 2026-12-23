@@ -31,7 +31,7 @@ export function ModulesSection() {
                 className={
                   hero
                     ? "flex h-full flex-col border-powder bg-surface shadow-sm"
-                    : "flex h-full flex-col border-ice bg-surface shadow-sm"
+                    : "flex h-full flex-col bg-surface shadow-sm"
                 }
               >
                 <CardHeader className="gap-4">

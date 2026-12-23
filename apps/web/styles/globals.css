@@ -5,17 +5,17 @@
 
 /* ============================================================================
  * FLUXORA Design Tokens (single source of truth — DESIGN_SYSTEM.md)
- * Approved 6-color brand palette:
- *   Sustainable Linen #FAF3E1 · Recycled Cotton #F5E7C6 · Powder Blue #A8C9C8
+ * Approved 6-color brand palette (re-toned yellow -> ivory in D21):
+ *   Soft Ivory (linen) #FAF8F3 · Warm Ivory (cotton) #F2ECDF · Powder Blue #A8C9C8
  *   Ice Silver #DDE3E8 · Taupe #A28089 · Black Hole #222222
  * Derived utility tokens are strictly for accessibility, elevated surfaces,
- * and semantic status feedback (no orange, no neon).
+ * subtle separation, and semantic status feedback (no orange, no neon).
  * ============================================================================ */
 
 :root {
-  /* Core brand palette */
-  --color-linen: #faf3e1;
-  --color-cotton: #f5e7c6;
+  /* Core brand palette (variable names kept for compatibility; linen/cotton re-toned to ivory in D21) */
+  --color-linen: #faf8f3; /* SURFACE_BASE — soft ivory (was Sustainable Linen #FAF3E1) */
+  --color-cotton: #f2ecdf; /* SURFACE_ALT  — warm ivory (was Recycled Cotton #F5E7C6) */
   --color-powder: #a8c9c8;
   --color-ice: #dde3e8;
   --color-taupe: #a28089;
@@ -24,6 +24,12 @@
   /* Derived functional tokens (DESIGN_SYSTEM.md §1) */
   --color-ink-muted: #5c5a54;
   --color-surface: #ffffff;
+  --color-card-border: rgba(
+    34,
+    34,
+    34,
+    0.12
+  ); /* Subtle Black Hole hairline for white cards on ivory */
   --color-success: #4f7f6d;
   --color-warning: #b7791f;
   --color-danger: #b3473f;
@@ -69,7 +75,7 @@
   --radius: var(--radius-md);
 
   /* Elevation shadows (tinted with Black Hole rgba(34, 34, 34)) */
-  --shadow-sm: 0 1px 2px rgba(34, 34, 34, 0.06);
+  --shadow-sm: 0 1px 3px rgba(34, 34, 34, 0.07), 0 1px 2px rgba(34, 34, 34, 0.04);
   --shadow-md: 0 6px 20px rgba(34, 34, 34, 0.08);
   --shadow-lg: 0 18px 50px rgba(34, 34, 34, 0.12);
 
@@ -112,6 +118,7 @@
   --color-ink: var(--color-ink);
   --color-ink-muted: var(--color-ink-muted);
   --color-surface: var(--color-surface);
+  --color-card-border: var(--color-card-border);
   --color-success: var(--color-success);
   --color-warning: var(--color-warning);
   --color-danger: var(--color-danger);

@@ -61,10 +61,7 @@ export function HowItWorksSection() {
           <Stagger className="grid w-full grid-cols-1 gap-6 md:grid-cols-3">
             {WORKFLOW_STEPS.map((step, index) => (
               <StaggerItem key={step.number} className="relative flex flex-col">
-                <Card
-                  variant={index === 2 ? "warm" : "basic"}
-                  className="h-full border-ice shadow-sm"
-                >
+                <Card variant={index === 2 ? "warm" : "basic"} className="h-full shadow-sm">
                   <CardHeader className="gap-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="type-numeric inline-flex size-9 items-center justify-center rounded-full bg-powder text-sm text-ink">

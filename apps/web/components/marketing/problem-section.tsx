@@ -25,7 +25,7 @@ export function ProblemSection() {
         <Stagger className="grid grid-cols-1 gap-6 md:grid-cols-3">
           {PROBLEM_POINTS.map(({ title, description, Icon }) => (
             <StaggerItem key={title}>
-              <Card className="h-full border-ice bg-surface shadow-sm">
+              <Card className="h-full bg-surface shadow-sm">
                 <CardHeader className="gap-4">
                   <span className="inline-flex size-10 items-center justify-center rounded-full bg-powder text-ink">
                     <Icon className="size-5" strokeWidth={1.5} aria-hidden="true" />

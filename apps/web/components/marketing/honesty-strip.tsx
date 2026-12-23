@@ -12,7 +12,7 @@ export function HonestyStrip() {
       className="border-y border-ice bg-linen py-10 md:py-12"
     >
       <div className="container-marketing">
-        <Reveal className="flex flex-col gap-5 rounded-xl border border-ice bg-surface p-6 shadow-sm lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+        <Reveal className="flex flex-col gap-5 rounded-xl border border-card-border bg-surface p-6 shadow-sm lg:flex-row lg:items-center lg:justify-between lg:gap-8">
           <div className="flex items-start gap-3.5">
             <span className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-powder text-ink">
               <ShieldCheck className="size-5" strokeWidth={1.5} aria-hidden="true" />

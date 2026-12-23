@@ -23,7 +23,7 @@ export function HeroSection() {
           className="flex flex-col items-start gap-6 lg:col-span-6"
         >
           <StaggerItem>
-            <p className="type-label inline-flex flex-wrap items-center gap-x-1.5 rounded-2xl border border-ice bg-cotton px-3.5 py-1.5 text-ink sm:rounded-full">
+            <p className="type-label inline-flex flex-wrap items-center gap-x-1.5 rounded-2xl border border-card-border bg-cotton px-3.5 py-1.5 text-ink sm:rounded-full">
               <span>For India&apos;s first-time D2C founders</span>
               <span aria-hidden="true">·</span>
               <span className="whitespace-nowrap">₹50K–₹5L</span>
@@ -99,7 +99,7 @@ export function HeroSection() {
           </svg>
 
           <Reveal immediate delay={0.18} y={20} className="relative z-10 w-full max-w-md">
-            <Card className="rounded-xl border-ice bg-surface shadow-lg">
+            <Card className="rounded-xl border-card-border bg-surface shadow-lg">
               <CardHeader className="gap-3 border-b border-ice pb-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="type-label text-ink-muted">{HERO_SAMPLE.ideaLabel}</span>
@@ -166,7 +166,7 @@ export function HeroSection() {
                 </div>
 
                 {/* Break-even KPI */}
-                <div className="flex items-center justify-between gap-4 rounded-lg border border-ice bg-cotton/70 px-4 py-3">
+                <div className="flex items-center justify-between gap-4 rounded-lg border border-card-border bg-cotton/70 px-4 py-3">
                   <div>
                     <p className="type-label text-ink-muted">Estimated break-even</p>
                     <p className="text-xs text-ink-muted">Before profit turns positive</p>

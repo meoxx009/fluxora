@@ -70,7 +70,7 @@ export function WorkspaceOverview({ basePath }: { basePath: string }) {
                   <li key={item.slug}>
                     <Link
                       href={getWorkspaceHref(basePath, item)}
-                      className="flex min-h-11 flex-col gap-1.5 rounded-lg border border-ice bg-linen/60 px-3.5 py-3 transition-colors hover:bg-cotton motion-reduce:transition-none"
+                      className="flex min-h-11 flex-col gap-1.5 rounded-lg border border-card-border bg-linen/70 px-3.5 py-3 transition-colors hover:bg-cotton motion-reduce:transition-none"
                     >
                       <span className="flex items-center gap-2.5">
                         <span className="type-numeric inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-ice bg-surface text-xs text-ink">
@@ -113,7 +113,7 @@ export function WorkspaceOverview({ basePath }: { basePath: string }) {
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {DEMO_INPUT_GROUPS.map((group) => (
-            <div key={group.group} className="rounded-lg border border-ice bg-linen/50 p-4">
+            <div key={group.group} className="rounded-lg border border-card-border bg-linen/60 p-4">
               <p className="type-label mb-3 text-ink-muted">{group.group}</p>
               <ul className="divide-y divide-ice">
                 {group.fields.map((field) => (
@@ -170,7 +170,7 @@ export function ModulePlaceholderView({
       </div>
 
       {/* Clean empty state — no fake charts, no fake numbers */}
-      <Card variant="warm" className="border-ice">
+      <Card variant="warm">
         <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
             <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-ice bg-surface text-ink">

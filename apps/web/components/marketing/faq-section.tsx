@@ -23,7 +23,7 @@ export function FaqSection() {
         </Reveal>
 
         <Reveal delay={0.1} className="lg:col-span-8">
-          <div className="rounded-xl border border-ice bg-surface px-6 py-2 shadow-sm">
+          <div className="rounded-xl border border-card-border bg-surface px-6 py-2 shadow-sm">
             <Accordion type="single" collapsible defaultValue={FAQ_ITEMS[0]?.id}>
               {FAQ_ITEMS.map((item) => (
                 <AccordionItem key={item.id} value={item.id}>

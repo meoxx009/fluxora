@@ -12,7 +12,7 @@ const buttonVariants = cva(
       variant: {
         primary: "bg-ink text-linen hover:bg-ink/90 shadow-sm",
         secondary: "bg-powder text-ink hover:bg-powder/85 shadow-sm",
-        outline: "border border-ice bg-surface text-ink hover:bg-cotton/50",
+        outline: "border border-card-border bg-surface text-ink hover:bg-cotton/50",
         ghost: "bg-transparent text-ink hover:bg-cotton/60",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-sm",
       },

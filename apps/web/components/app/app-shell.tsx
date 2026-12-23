@@ -143,7 +143,7 @@ export function AppShell({
             </Link>
           )}
           <SidebarNav basePath={basePath} pathname={pathname} />
-          <div className="mt-auto rounded-lg border border-ice bg-linen p-3.5">
+          <div className="mt-auto rounded-lg border border-card-border bg-linen p-3.5">
             <p className="type-label text-ink-muted">Workspace</p>
             <p className="type-small mt-1 font-medium text-ink">{ideaName}</p>
             <p className="mt-1 text-xs text-ink-muted">
@@ -164,7 +164,7 @@ export function AppShell({
                 <button
                   type="button"
                   aria-label="Open workspace navigation"
-                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-ice bg-surface text-ink transition-colors hover:bg-cotton motion-reduce:transition-none lg:hidden"
+                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-card-border bg-surface text-ink transition-colors hover:bg-cotton motion-reduce:transition-none lg:hidden"
                 >
                   <Menu className="size-5" strokeWidth={1.5} aria-hidden="true" />
                 </button>
