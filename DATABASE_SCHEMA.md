@@ -13,7 +13,8 @@ create table public.consents (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   policy_version text not null,
-  accepted_at timestamptz not null default now()
+  accepted_at timestamptz not null default now(),
+  constraint consents_user_policy_version_key unique (user_id, policy_version) -- added in 003_consents_unique.sql
 );
 
 create table public.ideas (
