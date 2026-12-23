@@ -1,0 +1,51 @@
+# MEMORY.md — Project memory (agents: read before working, update after decisions)
+
+## Identity
+- Product: **FLUXORA** — "Simulate before you invest."
+- Team: **Byte Brains** — Abhinav Shukla (Lead), Kartik Tiwari, Ankit Kumar Gupta, Sujay Pratap Singh.
+- Target: India first-time D2C founders, budget ₹50K–₹5L. Demo example: perfume brand, Jaipur, ₹2L.
+
+## Decision log (newest last)
+| # | Decision | Reason |
+|---|---|---|
+| D1 | Narrow from 12 features to 6 MVP modules | Feasibility, clearer pitch |
+| D2 | Rename "Digital Twin" → "Decision Simulator" | No real business data pre-launch |
+| D3 | Positioning = decision layer, not "replace Shopify/Zoho" | Believable, differentiated |
+| D4 | Next.js + FastAPI + Supabase (over Streamlit) | Responsive UI, design control |
+| D5 | Simulator runs in browser (Web Worker), single formula source | Instant sliders, no drift |
+| D6 | Legal = rule-based JSON with official links, AI only explains | Accuracy, trust |
+| D7 | Suppliers = curated shortlist, no verification claims | Honesty, feasibility |
+| D8 | Guest `/demo` mode always works offline from APIs | Demo reliability |
+| D9 | Web palette: Linen, Cotton, Powder Blue #A8C9C8, Ice Silver, Taupe, Black Hole | Final brand palette |
+| D10 | Fonts: Sora (display), Inter (body), Space Grotesk (numbers/labels) | Modern techy, readable |
+| D11 | Worst/Best shown as P10/P90, never as absolute extremes | Statistical honesty |
+| D12 | No fake social proof on landing | Credibility with experts |
+| D13 | Standardize API endpoints under `/api/v1/*`; keep `GET /health` unversioned | Resolves ARCHITECTURE.md §4/§5 mismatch; simple uptime pings |
+| D14 | Pin `eslint@^9.39.5` and `typescript@^5.9.3` (instead of ESLint 10 / TS 7) | Satisfies `eslint-config-next@16.5.3` and plugin peer ranges with zero peer warnings |
+
+## Glossary
+- **Opportunity Score**: 0–100 weighted signal score. **Confidence**: Low/Med/High based on signal count/agreement.
+- **Signal provenance**: live | cached | sample | assumption.
+- **Blueprint**: final launch-plan report (preview + PDF).
+- **Human approval**: explicit confirmation before important actions.
+
+## Known gotchas
+- pytrends is unofficial; can break → always fallback.
+- Google Trends = relative interest, not demand.
+- Free backend hosting sleeps → call `/health` on load; warm up before demos.
+- Supabase default email sending is very limited → configure SMTP before pilots.
+- Powder Blue + white text = unreadable; Taupe small text fails AA.
+- ChatGPT/AI image tools misspell text → PPT must be edited manually.
+
+## Fallback plans
+- If no one is comfortable with Python → move Radar into Next.js route handlers (keep same API contract).
+- If time is short → ship Finance + Simulator + Blueprint + Legal; Radar shows sample-labelled demo data.
+
+## Open questions
+Event name/theme/judges? · Domain name? · Logo? · Which 3 states for legal rules? · Who runs the survey/pilot?
+
+## Parked ideas
+(Add Phase 2 requests here instead of building them.)
+
+## Status
+Current phase: 0 · Last updated: 2026-12-24 · Blockers: none

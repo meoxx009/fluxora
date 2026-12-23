@@ -1,0 +1,122 @@
+# ARCHITECTURE.md
+
+## 1. Style
+Modular monolith in one monorepo. Two deployables: `apps/web` (Next.js) and `apps/api` (FastAPI).
+No microservices, queues, or Kubernetes.
+
+## 2. High-level diagram
+```
+Visitor ─► Next.js (Vercel)
+           ├─ (marketing) public routes, static
+           ├─ (auth)      login/signup/reset
+           ├─ /demo       guest mode (localStorage, demo_cache.json)
+           └─ /app/*      protected (middleware + Supabase session cookie)
+                 │ Simulator + Finance run in the BROWSER (Web Worker)
+                 │ REST + JWT
+                 ▼
+           FastAPI (Render/Railway/HF Spaces)
+           ├─ routers: radar, legal, suppliers, ai, blueprint, waitlist, health
+           ├─ services: trends, places(osm), scoring, gemini, pdf
+           └─ core: auth(JWT verify), cache, rate_limit, config, schemas
+                 │
+        ┌────────┴─────────┐
+        ▼                  ▼
+  Supabase Postgres    External: pytrends, Overpass API, Gemini
+  (Auth + RLS + cache)
+```
+
+## 3. Responsibility split
+| Concern | Where | Why |
+|---|---|---|
+| Simulator, Finance | Browser (`lib/simulator.ts`, `lib/finance.ts`, Web Worker) | Instant feedback; single source of truth |
+| Radar | FastAPI | Python libs, API keys, caching |
+| Legal, Suppliers | FastAPI reads JSON/DB | Rule-based, deterministic |
+| AI explain | FastAPI → Gemini | Key stays server-side |
+| PDF | FastAPI | Server-side rendering; uses saved results |
+| Auth | Supabase Auth; FastAPI verifies JWT | Standard, free tier |
+
+**Single-source rule:** simulation formulas exist ONLY in `apps/web/lib/simulator.ts`.
+Backend never recomputes them. Results are saved to `simulations` and read by the PDF service.
+
+## 4. Data flow: Radar
+1. UI POST `/api/v1/radar` {business_type, city, budget}.
+2. API builds cache key = hash(type|city|budget); returns cached result if < 24h old.
+3. Otherwise: load candidates from `niches.json` → fetch signals in parallel
+   (Trends, OSM) with 8s timeouts → compute scores → save → return.
+4. Progress is streamed with SSE events: `trends_done`, `competition_done`, `scoring_done`, `result`.
+5. Any failed signal falls back to `demo_cache.json`/sample value and is tagged `sample`.
+
+## 5. API surface (versioned `/api/v1`; `GET /health` unversioned)
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | /health | none | warm-up/uptime (unversioned) |
+| POST | /api/v1/radar | JWT or demo token | run Radar (SSE) |
+| GET | /api/v1/legal?category=&state= | none | checklist rules |
+| GET | /api/v1/suppliers?category=&state= | none | curated list |
+| POST | /api/v1/ai/explain | JWT | explain a result (cached, rate limited) |
+| POST | /api/v1/blueprint/pdf | JWT | generate PDF for idea_id |
+| POST | /api/v1/waitlist | none (rate limited, Turnstile optional) | email capture |
+| POST | /api/v1/feedback | JWT | pilot feedback |
+OpenAPI is exported and TS types generated (`openapi-typescript`) into `packages/types` to keep both sides in sync.
+
+## 6. Frontend structure
+- Route groups: `(marketing)`, `(auth)`, `demo`, `app`. Separate layouts.
+- State: Zustand store `useIdeaStore` (current idea), React Query for server data.
+- Forms: react-hook-form + zod. Charts: Recharts. Motion: `motion/react`.
+- Simulator worker: `workers/sim.worker.ts` with message protocol `{type:'run', inputs, seed}` → `{type:'result', stats}`.
+- Persistence: authenticated → Supabase; guest → localStorage (same store interface, swapped adapter).
+
+## 7. Security
+- RLS ON for every user table (`user_id = auth.uid()`); public read-only tables for legal_rules and suppliers.
+- FastAPI verifies the Supabase JWT on every protected route (use Supabase's current recommended
+  verification method — JWKS or JWT secret; confirm at setup).
+- Secrets only in server env; `.env.example` committed, `.env` never.
+- CORS allow-list (web origin only). Rate limit (slowapi): /ai 10/min/user, /waitlist 5/hour/IP, /radar 6/min/user.
+- Input validation with Pydantic/zod on both ends. No raw SQL string building.
+- Account deletion endpoint/flow removes profile and cascades user rows.
+- Security headers via Next.js config (CSP, X-Content-Type-Options, Referrer-Policy, frame-ancestors).
+
+## 8. Resilience & fallbacks
+| Failure | Behavior |
+|---|---|
+| pytrends fails/rate-limited | cached → sample, badge "Sample data" |
+| Overpass slow/fails | cached → sample |
+| Gemini fails/limit | show deterministic template explanation |
+| Backend asleep | web calls `/health` on load; UI shows "warming up…" skeleton |
+| Supabase email limit | custom SMTP (Resend/Brevo) before demo |
+| Everything down | `/demo` still works fully |
+
+## 9. Feature flags
+`NEXT_PUBLIC_FLAGS` JSON: `{ "radarLive": true, "aiExplain": true, "pdfExport": true, "phase2Teasers": true }`.
+Landing teasers for Phase 2 features always render a "Coming soon" badge, never a working CTA.
+
+## 10. Deployment
+- Web: Vercel (preview per PR). API: Render/Railway/HF Spaces (free tiers sleep; verify current limits).
+- Env vars — web: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_FLAGS`.
+  api: `SUPABASE_URL`, `SUPABASE_JWT_SECRET` (or JWKS URL), `SUPABASE_SERVICE_ROLE_KEY` (server only),
+  `GEMINI_API_KEY`, `GEMINI_MODEL`, `ALLOWED_ORIGINS`, `ENV`.
+- CI (GitHub Actions): lint → typecheck → unit tests → build for both apps.
+
+## 11. Repo layout
+```
+fluxora/
+├─ apps/
+│  ├─ web/
+│  │  ├─ app/ (marketing)/ (auth)/ demo/ app/ auth/callback/
+│  │  ├─ components/ ui/ marketing/ auth/ app/ charts/ motion/
+│  │  ├─ lib/ simulator.ts finance.ts radar-client.ts supabase/ utils.ts
+│  │  ├─ workers/sim.worker.ts
+│  │  ├─ store/ idea.ts
+│  │  ├─ content/ (faq.ts, features.ts, copy.ts)
+│  │  ├─ styles/ globals.css (tokens)
+│  │  └─ middleware.ts
+│  └─ api/
+│     ├─ main.py
+│     ├─ routers/ services/ core/ schemas/
+│     ├─ data/ niches.json legal_rules.json suppliers.json demo_cache.json
+│     └─ tests/
+├─ packages/types/   (generated API types)
+├─ supabase/ (migrations/, seed.sql, policies.sql)
+├─ docs/ (references/, formulas-reference.xlsx, sources.md)
+└─ AGENTS.md RULES.md MEMORY.md README.md ...
+```

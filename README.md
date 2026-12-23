@@ -1,0 +1,42 @@
+# FLUXORA
+**Simulate before you invest.**
+A decision brain for first-time D2C founders in India: find the right opportunity, test profit and cost
+scenarios, and understand legal steps before spending money.
+
+> Prototype by **Team Byte Brains** — Abhinav Shukla (Lead), Kartik Tiwari, Ankit Kumar Gupta, Sujay Pratap Singh.
+> Estimates are not guaranteed results. Legal information is guidance, not legal advice.
+
+## What's inside (MVP)
+Opportunity Radar (Lite) · Finance Planner · Decision Simulator · Legal & Compliance Checklist ·
+Supplier Shortlist · Business Blueprint (PDF) · Landing site · Auth · Guest demo.
+
+## Tech
+Next.js · TypeScript · Tailwind · shadcn/ui · Motion · Recharts · FastAPI · Supabase. See `TECH_STACK.md`.
+
+## Quick start
+```bash
+git clone <repo> && cd fluxora
+cp .env.example apps/web/.env.local   # fill values
+cp .env.example apps/api/.env         # fill values
+# Web
+cd apps/web && pnpm install && pnpm dev
+# API (new terminal)
+cd apps/api && python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && uvicorn main:app --reload
+```
+Web: http://localhost:3000 · API docs: http://localhost:8000/docs · Demo: http://localhost:3000/demo
+
+## Scripts
+`pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm e2e` · `pytest`
+
+## Project docs
+PRD · ARCHITECTURE · RULES · DESIGN · DESIGN_SYSTEM · TECH_STACK · DATABASE_SCHEMA · TESTING · TASKS · MEMORY · AGENTS
+
+## Data honesty
+Data in the UI is tagged `live`, `cached`, `sample` or `assumption`. The demo uses sample data.
+
+## Before a demo
+Ping `/health` to wake the API · verify demo account · confirm caches loaded · run Playwright smoke test.
+
+## License / Status
+Hackathon prototype. Not production-ready.
