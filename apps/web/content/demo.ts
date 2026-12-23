@@ -25,28 +25,33 @@ export const DEMO_IDEA = {
  * Percentages are stored as decimals (formulas-spec.md Decision 11).
  * Do NOT add computed outputs (I total, CM, profit, break-even, P10/P50/P90) here.
  *
- * Proposed one-time startup line items (for user approval; Assumption):
- *   ₹75,000 + ₹25,000 + ₹25,000 + ₹15,000 + ₹10,000 + 1 mo (F ₹18,000 + A ₹30,000) fits ≤ ₹2,00,000.
+ * Approved one-time startup line items (Assumption):
+ *   inventory ₹75,000 · packaging ₹25,000 · website/branding ₹25,000 ·
+ *   registration/legal ₹15,000 · other ₹10,000.
+ * Point values for cpc, conversionRate, and returnRate live ONCE here and serve as Simulator mode
+ * (Decision 27); Simulator range objects store only { min, max }.
  */
 export const DEMO_NUMERIC_INPUTS = {
   sellingPriceP: 999,
   baselinePriceP0: 999,
   unitCostC: 380,
   feePct: 0.025,
+  returnRate: 0.08,
   returnLossL: 140,
   fixedCostsF: 18000,
   adSpendA: 30000,
-  expectedMonthlyOrders: 180,
+  cpc: 12,
   organicVisits: 900,
+  conversionRate: 0.022,
   demandDropPct: 0,
   startupOpeningInventoryInr: 75000,
   startupPackagingInr: 25000,
   startupWebsiteBrandingInr: 25000,
   startupRegistrationLegalInr: 15000,
   startupOtherInr: 10000,
-  cpcDist: { min: 8, mode: 12, max: 20 },
-  conversionRateDist: { min: 0.014, mode: 0.022, max: 0.034 },
-  returnRateDist: { min: 0.05, mode: 0.08, max: 0.15 },
+  cpcBounds: { min: 8, max: 20 },
+  conversionRateBounds: { min: 0.014, max: 0.034 },
+  returnRateBounds: { min: 0.05, max: 0.15 },
   elasticityDist: { min: 0.8, mode: 1.4, max: 2.1 },
   seed: 42,
   runs: 5000,
@@ -103,7 +108,7 @@ export const DEMO_INPUT_GROUPS: ReadonlyArray<{
       {
         label: "Return rate",
         value: "8%",
-        note: "Point mode (stored as 0.08; range 0.05–0.15)",
+        note: "Point value (stored as 0.08; used as Simulator mode)",
         provenance: "assumption",
       },
       {
@@ -130,9 +135,9 @@ export const DEMO_INPUT_GROUPS: ReadonlyArray<{
         provenance: "assumption",
       },
       {
-        label: "Expected monthly orders",
-        value: "180 orders",
-        note: "Editable baseline volume",
+        label: "Cost per click (CPC)",
+        value: "₹12",
+        note: "Point value (used as Simulator mode)",
         provenance: "assumption",
       },
       {
@@ -141,68 +146,74 @@ export const DEMO_INPUT_GROUPS: ReadonlyArray<{
         note: "Non-paid traffic input",
         provenance: "assumption",
       },
+      {
+        label: "Conversion rate",
+        value: "2.2%",
+        note: "Point value (0.022; used as Simulator mode)",
+        provenance: "assumption",
+      },
     ],
   },
   {
-    group: "One-time startup cost line items (proposed)",
+    group: "One-time startup cost line items",
     fields: [
       {
         label: "Opening inventory",
         value: "₹75,000",
-        note: "Initial batch stock (proposed for approval)",
+        note: "Initial batch stock (one-time)",
         provenance: "assumption",
       },
       {
         label: "Packaging",
         value: "₹25,000",
-        note: "Bottles, boxes & labels (proposed for approval)",
+        note: "Bottles, boxes & labels (one-time)",
         provenance: "assumption",
       },
       {
         label: "Website & branding",
         value: "₹25,000",
-        note: "Store setup, domain & identity (proposed for approval)",
+        note: "Store setup, domain & identity (one-time)",
         provenance: "assumption",
       },
       {
         label: "Registration & legal",
         value: "₹15,000",
-        note: "Basic registrations & filings (proposed for approval)",
+        note: "Basic registrations & filings (one-time)",
         provenance: "assumption",
       },
       {
         label: "Other one-time costs",
         value: "₹10,000",
-        note: "Samples, shoots & misc setup (proposed for approval)",
+        note: "Samples, shoots & misc setup (one-time)",
         provenance: "assumption",
       },
     ],
   },
   {
-    group: "Simulator distribution ranges (min / mode / max)",
+    group: "Simulator bounds (min / max; mode from Finance)",
     fields: [
       {
-        label: "Cost per click (CPC)",
-        value: "₹8 / ₹12 / ₹20",
-        note: "Triangular input range",
+        label: "CPC bounds",
+        value: "₹8 / ₹20",
+        note: "Min / max only (mode = Finance ₹12)",
         provenance: "assumption",
       },
       {
-        label: "Conversion rate",
-        value: "1.4% / 2.2% / 3.4%",
-        note: "Triangular input range (0.014 / 0.022 / 0.034)",
+        label: "Conversion rate bounds",
+        value: "1.4% / 3.4%",
+        note: "Min / max only (0.014 / 0.034; mode = Finance 2.2%)",
         provenance: "assumption",
       },
       {
-        label: "Return rate (RTO)",
-        value: "5% / 8% / 15%",
-        note: "Triangular input range (0.05 / 0.08 / 0.15)",
+        label: "Return rate bounds (RTO)",
+        value: "5% / 15%",
+        note: "Min / max only (0.05 / 0.15; mode = Finance 8%)",
         provenance: "assumption",
       },
       {
         label: "Price elasticity",
         value: "0.8 / 1.4 / 2.1",
-        note: "Demand response to price change",
+        note: "Min / mode / max (Simulator-only input)",
         provenance: "assumption",
       },
     ],
