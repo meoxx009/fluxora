@@ -10,6 +10,7 @@
     "typecheck": "pnpm --filter @fluxora/web typecheck",
     "test": "pnpm --filter @fluxora/web test",
     "test:env": "pnpm --filter @fluxora/web test:env",
+    "env:check": "node scripts/env-check.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky"

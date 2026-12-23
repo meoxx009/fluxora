@@ -43,7 +43,8 @@
 - Windows `core.autocrlf=true` converts checked-out files to CRLF and breaks `prettier --check .` on fresh clones → fixed via `.gitattributes` (`* text=auto eol=lf`).
 - Real-browser contrast/a11y check (reusable in T6.2): run `A11Y_URL=http://127.0.0.1:3000/ pnpm --filter @fluxora/web test:a11y` (Playwright + `@axe-core/playwright` against a running production build; see `TESTING.md` §4). jsdom misses CSS cascade/tints and produces false `incomplete` flags.
 - `next dev` (Next.js 16.5.3) auto-generates `apps/web/AGENTS.md` unless `agentRules: false` is set in `next.config.ts`; do not commit it accidentally.
-- Per-app env templates live at `apps/web/.env.example` and `apps/api/.env.example` (root `.env.example` is an index only). Run `pnpm test:env` to block forbidden `NEXT_PUBLIC_*` secret names (`SERVICE_ROLE`, `SECRET`, `GEMINI`).
+- Per-app env templates live at `apps/web/.env.example` and `apps/api/.env.example` (root `.env.example` is an index only). Run `pnpm test:env` to block forbidden `NEXT_PUBLIC_*` secret names (`SERVICE_ROLE`, `SECRET`, `GEMINI`), and `pnpm env:check` to verify local `apps/web/.env.local` & `apps/api/.env` (prints names + `SET`/`EMPTY` only, never values).
+- `apps/web/.env.local` and `apps/api/.env` created locally with non-secret defaults only (UTF-8 no BOM, LF; gitignored). `apps/web/AGENTS.md` added to `.gitignore`.
 - Gemini model choice (no hardcoded default in code): per official guide `gemini-api-guides/choosing-a-model.md`, both `gemini-3.5-flash-lite` ($0.30/$2.50 per 1M, fastest/lowest-cost) and `gemini-4-hydrogen` ($1.50/$7.50 per 1M, flags missing context) are available on the free API tier.
 
 ## Fallback plans

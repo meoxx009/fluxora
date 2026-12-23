@@ -8,7 +8,7 @@ const FORBIDDEN_SERVER_SECRET_REF = /\b(SUPABASE_SERVICE_ROLE_KEY|GEMINI_API_KEY
 const PUBLIC_VAR_MATCH = /\bNEXT_PUBLIC_[A-Z0-9_]+\b/g;
 
 const SCAN_DIRS = ["app", "components", "lib", "hooks"];
-const IGNORED_FILES = new Set(["env.test.ts", "check-env-safety.mjs"]);
+const IGNORED_FILES = new Set(["env.test.ts", "env-check.test.ts", "check-env-safety.mjs"]);
 const CODE_EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
 
 function collectFiles(dir) {

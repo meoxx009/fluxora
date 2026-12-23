@@ -27,8 +27,24 @@ pip install -r requirements-dev.txt && uvicorn main:app --reload
 ```
 Web: http://localhost:3000 · API docs: http://localhost:8000/docs · Demo: http://localhost:3000/demo
 
+## Local setup (env files)
+In Windows PowerShell (do **not** create env files in Notepad, as it can save them as `.env.local.txt`):
+```powershell
+Copy-Item apps\web\.env.example apps\web\.env.local
+Copy-Item apps\api\.env.example apps\api\.env
+```
+Where to get the values:
+- **Supabase (`SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` / `SUPABASE_JWKS_URL`):** Supabase dashboard → **Project Settings → API**.
+- **Gemini (`GEMINI_API_KEY`, `GEMINI_MODEL`):** [aistudio.google.com](https://aistudio.google.com).
+- **Security warning:** `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, and `GEMINI_API_KEY` must **never** go in `apps/web/.env.local` or any `NEXT_PUBLIC_*` variable.
+
+Validate your setup without printing any secret values:
+```powershell
+pnpm env:check
+```
+
 ## Scripts
-`pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm format:check` · `pnpm --filter @fluxora/web test:a11y` · `pytest` (in `apps/api`)
+`pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm test:env` · `pnpm env:check` · `pnpm format:check` · `pnpm --filter @fluxora/web test:a11y` · `pytest` (in `apps/api`)
 
 ## Project docs
 PRD · ARCHITECTURE · RULES · DESIGN · DESIGN_SYSTEM · TECH_STACK · DATABASE_SCHEMA · TESTING · TASKS · MEMORY · AGENTS
