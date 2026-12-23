@@ -52,5 +52,10 @@ Event name/theme/judges? · Domain name? · Logo? · Which 3 states for legal ru
 ## Parked ideas
 (Add Phase 2 requests here instead of building them.)
 
+## Repository & CI
+- **Repo:** https://github.com/meoxx009/fluxora (private)
+- **Default branch:** `main`
+- **CI:** Green on `7e689eb` — [Actions run 51428334254](https://github.com/meoxx009/fluxora/actions/runs/51428334254) (`API (pytest)` 14s ✓, `Web (format, lint, typecheck, build)` 44s ✓). Note: GitHub runners warn Node 20 is deprecated in `checkout@v4`, `setup-node@v4`, `setup-python@v5`, `pnpm/action-setup@v4` (non-blocking; bump action majors later).
+
 ## Status
-Current phase: 0 (T0.1, T0.2, T0.4, T0.5, T0.6 done; T0.3 local SQL/RLS ready, awaiting Supabase project/CLI) · Last updated: 2026-12-24 · Blockers: T0.3 live DB validation pending user Supabase env values
+Current phase: 0 (T0.1, T0.2, T0.4, T0.5, T0.6 done & pushed; T0.3 local SQL/RLS ready, awaiting Supabase project/CLI) · Last updated: 2026-12-24 · Blockers: T0.3 live DB validation pending user Supabase env values
