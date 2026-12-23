@@ -44,6 +44,14 @@ Using two test users A and B:
 - Account deletion removes all of A's rows.
 - No secrets in client bundle (grep build output for service-role key and Gemini key).
 
+### Running the live 2-user RLS & JWT integration test
+`apps/api/tests/integration/test_rls_live.py` auto-skips in CI when Supabase env vars are absent. Run it locally after filling `apps/web/.env.local` and `apps/api/.env`:
+```powershell
+cd apps/api
+.\.venv\Scripts\python.exe -m pytest tests/integration/test_rls_live.py -v -s
+```
+It creates 2 temporary users, verifies JWKS/JWT acceptance + tamper/expiry rejection, checks all 8 user-owned tables, anon access, read-only `legal_rules`/`suppliers`, server-only `cache`/`waitlist`/`contact_messages`, and cleans up all temp rows/users in a `finally` block.
+
 ## 6. E2E (Playwright)
 1. **Guest demo:** landing → Try demo → Radar (sample) → Finance → Simulator (move slider, range changes) → Legal → Suppliers → Blueprint preview. No errors, no network dependency.
 2. **Auth:** signup (mock email) → onboarding → idea created → protected route access → logout → redirect to login.

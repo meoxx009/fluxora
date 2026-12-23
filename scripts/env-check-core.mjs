@@ -20,6 +20,29 @@ const FORBIDDEN_WEB_NAME = /(SERVICE_ROLE|SECRET|GEMINI)/i;
 const SUPABASE_URL_PATTERN = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i;
 
 /**
+ * Classify a Supabase API key strictly by prefix or decoded JWT `role` claim.
+ * NEVER returns the key or any substring of it.
+ */
+export function classifySupabaseKey(rawValue) {
+  const val = rawValue.trim();
+  if (!val) return "empty";
+  if (val.startsWith("sb_secret_")) return "secret";
+  if (val.startsWith("sb_publishable_")) return "publishable";
+  const parts = val.split(".");
+  if (parts.length === 3) {
+    try {
+      const payloadJson = Buffer.from(parts[1], "base64url").toString("utf8");
+      const payload = JSON.parse(payloadJson);
+      if (payload && payload.role === "service_role") return "legacy service_role";
+      if (payload && payload.role === "anon") return "anon";
+    } catch {
+      return "unknown";
+    }
+  }
+  return "unknown";
+}
+
+/**
  * Parse a .env file into a key -> boolean(isSet) map plus sanitized URL metadata.
  * Never returns raw secret values in reports.
  */
@@ -105,6 +128,17 @@ export function evaluateEnvFiles({ webContent, apiContent }) {
       lines.push(`  ${name}: ${isSet ? "SET" : "EMPTY"} (REQUIRED)`);
       if (!isSet) {
         errors.push(`Missing required API variable: ${name}`);
+      }
+    }
+
+    const svcValue = apiValues.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    if (svcValue.length > 0) {
+      const keyType = classifySupabaseKey(svcValue);
+      lines.push(`  SUPABASE_SERVICE_ROLE_KEY type: ${keyType}`);
+      if (keyType === "publishable" || keyType === "anon") {
+        errors.push(
+          `SUPABASE_SERVICE_ROLE_KEY has wrong key type "${keyType}" (must be secret or legacy service_role)`,
+        );
       }
     }
 

@@ -40,6 +40,7 @@ Add a dependency only if it saves substantial time and is maintained. Record: na
 ### Installed baseline (T0.2)
 - `apps/api` (runtime, `requirements.txt`): `fastapi==0.168.4`, `uvicorn[standard]==0.58.0`, `pydantic==2.14.4`, `pydantic-settings==2.16.4`, `httpx==0.29.0` (Python 3.14.6 venv).
 - `apps/api` (dev, `requirements-dev.txt`): `pytest==9.2.0`.
+- `apps/api` (runtime, Stage 1 auth): `pyjwt[crypto]==2.15.1` (ES256/RS256 JWKS + HS256 Supabase JWT verification).
 
 ### Installed baseline (T0.3)
 - No new npm or pip dependencies added (config validation uses Python stdlib `tomllib`).

@@ -41,3 +41,6 @@ pnpm-debug.log*
 # Playwright / test artifacts
 test-results/
 playwright-report/
+
+# Supabase CLI local link temp state
+supabase/.temp/

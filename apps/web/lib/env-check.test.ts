@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { evaluateEnvFiles } from "../../../scripts/env-check-core.mjs";
+import { classifySupabaseKey, evaluateEnvFiles } from "../../../scripts/env-check-core.mjs";
 
 const COMPLETE_WEB = [
   "NEXT_PUBLIC_SUPABASE_URL=https://abcd1234.supabase.co",
@@ -88,5 +88,34 @@ describe("evaluateEnvFiles", () => {
     expect(result.report).toContain("NEXT_PUBLIC_SERVICE_ROLE_LEAK: FORBIDDEN_NAME");
     expect(result.report).not.toContain("not-supabase-secret-host");
     expect(result.report).not.toContain("top-secret-value");
+  });
+
+  it("classifies Supabase key types and rejects publishable/anon service role keys without leaking values", () => {
+    const fakeLegacySvc = `hdr.${Buffer.from(JSON.stringify({ role: "service_role" })).toString("base64url")}.sig`;
+    const fakeLegacyAnon = `hdr.${Buffer.from(JSON.stringify({ role: "anon" })).toString("base64url")}.sig`;
+
+    expect(classifySupabaseKey("sb_secret_fixture_123456")).toBe("secret");
+    expect(classifySupabaseKey("sb_publishable_fixture_123456")).toBe("publishable");
+    expect(classifySupabaseKey(fakeLegacySvc)).toBe("legacy service_role");
+    expect(classifySupabaseKey(fakeLegacyAnon)).toBe("anon");
+    expect(classifySupabaseKey("random-opaque-fixture")).toBe("unknown");
+
+    const badApi = COMPLETE_API.replace(
+      "SUPABASE_SERVICE_ROLE_KEY=super-secret-service-role-fixture-789",
+      "SUPABASE_SERVICE_ROLE_KEY=sb_publishable_fixture_leak_check",
+    );
+    const res = evaluateEnvFiles({ webContent: COMPLETE_WEB, apiContent: badApi });
+    expect(res.ok).toBe(false);
+    expect(res.report).toContain("SUPABASE_SERVICE_ROLE_KEY type: publishable");
+    expect(res.report).not.toContain("sb_publishable_fixture_leak_check");
+
+    const goodApi = COMPLETE_API.replace(
+      "SUPABASE_SERVICE_ROLE_KEY=super-secret-service-role-fixture-789",
+      `SUPABASE_SERVICE_ROLE_KEY=${fakeLegacySvc}`,
+    );
+    const resOk = evaluateEnvFiles({ webContent: COMPLETE_WEB, apiContent: goodApi });
+    expect(resOk.ok).toBe(true);
+    expect(resOk.report).toContain("SUPABASE_SERVICE_ROLE_KEY type: legacy service_role");
+    expect(resOk.report).not.toContain(fakeLegacySvc);
   });
 });

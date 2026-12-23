@@ -5,7 +5,7 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 ## Phase 0 — Foundation (Day 1–2)
 - [x] T0.1 (FE) Create monorepo, Next.js app (App Router, TS strict), Tailwind, shadcn/ui, lint/format, Husky.
 - [x] T0.2 (BE) FastAPI skeleton, `/health`, CORS, config, Pydantic settings.
-- [ ] T0.3 (BE) Supabase project, run migrations from DATABASE_SCHEMA.md, enable RLS policies. *(Local config, `001_init.sql`, `002_policies.sql`, `policies.sql`, `seed.sql` scaffold, and 8 static schema/RLS tests ready; pending Supabase CLI/Docker local DB execution and live Supabase project authorization.)*
+- [x] T0.3 (BE) Supabase project, run migrations from DATABASE_SCHEMA.md, enable RLS policies. *(Linked to live Fluxora Postgres 17 project; `001_init.sql` & `002_policies.sql` pushed; `db lint --remote` clean on `public`; 14/14 tables RLS ON; live 2-user RLS + JWKS/JWT test passed. Local `db reset` skipped — no Docker.)*
 - [x] T0.4 (FE) Implement design tokens (DESIGN_SYSTEM.md) in `globals.css`; load fonts via `next/font`.
 - [x] T0.5 (FE) Base UI components: Button, Card, Input, Badge/Pill, Toggle, Tabs, Dialog, Accordion, Toast, Skeleton.
 - [x] T0.6 (all) CI pipeline; `.env.example`; README verified by fresh clone.
@@ -24,7 +24,7 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 - [ ] T2.3 (FE) App shell: sidebar, topbar, idea switcher, workspace stepper, mobile tab bar. *(Prompt 2B built reusable `AppShell` sidebar/topbar/mobile drawer under `components/app/`; idea switcher, horizontal stepper, and bottom tab bar remain for Phase 2.)*
 - [ ] T2.4 (FE) Onboarding wizard → creates idea.
 - [ ] T2.5 (FE) Idea store with Supabase adapter + localStorage adapter; `/demo` route with perfume example. *(Prompt 2B built `/demo` + 6 module placeholder routes and input-only `content/demo.ts` fixture; Supabase/localStorage adapters & live module logic remain for Phase 1–2.)*
-- [ ] T2.6 (BE) RLS tests for all user tables (TESTING.md §5).
+- [x] T2.6 (BE) RLS tests for all user tables (TESTING.md §5). *(Live 2-user + anon + ref + server-only integration test in `apps/api/tests/integration/test_rls_live.py`, auto-skipped in CI without secrets.)*
 - [ ] T2.7 (FE) Settings: profile, consent history, delete account (type-to-confirm).
 
 ## Phase 3 — Data modules (Day 7–12)

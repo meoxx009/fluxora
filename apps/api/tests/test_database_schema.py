@@ -86,7 +86,7 @@ def test_supabase_config_toml_valid_and_secret_free() -> None:
     parsed = tomllib.loads(raw)
 
     assert parsed["project_id"] == "fluxora"
-    assert parsed["db"]["major_version"] == 15
+    assert parsed["db"]["major_version"] == 17
     assert parsed["db"]["migrations"]["enabled"] is True
     assert parsed["auth"]["enable_anonymous_sign_ins"] is False
     assert parsed["auth"]["email"]["enable_confirmations"] is True
