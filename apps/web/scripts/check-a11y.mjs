@@ -125,6 +125,10 @@ try {
 
   for (const inc of results.incomplete) {
     console.log(`  INCOMPLETE [${inc.impact}] ${inc.id}: ${inc.help} (${inc.nodes.length} nodes)`);
+    for (const node of inc.nodes) {
+      const reason = node.any?.[0]?.message ?? node.failureSummary ?? "no detail";
+      console.log(`    - ${node.target.join(" ")} :: ${reason}`);
+    }
   }
   for (const v of results.violations) {
     console.log(`  VIOLATION [${v.impact}] ${v.id}: ${v.help}`);

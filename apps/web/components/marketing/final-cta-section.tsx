@@ -11,12 +11,13 @@ export function FinalCtaSection() {
     <section aria-labelledby="final-cta-heading" className="bg-linen pb-16 md:pb-24">
       <div className="container-marketing">
         <Reveal>
-          <div className="relative overflow-hidden rounded-xl bg-ink px-6 py-14 text-linen shadow-lg sm:px-12 md:py-20">
+          <div className="relative isolate overflow-hidden rounded-xl bg-ink px-6 py-14 text-linen shadow-lg sm:px-12 md:py-20">
             <svg
               viewBox="0 0 360 360"
               fill="none"
               aria-hidden="true"
-              className="animate-orbit pointer-events-none absolute -top-24 -right-24 h-80 w-80 text-powder opacity-15"
+              focusable="false"
+              className="animate-orbit pointer-events-none absolute -top-24 -right-24 z-0 h-80 w-80 text-powder opacity-15"
             >
               <circle cx="180" cy="180" r="168" stroke="currentColor" strokeWidth="1" />
               <circle
