@@ -41,6 +41,10 @@ Add a dependency only if it saves substantial time and is maintained. Record: na
 - `apps/api` (runtime, `requirements.txt`): `fastapi==0.168.4`, `uvicorn[standard]==0.58.0`, `pydantic==2.14.4`, `pydantic-settings==2.16.4`, `httpx==0.29.0` (Python 3.14.6 venv).
 - `apps/api` (dev, `requirements-dev.txt`): `pytest==9.2.0`.
 
+### Installed baseline (T0.3)
+- No new npm or pip dependencies added (config validation uses Python stdlib `tomllib`).
+- Database config: `supabase/config.toml` targeting PostgreSQL major version `15` (Supabase CLI not yet installed locally; Docker Desktop installed but daemon stopped).
+
 ## Rejected (for MVP)
 Streamlit (UI/perf limits) · microservices/queues/K8s (complexity) · GSAP + Framer together (bloat) ·
 Redux (overkill) · custom auth (risk) · live marketplace/payments (out of scope).
