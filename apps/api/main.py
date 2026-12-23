@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import Settings, get_settings, validate_startup_settings
 from core.errors import register_exception_handlers
+from routers.ai import ai_router, me_router
 from routers.health import router as health_router
 
 
@@ -52,6 +53,8 @@ def create_app(
 
     # Versioned API router (/api/v1/*); domain routers mount here in later tasks.
     api_v1_router = APIRouter(prefix=app_settings.api_v1_prefix)
+    api_v1_router.include_router(me_router)
+    api_v1_router.include_router(ai_router)
     app.include_router(api_v1_router)
 
     return app

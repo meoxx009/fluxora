@@ -5,6 +5,7 @@
   "packageManager": "pnpm@12.14.0",
   "scripts": {
     "dev": "pnpm --filter @fluxora/web dev",
+    "dev:all": "node scripts/dev-all.mjs",
     "build": "pnpm --filter @fluxora/web build",
     "lint": "pnpm --filter @fluxora/web lint",
     "typecheck": "pnpm --filter @fluxora/web typecheck",

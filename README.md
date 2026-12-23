@@ -18,6 +18,9 @@ Next.js · TypeScript · Tailwind · shadcn/ui · Motion · Recharts · FastAPI 
 git clone <repo> && cd fluxora
 cp apps/web/.env.example apps/web/.env.local   # fill web values
 cp apps/api/.env.example apps/api/.env         # fill api values
+# Web + API together (after installing deps & filling env files)
+pnpm dev:all
+# Or run separately:
 # Web
 pnpm install && pnpm dev
 # API (new terminal)
@@ -25,7 +28,7 @@ cd apps/api && python -m venv .venv && source .venv/bin/activate
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt && uvicorn main:app --reload
 ```
-Web: http://localhost:3000 · API docs: http://localhost:8000/docs · Demo: http://localhost:3000/demo
+Web: http://localhost:3000 · API docs: http://localhost:8000/docs · Demo: http://localhost:3000/demo · Dev status: http://localhost:3000/dev/status
 
 ## Local setup (env files)
 In Windows PowerShell (do **not** create env files in Notepad, as it can save them as `.env.local.txt`):
