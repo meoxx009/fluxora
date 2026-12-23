@@ -87,9 +87,9 @@ Outputs: contribution margin/unit, margin %, break-even units, break-even month,
 monthly profit, payback period, total startup budget breakdown.
 ```
 CM = P − C − (P × fee%)
-BreakEvenUnits = (F + A) / CM        (if CM ≤ 0 → show "not viable at this price")
+BreakEvenUnits = (F + A) / CM        (if CM ≤ 0 → show "not viable at this price")  [Superseded by formulas-spec.md Decision 13]
 MonthlyProfit  = Orders × (1−r) × CM − Orders × r × returnLoss − F − A
-Payback (months) = I / MonthlyProfit (if profit ≤ 0 → "not reached")
+Payback (months) = I / MonthlyProfit (if profit ≤ 0 → "not reached")  [Superseded by formulas-spec.md Decision 3 & Decision 22]
 ```
 - AC: results match the reference Excel (docs/formulas-reference.xlsx) within ±0.5%.
 
@@ -100,18 +100,18 @@ Model:
 traffic   = A / CPC + organic
 orders0   = traffic × conversionRate
 demandAdj = (P / P0) ^ (−elasticity)
-orders    = orders0 × demandAdj
+orders    = orders0 × demandAdj  [Superseded by formulas-spec.md Decision 15]
 netUnits  = orders × (1 − returnRate)
-profit    = netUnits × (P − fee) − orders × C − returned × returnLoss − A − F
+profit    = netUnits × (P − fee) − orders × C − returned × returnLoss − A − F  [Superseded by formulas-spec.md Decision 1]
 ```
 - Monte Carlo: N = 5,000 runs, triangular distributions (min, mode, max) for
   conversionRate, CPC, returnRate, elasticity. Seeded PRNG (reproducible).
-- Output: P10 "Worst*", P50 "Likely", P90 "Best*", probability of profit > 0, break-even units.
+- Output: P10 "Worst*", P50 "Likely", P90 "Best*", probability of profit > 0, break-even units.  *(break-even definition clarified: Superseded by formulas-spec.md Decision 18)*
   *Footnote always: "Worst/Best = 10th/90th percentile, not absolute extremes."
 - All assumptions visible and editable; defaults labelled "Assumption".
 - Sensitivity (tornado) chart: which input moves profit most.
 - Scenario compare (Base vs up to 3 scenarios), saved per idea.
-- Runs in a Web Worker. AC: slider change → updated chart < 100 ms on a mid-range laptop.
+- Runs in a Web Worker. AC: slider change → updated chart < 100 ms on a mid-range laptop.  *(debounce timing: Superseded by formulas-spec.md Decision 26 — 150 ms slider debounce; worker computation itself targets < 100 ms)*
 - The term "Monte Carlo" appears only in "How this works" details, not as a headline.
 
 ### FR-LEGAL Legal & Compliance Checklist

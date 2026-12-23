@@ -1,7 +1,7 @@
 # Formula Specification — FLUXORA (Extracted Verbatim)
 
-> **Status:** Spec extracted from `PRD.md` and `ARCHITECTURE.md` only (Prompt 1c).  
-> **Rules:** No code written, no numbers computed, and no ambiguities resolved here. Open questions are listed in §4 for the team to decide before Phase 1 (`T1.6`, `T1.1`, `T1.2`).
+> **Status:** Spec extracted from `PRD.md` and `ARCHITECTURE.md` (Prompt 1c); all 26 open ambiguities **RESOLVED** in §5 Decisions (Prompt 5A).  
+> **Rules:** No formula code and no Excel file yet. `docs/formulas-spec.md` §5 Decisions governs where it differs from `PRD.md` or `ARCHITECTURE.md` (see `MEMORY.md` D23). `RULES.md` always takes highest precedence.
 
 ---
 
@@ -185,3 +185,117 @@ Backend never recomputes them. Results are saved to `simulations` and read by th
 24. **Triangular distribution edge cases:** What if `min == mode == max` (degenerate deterministic point) or `min > mode` / `mode > max`?
 25. **`elasticity` bounds:** Is `elasticity = 0` allowed (perfectly inelastic demand)? Are negative elasticities rejected?
 26. **Worker protocol details (`ARCHITECTURE.md` §6):** What error payload shape should `workers/sim.worker.ts` return on invalid inputs, and should in-flight runs be cancelled/debounced?
+
+---
+
+## 5. Decisions (Prompt 5A — All 26 Ambiguities RESOLVED)
+
+**Shared definitions:**
+- `fee = P × feePct` (₹ per unit)
+- `CM = P − C − fee` (₹ per unit)
+- `r = returnRate` (decimal, `0 ≤ r ≤ 1`)
+- `L = returnLoss` (total ₹ lost on one returned order)
+- `netPerOrder = (1 − r) × CM − r × L` (₹ per order placed)
+
+| # | Status | Decision (verbatim from team answers) |
+|---|---|---|
+| 1 | **RESOLVED** | One formula everywhere (`FR-FIN`): `Profit = Orders × (1 − r) × CM − Orders × r × L − F − A`. It lives in one function in `finance.ts`, and `simulator.ts` imports it. `L` is the total Rs lost on one returned order: outbound and return shipping, unrefunded payment fee, and the cost of stock that cannot be resold. |
+| 2 | **RESOLVED** | Cash runway is not in the MVP. Do not build it. |
+| 3 | **RESOLVED** | `Payback (months) = I / MonthlyProfit`. `Break-even month = ceil` of that value. If `MonthlyProfit <= 0`, show `"Not reached at this setup"`. |
+| 4 | **RESOLVED** | User-entered line items, no default % split. One-time costs only: opening inventory, packaging, website and branding, registration and legal, other. `I =` their sum. Monthly `F` and `A` are not in `I` because `MonthlyProfit` already subtracts them. |
+| 5 | **RESOLVED** | `Margin % = CM / P`, labelled `"Contribution margin %"`. |
+| 6 | **RESOLVED** | Yes: `returned = orders × returnRate`. |
+| 7 | **RESOLVED** | Yes: `fee = P × feePct`, in Rs per unit. |
+| 8 | **RESOLVED** | Payment fees on returned orders are treated as not refunded and counted inside `L`. `feePct` is one blended rate entered by the user, including any COD cost. |
+| 9 | **RESOLVED** | `P0` is the price saved in Finance Planner. It is read-only in the Simulator; sliders change only `P`. |
+| 10 | **RESOLVED** | `returnRate` `min 0.05`, `mode 0.08`, `max 0.15`. Label `"Assumption"`. |
+| 11 | **RESOLVED** | Store decimals (`0.025`). Convert only at input and display. |
+| 12 | **RESOLVED** | No rounding in intermediate steps. Round only for display. |
+| 13 | **RESOLVED** | `BreakEvenOrders = ceil((F + A) / netPerOrder)`, counting orders placed before returns. Use a `1e-9` tolerance before `ceil`. |
+| 14 | **RESOLVED** | Rs to the nearest rupee with Indian grouping, margin % 1 decimal, probability whole %, Payback 1 decimal, Break-even month whole number. |
+| 15 | **RESOLVED** | `orders = max(0, orders0 × (P / P0)^(−elasticity))`. No upper cap. |
+| 16 | **RESOLVED** | Mulberry32, default `seed 42`. Save the seed with each simulation. |
+| 17 | **RESOLVED** | Linear interpolation, same as Excel `PERCENTILE.INC`. |
+| 18 | **RESOLVED** | Same formula as 13, using the current scenario's `P, C, F, A` and the mode of `returnRate`. Not an average over runs. |
+| 19 | **RESOLVED** | Only the sampled inputs: `CPC`, `conversionRate`, `returnRate`, `elasticity`. Low/high = that input's P10/P90 from the closed-form triangular quantile, others at mode. Rank by `\|high − low\|` of profit. At `P = P0` elasticity has zero swing, which is correct. |
+| 20 | **RESOLVED** | Price, ad budget and cost scenarios are % changes from baseline. Demand drop multiplies `orders0` by `(1 − drop)`. |
+| 21 | **RESOLVED** | If `CM <= 0`, show the `FR-FIN` `"not viable at this price"` message. If `CM > 0` but `netPerOrder <= 0`, show `"Not viable with these returns: returns wipe out the margin."` In both cases hide break-even and still show profit. Same messages in both modules. |
+| 22 | **RESOLVED** | Reject with an inline error: `P <= 0`, `P0 <= 0`, `CPC <= 0` when `A > 0`, negative `A, F, C, L, I` or `organic`, `feePct` or `conversionRate` outside `0` to `1`. If `A = 0`, paid traffic is `0` and `CPC` is ignored. `Orders = 0` gives `Profit = -F - A`. `I = 0` shows payback `"n/a"`. |
+| 23 | **RESOLVED** | `0 <= returnRate <= 1`, reject anything outside. `returnRate = 1` is allowed with a warning. |
+| 24 | **RESOLVED** | `min = mode = max` returns that value. `min > mode` or `mode > max` is a validation error. |
+| 25 | **RESOLVED** | `elasticity >= 0`, and `0` is allowed. Reject negatives. |
+| 26 | **RESOLVED** | Keep `ARCHITECTURE.md` §6 message names (`type: 'run'`, `type: 'result'`) and add `type: 'error'`: `{ type: 'run', id, inputs, seed }`, `{ type: 'result', id, stats }`, `{ type: 'error', id, code, message, fields }`. Latest `id` wins; ignore older results. Debounce sliders by `150 ms`. |
+
+---
+
+## 6. Shared Field Names (Excel `docs/formulas-reference.xlsx` ↔ TypeScript types)
+
+Both `docs/formulas-reference.xlsx` and `apps/web/lib/{finance,simulator}.ts` must use these exact field names. Percentages are stored as decimals (Decision 11).
+
+### Finance inputs (`FinanceInputs`)
+| Field name | Unit / format | Notes |
+|---|---|---|
+| `sellingPriceP` | INR / unit (`> 0`) | `P` |
+| `unitCostC` | INR / unit (`>= 0`) | `C` (COGS + packaging + shipping) |
+| `feePct` | decimal (`0..1`) | Blended payment fee including COD |
+| `returnRate` | decimal (`0..1`) | Point rate `r` (mode in Simulator) |
+| `returnLossL` | INR / returned order (`>= 0`) | `L` (outbound + return shipping, unrefunded fee, unsellable stock) |
+| `fixedCostsF` | INR / month (`>= 0`) | `F` |
+| `adSpendA` | INR / month (`>= 0`) | `A` |
+| `expectedMonthlyOrders` | orders / month (`>= 0`) | `Orders` |
+| `startupOpeningInventoryInr` | INR (`>= 0`) | One-time startup line item |
+| `startupPackagingInr` | INR (`>= 0`) | One-time startup line item |
+| `startupWebsiteBrandingInr` | INR (`>= 0`) | One-time startup line item |
+| `startupRegistrationLegalInr` | INR (`>= 0`) | One-time startup line item |
+| `startupOtherInr` | INR (`>= 0`) | One-time startup line item |
+
+### Finance outputs (`FinanceOutputs`)
+| Field name | Unit / format | Notes |
+|---|---|---|
+| `initialInvestmentI` | INR | Sum of the 5 one-time startup line items |
+| `paymentFeePerUnit` | INR / unit | `P × feePct` |
+| `contributionMargin` | INR / unit | `CM = P − C − fee` |
+| `contributionMarginPct` | decimal | `CM / P` (display label: `"Contribution margin %"`) |
+| `netPerOrder` | INR / order | `(1 − r) × CM − r × L` |
+| `breakEvenOrders` | whole orders \| `null` | `ceil((F + A) / netPerOrder)` with `1e-9` tolerance; `null` when hidden |
+| `monthlyProfit` | INR / month | `Orders × (1 − r) × CM − Orders × r × L − F − A` |
+| `paybackMonths` | months \| `null` | `I / monthlyProfit`; `null` when `monthlyProfit <= 0` or `I === 0` |
+| `paybackDisplayState` | `"reached" \| "not_reached" \| "not_applicable"` | Drives `"Not reached at this setup"` / `"n/a"` |
+| `breakEvenMonth` | whole months \| `null` | `ceil(paybackMonths)`; `null` when `paybackMonths === null` |
+| `viabilityStatus` | `"viable" \| "not_viable_price" \| "not_viable_returns"` | Shared messages (Decision 21) |
+| `startupBudgetBreakdown` | `{ openingInventory, packaging, websiteBranding, registrationLegal, other, total }` | One-time costs only |
+
+### Simulator inputs (`SimulatorInputs`)
+| Field name | Unit / format | Notes |
+|---|---|---|
+| `baselinePriceP0` | INR / unit (`> 0`) | Read-only from Finance Planner (`P0`) |
+| `sellingPriceP` | INR / unit (`> 0`) | Scenario price (`P`) |
+| `unitCostC` | INR / unit (`>= 0`) | Scenario unit cost (`C`) |
+| `feePct` | decimal (`0..1`) | Blended payment fee |
+| `returnLossL` | INR / returned order (`>= 0`) | `L` |
+| `fixedCostsF` | INR / month (`>= 0`) | `F` |
+| `adSpendA` | INR / month (`>= 0`) | `A` |
+| `organicVisits` | visits / month (`>= 0`) | `organic` |
+| `demandDropPct` | decimal (`0..1`) | Multiplies `orders0` by `(1 − demandDropPct)` |
+| `cpcDist` | `{ min, mode, max }` (INR) | Triangular; ignored when `adSpendA === 0` |
+| `conversionRateDist` | `{ min, mode, max }` (decimal `0..1`) | Triangular |
+| `returnRateDist` | `{ min, mode, max }` (decimal `0..1`) | Triangular (`0.05 / 0.08 / 0.15` default) |
+| `elasticityDist` | `{ min, mode, max }` (`>= 0`) | Triangular |
+| `seed` | integer | Default `42` (Mulberry32) |
+| `runs` | integer | Default `5000` |
+
+### Simulator outputs (`SimulatorOutputs`)
+| Field name | Unit / format | Notes |
+|---|---|---|
+| `p10Profit` | INR | `PERCENTILE.INC` 10th percentile (`"Worst*"`) |
+| `p50Profit` | INR | `PERCENTILE.INC` 50th percentile (`"Likely"`) |
+| `p90Profit` | INR | `PERCENTILE.INC` 90th percentile (`"Best*"`) |
+| `probProfitPositive` | decimal (`0..1`) | Share of runs with `profit > 0` |
+| `breakEvenOrders` | whole orders \| `null` | Decision 13/18 formula at scenario `P, C, F, A` and `returnRateDist.mode` |
+| `viabilityStatus` | `"viable" \| "not_viable_price" \| "not_viable_returns"` | Same rules/messages as Finance (Decision 21) |
+| `tornado` | `Array<{ input: "cpc" \| "conversionRate" \| "returnRate" \| "elasticity"; lowProfit: number; highProfit: number; swing: number }>` | Sorted descending by `swing = \|highProfit − lowProfit\|` |
+| `seed` | integer | Saved with simulation |
+| `runs` | integer | Saved with simulation |
+| `warnings` | `string[]` | e.g., warning when `returnRate === 1` |
+
+*(No cash runway field — excluded from MVP per Decision 2.)*

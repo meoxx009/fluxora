@@ -35,7 +35,7 @@ Visitor ─► Next.js (Vercel)
 | PDF | FastAPI | Server-side rendering; uses saved results |
 | Auth | Supabase Auth; FastAPI verifies JWT | Standard, free tier |
 
-**Single-source rule:** simulation formulas exist ONLY in `apps/web/lib/simulator.ts`.
+**Single-source rule:** simulation formulas exist ONLY in `apps/web/lib/simulator.ts`.  *(profit formula placement: Superseded by formulas-spec.md Decision 1 — shared profit function lives in `apps/web/lib/finance.ts` and `simulator.ts` imports it)*
 Backend never recomputes them. Results are saved to `simulations` and read by the PDF service.
 
 ## 4. Data flow: Radar
@@ -63,7 +63,7 @@ OpenAPI is exported and TS types generated (`openapi-typescript`) into `packages
 - Route groups: `(marketing)`, `(auth)`, `demo`, `app`. Separate layouts.
 - State: Zustand store `useIdeaStore` (current idea), React Query for server data.
 - Forms: react-hook-form + zod. Charts: Recharts. Motion: `motion/react`.
-- Simulator worker: `workers/sim.worker.ts` with message protocol `{type:'run', inputs, seed}` → `{type:'result', stats}`.
+- Simulator worker: `workers/sim.worker.ts` with message protocol `{type:'run', inputs, seed}` → `{type:'result', stats}`.  *(Superseded by formulas-spec.md Decision 26: adds `id`, `type:'error'`, latest-id-wins, and 150 ms slider debounce)*
 - Persistence: authenticated → Supabase; guest → localStorage (same store interface, swapped adapter).
 
 ## 7. Security
