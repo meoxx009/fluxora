@@ -39,6 +39,8 @@
 - Powder Blue + white text = unreadable; Taupe small text fails AA.
 - ChatGPT/AI image tools misspell text → PPT must be edited manually.
 - Starlette 1.11.2 logs a deprecation warning recommending `httpx2` for `TestClient` (not a one-line `httpx` version bump); keep `httpx` per `TECH_STACK.md` unless Starlette drops support.
+- Windows `core.autocrlf=true` converts checked-out files to CRLF and breaks `prettier --check .` on fresh clones → fixed via `.gitattributes` (`* text=auto eol=lf`).
+- Real-browser contrast/a11y check (reusable in T6.2): run `A11Y_URL=http://127.0.0.1:3000/ pnpm --filter @fluxora/web test:a11y` (Playwright + `@axe-core/playwright` against a running production build; see `TESTING.md` §4). jsdom misses CSS cascade/tints and produces false `incomplete` flags.
 
 ## Fallback plans
 - If no one is comfortable with Python → move Radar into Next.js route handlers (keep same API contract).
@@ -51,4 +53,4 @@ Event name/theme/judges? · Domain name? · Logo? · Which 3 states for legal ru
 (Add Phase 2 requests here instead of building them.)
 
 ## Status
-Current phase: 0 · Last updated: 2026-12-24 · Blockers: none
+Current phase: 0 (T0.1, T0.2, T0.4, T0.5, T0.6 done; T0.3 local SQL/RLS ready, awaiting Supabase project/CLI) · Last updated: 2026-12-24 · Blockers: T0.3 live DB validation pending user Supabase env values

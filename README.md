@@ -16,18 +16,19 @@ Next.js · TypeScript · Tailwind · shadcn/ui · Motion · Recharts · FastAPI 
 ## Quick start
 ```bash
 git clone <repo> && cd fluxora
-cp .env.example apps/web/.env.local   # fill values
-cp .env.example apps/api/.env         # fill values
+cp .env.example apps/web/.env.local   # fill web values
+cp .env.example apps/api/.env         # fill api values
 # Web
-cd apps/web && pnpm install && pnpm dev
+pnpm install && pnpm dev
 # API (new terminal)
 cd apps/api && python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && uvicorn main:app --reload
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt && uvicorn main:app --reload
 ```
 Web: http://localhost:3000 · API docs: http://localhost:8000/docs · Demo: http://localhost:3000/demo
 
 ## Scripts
-`pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm e2e` · `pytest`
+`pnpm dev` · `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm format:check` · `pnpm --filter @fluxora/web test:a11y` · `pytest` (in `apps/api`)
 
 ## Project docs
 PRD · ARCHITECTURE · RULES · DESIGN · DESIGN_SYSTEM · TECH_STACK · DATABASE_SCHEMA · TESTING · TASKS · MEMORY · AGENTS

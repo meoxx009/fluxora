@@ -8,7 +8,7 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 - [ ] T0.3 (BE) Supabase project, run migrations from DATABASE_SCHEMA.md, enable RLS policies. *(Local config, `001_init.sql`, `002_policies.sql`, `policies.sql`, `seed.sql` scaffold, and 8 static schema/RLS tests ready; pending Supabase CLI/Docker local DB execution and live Supabase project authorization.)*
 - [x] T0.4 (FE) Implement design tokens (DESIGN_SYSTEM.md) in `globals.css`; load fonts via `next/font`.
 - [x] T0.5 (FE) Base UI components: Button, Card, Input, Badge/Pill, Toggle, Tabs, Dialog, Accordion, Toast, Skeleton.
-- [ ] T0.6 (all) CI pipeline; `.env.example`; README verified by fresh clone.
+- [x] T0.6 (all) CI pipeline; `.env.example`; README verified by fresh clone.
 
 ## Phase 1 — Core logic (Day 2–6)  ← highest priority
 - [ ] T1.1 (SIM) `finance.ts` + unit tests against `formulas-reference.xlsx` (±0.5%).
