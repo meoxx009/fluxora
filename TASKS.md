@@ -11,7 +11,7 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 - [x] T0.6 (all) CI pipeline; `.env.example`; README verified by fresh clone.
 
 ## Phase 1 — Core logic (Day 2–6)  ← highest priority
-- [ ] T1.1 (SIM) `finance.ts` + unit tests against `formulas-reference.xlsx` (±0.5%).
+- [ ] T1.1 (SIM) `finance.ts` + unit tests against `formulas-reference.xlsx` (±0.5%). *(`apps/web/lib/finance.ts` + 11 unit tests + skipped Excel comparison test added; stays unchecked until human-filled `apps/web/tests/fixtures/excel-expected.json` passes.)*
 - [ ] T1.2 (SIM) `simulator.ts` (triangular sampling, seeded PRNG, percentiles, P(profit>0), tornado) + tests.
 - [ ] T1.3 (SIM) `sim.worker.ts` + hook `useSimulation`; perf test (< 100ms).
 - [ ] T1.4 (SIM) Finance page UI with live results panel.
