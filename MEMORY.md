@@ -26,6 +26,7 @@
 | D16 | Use **Telli** as landing-page layout reference and **WANDERLY** as interaction/animation reference; bind shadcn/ui CSS vars directly to FLUXORA tokens in `globals.css` | Keeps all UI consistent with the approved 6-color palette and guides Phase 5 landing design |
 | D17 | Follow `ARCHITECTURE.md` §10 env names (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_FLAGS`, `ENV`, `ALLOWED_ORIGINS`, `SUPABASE_JWKS_URL`) and keep `apps/api/core/config.py` (no duplicate `apps/api/app/config.py`); split `.env.example` into root index + per-app templates; never hardcode `GEMINI_MODEL` | Resolves conflicts in favor of `ARCHITECTURE.md` §10/§11; single config source of truth |
 | D18 | Pull Landing Page v1 forward from Phase 5 (Prompt 2A), move T0.4/T0.5 specimen to dev-only `/dev/specimen` (`notFound()` in prod), and add minimal `/demo` placeholder to avoid broken CTA links before T2.5 | Replaces placeholder `/` with real product entry point while keeping Phase 1 logic untouched |
+| D19 | Build reusable `AppShell` (`components/app/`) + input-only `content/demo.ts` fixture for `/demo/*` (Prompt 2B), ready for `/app/ideas/[id]/*` reuse in Phase 2 without copy-paste; keep computed outputs out of fixtures | Clickable guest demo shell with zero fake outputs and clean Phase 1 handoff |
 
 ## Glossary
 - **Opportunity Score**: 0–100 weighted signal score. **Confidence**: Low/Med/High based on signal count/agreement.
@@ -65,4 +66,4 @@ Event name/theme/judges? · Domain name? · Logo? · Which 3 states for legal ru
 - **CI:** Green on `7e689eb` — [Actions run 51428334254](https://github.com/meoxx009/fluxora/actions/runs/51428334254) (`API (pytest)` 14s ✓, `Web (format, lint, typecheck, build)` 44s ✓). Note: GitHub runners warn Node 20 is deprecated in `checkout@v4`, `setup-node@v4`, `setup-python@v5`, `pnpm/action-setup@v4` (non-blocking; bump action majors later).
 
 ## Status
-Current phase: 0 (T0.1, T0.2, T0.4, T0.5, T0.6 + env/config validation done; T0.3 still unchecked pending real `apps/web/.env.local`, `apps/api/.env`, and `supabase` CLI / project ref) · Last updated: 2026-12-24 · Blockers: real env files & Supabase CLI not present locally; live DB push/reset/lint/RLS tests not yet run
+Current phase: 0 (T0.1, T0.2, T0.4, T0.5, T0.6 + env/config + Landing v1 + Guest /demo shell UI done; T0.3 still unchecked pending real `apps/web/.env.local`, `apps/api/.env`, and `supabase` CLI / project ref) · Last updated: 2026-12-24 · Blockers: real env files & Supabase CLI not present locally; live DB push/reset/lint/RLS tests not yet run

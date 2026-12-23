@@ -21,9 +21,9 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 ## Phase 2 — Auth, shell, demo (Day 5–8)
 - [ ] T2.1 (BE) Supabase Auth config (email, Google), email verification, SMTP provider set up.
 - [ ] T2.2 (FE) Login, Signup (consent), Forgot/Reset pages; `/auth/callback`; middleware for `/app/*`.
-- [ ] T2.3 (FE) App shell: sidebar, topbar, idea switcher, workspace stepper, mobile tab bar.
+- [ ] T2.3 (FE) App shell: sidebar, topbar, idea switcher, workspace stepper, mobile tab bar. *(Prompt 2B built reusable `AppShell` sidebar/topbar/mobile drawer under `components/app/`; idea switcher, horizontal stepper, and bottom tab bar remain for Phase 2.)*
 - [ ] T2.4 (FE) Onboarding wizard → creates idea.
-- [ ] T2.5 (FE) Idea store with Supabase adapter + localStorage adapter; `/demo` route with perfume example.
+- [ ] T2.5 (FE) Idea store with Supabase adapter + localStorage adapter; `/demo` route with perfume example. *(Prompt 2B built `/demo` + 6 module placeholder routes and input-only `content/demo.ts` fixture; Supabase/localStorage adapters & live module logic remain for Phase 1–2.)*
 - [ ] T2.6 (BE) RLS tests for all user tables (TESTING.md §5).
 - [ ] T2.7 (FE) Settings: profile, consent history, delete account (type-to-confirm).
 

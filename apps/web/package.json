@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:env": "node scripts/check-env-safety.mjs",
+    "test:shell": "node scripts/test-shell.mjs",
     "test:a11y": "node scripts/check-a11y.mjs"
   },
   "dependencies": {
