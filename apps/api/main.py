@@ -1,13 +1,31 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from core.config import Settings, get_settings
+from core.config import Settings, get_settings, validate_startup_settings
 from core.errors import register_exception_handlers
 from routers.health import router as health_router
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    enforce_config: bool | None = None,
+) -> FastAPI:
     app_settings = settings or get_settings()
+    should_enforce = (
+        enforce_config
+        if enforce_config is not None
+        else app_settings.env in {"staging", "production"}
+    )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if should_enforce:
+            validate_startup_settings(app_settings)
+        yield
 
     app = FastAPI(
         title="FLUXORA API",
@@ -15,6 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         description="Backend API for FLUXORA (Decision Brain for Indian D2C founders).",
         docs_url="/docs" if app_settings.env != "production" else None,
         redoc_url="/redoc" if app_settings.env != "production" else None,
+        lifespan=lifespan,
     )
     app.state.settings = app_settings
 

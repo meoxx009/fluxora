@@ -8,10 +8,11 @@ router = APIRouter(tags=["health"])
 
 @router.get("/health", response_model=HealthResponse)
 def health_check(request: Request) -> HealthResponse:
-    """Unversioned health endpoint used for uptime checks and cold-start warm-up."""
+    """Unversioned health endpoint reporting status and config load flag without leaking values."""
     settings: Settings = request.app.state.settings
     return HealthResponse(
         status="ok",
         service=settings.service_name,
         env=settings.env,
+        config_loaded=settings.config_loaded,
     )

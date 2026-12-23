@@ -38,6 +38,12 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Check web env safety
+        run: pnpm test:env
+
+      - name: Unit tests
+        run: pnpm test
+
       - name: Typecheck
         run: pnpm typecheck
 

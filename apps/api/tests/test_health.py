@@ -15,6 +15,7 @@ def test_health_endpoint_unversioned(client: TestClient) -> None:
     assert body["status"] == "ok"
     assert body["service"] == "fluxora-api"
     assert body["env"] == "test"
+    assert body["config_loaded"] is False
     assert "api_v1_prefix" not in body
     assert "supabase_service_role_key" not in body
     assert "gemini_api_key" not in body

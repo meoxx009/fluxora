@@ -8,6 +8,8 @@
     "build": "pnpm --filter @fluxora/web build",
     "lint": "pnpm --filter @fluxora/web lint",
     "typecheck": "pnpm --filter @fluxora/web typecheck",
+    "test": "pnpm --filter @fluxora/web test",
+    "test:env": "pnpm --filter @fluxora/web test:env",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky"
