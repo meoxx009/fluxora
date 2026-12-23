@@ -5,7 +5,6 @@ import { User } from "lucide-react";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { IdeasDashboard, type IdeaSummary } from "@/components/app/ideas-dashboard";
 import { Badge, Button } from "@/components/ui";
-import { CURRENT_POLICY_VERSION } from "@/lib/auth-helpers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -18,20 +17,6 @@ export default async function AppHomePage() {
 
   if (!user) {
     redirect("/login?next=/app");
-  }
-
-  // Ensure a consent record exists if user signed up via email confirmation.
-  const { data: existingConsent } = await supabase
-    .from("consents")
-    .select("id")
-    .eq("user_id", user.id)
-    .limit(1);
-  if (!existingConsent || existingConsent.length === 0) {
-    const policyVersion =
-      typeof user.user_metadata?.consent_policy_version === "string"
-        ? user.user_metadata.consent_policy_version
-        : CURRENT_POLICY_VERSION;
-    await supabase.from("consents").insert({ user_id: user.id, policy_version: policyVersion });
   }
 
   const [{ data: profile }, { data: ideas }] = await Promise.all([

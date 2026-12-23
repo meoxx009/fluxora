@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { CURRENT_POLICY_VERSION, safeInternalRedirect } from "@/lib/auth-helpers";
+import { recordConsent } from "@/lib/consent";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest) {
@@ -22,19 +23,8 @@ export async function GET(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (user) {
-    const policyVersion =
-      typeof user.user_metadata?.consent_policy_version === "string"
-        ? user.user_metadata.consent_policy_version
-        : CURRENT_POLICY_VERSION;
-    const { data: existing } = await supabase
-      .from("consents")
-      .select("id")
-      .eq("user_id", user.id)
-      .limit(1);
-    if (!existing || existing.length === 0) {
-      await supabase.from("consents").insert({ user_id: user.id, policy_version: policyVersion });
-    }
+  if (user && user.user_metadata?.consent_policy_version === CURRENT_POLICY_VERSION) {
+    await recordConsent(supabase, user.id, CURRENT_POLICY_VERSION);
   }
 
   return NextResponse.redirect(`${origin}${next}`);

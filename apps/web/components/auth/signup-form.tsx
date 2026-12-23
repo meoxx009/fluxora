@@ -16,6 +16,7 @@ import {
   Input,
 } from "@/components/ui";
 import { CURRENT_POLICY_VERSION } from "@/lib/auth-helpers";
+import { recordConsent } from "@/lib/consent";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const SignupSchema = z.object({
@@ -84,10 +85,15 @@ export function SignupForm() {
       }
 
       if (data.session && data.user) {
-        await supabase.from("consents").insert({
-          user_id: data.user.id,
-          policy_version: CURRENT_POLICY_VERSION,
-        });
+        const { error: consentError } = await recordConsent(
+          supabase,
+          data.user.id,
+          CURRENT_POLICY_VERSION,
+        );
+        if (consentError) {
+          setFormError("Account created, but consent could not be saved. Log in to accept.");
+          return;
+        }
         router.replace("/app");
         router.refresh();
         return;
