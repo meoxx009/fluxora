@@ -1,0 +1,4 @@
+{
+  "_instructions": "Humans fill `cases` from docs/formulas-reference.xlsx. Do NOT generate expected values programmatically. Each case must include `name`, `inputs` (FinanceInputs), and `expected` (FinanceOutputs numeric fields). Tolerance is ±0.5%.",
+  "cases": []
+}
