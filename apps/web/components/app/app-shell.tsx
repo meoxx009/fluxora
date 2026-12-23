@@ -92,6 +92,9 @@ export interface AppShellProps {
   ideaName: string;
   isDemo?: boolean;
   userLabel?: string;
+  userAction?: React.ReactNode;
+  backHref?: string;
+  backLabel?: string;
   statusArea?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -105,6 +108,9 @@ export function AppShell({
   ideaName,
   isDemo = false,
   userLabel = "Guest",
+  userAction,
+  backHref,
+  backLabel,
   statusArea,
   children,
 }: AppShellProps) {
@@ -128,6 +134,14 @@ export function AppShell({
           <FluxoraWordmark />
         </div>
         <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-4">
+          {backHref && (
+            <Link
+              href={backHref}
+              className="type-small inline-flex min-h-9 items-center rounded-md px-3 font-medium text-ink-muted transition-colors hover:bg-cotton hover:text-ink"
+            >
+              ← {backLabel ?? "All ideas"}
+            </Link>
+          )}
           <SidebarNav basePath={basePath} pathname={pathname} />
           <div className="mt-auto rounded-lg border border-ice bg-linen p-3.5">
             <p className="type-label text-ink-muted">Workspace</p>
@@ -175,6 +189,15 @@ export function AppShell({
                     </DialogPrimitive.Close>
                   </div>
                   <div className="flex flex-1 flex-col gap-6 overflow-y-auto p-4">
+                    {backHref && (
+                      <Link
+                        href={backHref}
+                        onClick={() => setDrawerOpen(false)}
+                        className="type-small inline-flex min-h-11 items-center rounded-md px-3 font-medium text-ink-muted transition-colors hover:bg-cotton hover:text-ink"
+                      >
+                        ← {backLabel ?? "All ideas"}
+                      </Link>
+                    )}
                     <SidebarNav
                       basePath={basePath}
                       pathname={pathname}
@@ -198,8 +221,9 @@ export function AppShell({
             </div>
             <Badge variant="neutral" className="gap-1.5 tracking-normal normal-case">
               <User className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-              <span>{userLabel}</span>
+              <span className="max-w-36 truncate">{userLabel}</span>
             </Badge>
+            {userAction}
           </div>
         </header>
 
