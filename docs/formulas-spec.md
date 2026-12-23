@@ -1,7 +1,7 @@
 # Formula Specification — FLUXORA (Extracted Verbatim)
 
-> **Status:** Spec extracted from `PRD.md` and `ARCHITECTURE.md` (Prompt 1c); all 26 open ambiguities **RESOLVED** in §5 Decisions (Prompt 5A).  
-> **Rules:** No formula code and no Excel file yet. `docs/formulas-spec.md` §5 Decisions governs where it differs from `PRD.md` or `ARCHITECTURE.md` (see `MEMORY.md` D23). `RULES.md` always takes highest precedence.
+> **Status:** Spec extracted from `PRD.md` and `ARCHITECTURE.md` (Prompt 1c); all **27** decisions **RESOLVED** in §5 Decisions (Prompts 5A + Decision 27).  
+> **Rules:** No formula code and no Excel file yet. `docs/formulas-spec.md` §5 Decisions governs where it differs from `PRD.md` or `ARCHITECTURE.md` (see `MEMORY.md` D23–D24). `RULES.md` always takes highest precedence.
 
 ---
 
@@ -225,24 +225,27 @@ Backend never recomputes them. Results are saved to `simulations` and read by th
 | 24 | **RESOLVED** | `min = mode = max` returns that value. `min > mode` or `mode > max` is a validation error. |
 | 25 | **RESOLVED** | `elasticity >= 0`, and `0` is allowed. Reject negatives. |
 | 26 | **RESOLVED** | Keep `ARCHITECTURE.md` §6 message names (`type: 'run'`, `type: 'result'`) and add `type: 'error'`: `{ type: 'run', id, inputs, seed }`, `{ type: 'result', id, stats }`, `{ type: 'error', id, code, message, fields }`. Latest `id` wins; ignore older results. Debounce sliders by `150 ms`. |
+| 27 | **RESOLVED** | `orders0 = (A / CPC + organicVisits) × conversionRate` (`A = 0` means paid traffic `0`). Finance has no user-typed expected orders. Simulator uses the Finance value of `CPC`, `conversionRate`, and `returnRate` as `mode`; the user sets only `min` and `max`; `mode` is never stored twice. With `min = mode = max`, Simulator must equal Finance. |
 
 ---
 
 ## 6. Shared Field Names (Excel `docs/formulas-reference.xlsx` ↔ TypeScript types)
 
-Both `docs/formulas-reference.xlsx` and `apps/web/lib/{finance,simulator}.ts` must use these exact field names. Percentages are stored as decimals (Decision 11).
+Both `docs/formulas-reference.xlsx` and `apps/web/lib/{finance,simulator}.ts` must use these exact field names. Percentages are stored as decimals (Decision 11). `expectedMonthlyOrders` is removed (Decision 27); `CPC`, `conversionRate`, and `returnRate` live once as Finance point values and serve as Simulator `mode`.
 
 ### Finance inputs (`FinanceInputs`)
 | Field name | Unit / format | Notes |
 |---|---|---|
-| `sellingPriceP` | INR / unit (`> 0`) | `P` |
+| `sellingPriceP` | INR / unit (`> 0`) | `P` (read-only baseline `P0` in Simulator) |
 | `unitCostC` | INR / unit (`>= 0`) | `C` (COGS + packaging + shipping) |
 | `feePct` | decimal (`0..1`) | Blended payment fee including COD |
-| `returnRate` | decimal (`0..1`) | Point rate `r` (mode in Simulator) |
+| `returnRate` | decimal (`0..1`) | Point rate `r` (also serves as Simulator `mode`) |
 | `returnLossL` | INR / returned order (`>= 0`) | `L` (outbound + return shipping, unrefunded fee, unsellable stock) |
 | `fixedCostsF` | INR / month (`>= 0`) | `F` |
-| `adSpendA` | INR / month (`>= 0`) | `A` |
-| `expectedMonthlyOrders` | orders / month (`>= 0`) | `Orders` |
+| `adSpendA` | INR / month (`>= 0`) | `A` (`0` means paid traffic `0`, `cpc` ignored) |
+| `cpc` | INR / click (`> 0` when `A > 0`) | Point CPC (also serves as Simulator `mode`) |
+| `organicVisits` | visits / month (`>= 0`) | Non-paid monthly visits |
+| `conversionRate` | decimal (`0..1`) | Point conversion rate (also serves as Simulator `mode`) |
 | `startupOpeningInventoryInr` | INR (`>= 0`) | One-time startup line item |
 | `startupPackagingInr` | INR (`>= 0`) | One-time startup line item |
 | `startupWebsiteBrandingInr` | INR (`>= 0`) | One-time startup line item |
@@ -253,12 +256,15 @@ Both `docs/formulas-reference.xlsx` and `apps/web/lib/{finance,simulator}.ts` mu
 | Field name | Unit / format | Notes |
 |---|---|---|
 | `initialInvestmentI` | INR | Sum of the 5 one-time startup line items |
+| `paidTraffic` | visits / month | `A > 0 ? A / cpc : 0` |
+| `traffic` | visits / month | `paidTraffic + organicVisits` |
+| `orders0` | orders / month | `traffic × conversionRate` (Decision 27; no intermediate rounding) |
 | `paymentFeePerUnit` | INR / unit | `P × feePct` |
 | `contributionMargin` | INR / unit | `CM = P − C − fee` |
 | `contributionMarginPct` | decimal | `CM / P` (display label: `"Contribution margin %"`) |
 | `netPerOrder` | INR / order | `(1 − r) × CM − r × L` |
 | `breakEvenOrders` | whole orders \| `null` | `ceil((F + A) / netPerOrder)` with `1e-9` tolerance; `null` when hidden |
-| `monthlyProfit` | INR / month | `Orders × (1 − r) × CM − Orders × r × L − F − A` |
+| `monthlyProfit` | INR / month | `orders0 × (1 − r) × CM − orders0 × r × L − F − A` |
 | `paybackMonths` | months \| `null` | `I / monthlyProfit`; `null` when `monthlyProfit <= 0` or `I === 0` |
 | `paybackDisplayState` | `"reached" \| "not_reached" \| "not_applicable"` | Drives `"Not reached at this setup"` / `"n/a"` |
 | `breakEvenMonth` | whole months \| `null` | `ceil(paybackMonths)`; `null` when `paybackMonths === null` |
@@ -266,21 +272,25 @@ Both `docs/formulas-reference.xlsx` and `apps/web/lib/{finance,simulator}.ts` mu
 | `startupBudgetBreakdown` | `{ openingInventory, packaging, websiteBranding, registrationLegal, other, total }` | One-time costs only |
 
 ### Simulator inputs (`SimulatorInputs`)
+Mode values for `cpc`, `conversionRate`, and `returnRate` come directly from `FinanceInputs` — **never duplicated** inside Simulator range objects (Decision 27).
 | Field name | Unit / format | Notes |
 |---|---|---|
-| `baselinePriceP0` | INR / unit (`> 0`) | Read-only from Finance Planner (`P0`) |
+| `baselinePriceP0` | INR / unit (`> 0`) | Read-only from Finance Planner (`sellingPriceP`) |
 | `sellingPriceP` | INR / unit (`> 0`) | Scenario price (`P`) |
 | `unitCostC` | INR / unit (`>= 0`) | Scenario unit cost (`C`) |
 | `feePct` | decimal (`0..1`) | Blended payment fee |
 | `returnLossL` | INR / returned order (`>= 0`) | `L` |
 | `fixedCostsF` | INR / month (`>= 0`) | `F` |
 | `adSpendA` | INR / month (`>= 0`) | `A` |
-| `organicVisits` | visits / month (`>= 0`) | `organic` |
+| `organicVisits` | visits / month (`>= 0`) | `organicVisits` |
 | `demandDropPct` | decimal (`0..1`) | Multiplies `orders0` by `(1 − demandDropPct)` |
-| `cpcDist` | `{ min, mode, max }` (INR) | Triangular; ignored when `adSpendA === 0` |
-| `conversionRateDist` | `{ min, mode, max }` (decimal `0..1`) | Triangular |
-| `returnRateDist` | `{ min, mode, max }` (decimal `0..1`) | Triangular (`0.05 / 0.08 / 0.15` default) |
-| `elasticityDist` | `{ min, mode, max }` (`>= 0`) | Triangular |
+| `cpc` | INR / click | Point value from Finance (= mode; ignored when `adSpendA === 0`) |
+| `cpcBounds` | `{ min, max }` (INR) | User sets min & max only; mode = `cpc` |
+| `conversionRate` | decimal (`0..1`) | Point value from Finance (= mode) |
+| `conversionRateBounds` | `{ min, max }` (decimal `0..1`) | User sets min & max only; mode = `conversionRate` |
+| `returnRate` | decimal (`0..1`) | Point value from Finance (= mode) |
+| `returnRateBounds` | `{ min, max }` (decimal `0..1`) | User sets min & max only; mode = `returnRate` |
+| `elasticityDist` | `{ min, mode, max }` (`>= 0`) | Simulator-only input; full triangular tuple |
 | `seed` | integer | Default `42` (Mulberry32) |
 | `runs` | integer | Default `5000` |
 

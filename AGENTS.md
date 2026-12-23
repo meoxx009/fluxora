@@ -53,3 +53,11 @@ Merge through PRs; one task per PR.
 ## 7. Animation guidance for agents
 Use `motion/react` only. Create reusable wrappers in `components/motion/` (Reveal, Stagger, CountUp, DrawPath).
 Never animate layout-affecting properties. Every animation must have a reduced-motion fallback.
+
+## 8. Close-out
+At the end of every task, before reporting done:
+1. Run format, lint, env check (`pnpm env:check` / `pnpm test:env`), unit tests (`pnpm test`), `pytest`, typecheck (`pnpm typecheck`), build (`pnpm build`), and the relevant E2E and a11y checks (`test:shell` / `test:e2e` / `test:a11y`).
+2. Update `MEMORY.md` (if a decision/gotcha changed) and `TASKS.md` (tick checkboxes only with evidence).
+3. Commit in small logical commits and push to `origin/main`.
+4. Report the GitHub Actions CI run status/URL and real test counts.
+5. Stop and wait for the next instruction.

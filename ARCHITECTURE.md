@@ -35,7 +35,7 @@ Visitor ─► Next.js (Vercel)
 | PDF | FastAPI | Server-side rendering; uses saved results |
 | Auth | Supabase Auth; FastAPI verifies JWT | Standard, free tier |
 
-**Single-source rule:** simulation formulas exist ONLY in `apps/web/lib/simulator.ts`.  *(profit formula placement: Superseded by formulas-spec.md Decision 1 — shared profit function lives in `apps/web/lib/finance.ts` and `simulator.ts` imports it)*
+**Single-source rule:** simulation formulas exist ONLY in `apps/web/lib/simulator.ts`.  *(profit formula placement: Superseded by formulas-spec.md Decision 1 — shared profit function lives in `apps/web/lib/finance.ts` and `simulator.ts` imports it; Finance also owns `orders0` and point values `cpc`/`conversionRate`/`returnRate` used as Simulator mode — Superseded by Decision 27)*
 Backend never recomputes them. Results are saved to `simulations` and read by the PDF service.
 
 ## 4. Data flow: Radar

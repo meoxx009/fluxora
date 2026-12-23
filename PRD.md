@@ -82,7 +82,7 @@ Confidence: High = ≥4 live/cached signals that agree; Medium = 2–3; Low = �
 
 ### FR-FIN Finance Planner (client-side)
 Inputs: selling price P, unit variable cost C (COGS + packaging + shipping), payment fee %, return rate r,
-monthly fixed costs F, monthly ad spend A, initial investment I, expected monthly orders.
+monthly fixed costs F, monthly ad spend A, initial investment I, expected monthly orders *(removed: Superseded by Decision 27 — `orders0` is derived from `(A / CPC + organicVisits) × conversionRate`)*.
 Outputs: contribution margin/unit, margin %, break-even units, break-even month,
 monthly profit, payback period, total startup budget breakdown.
 ```
@@ -105,7 +105,7 @@ netUnits  = orders × (1 − returnRate)
 profit    = netUnits × (P − fee) − orders × C − returned × returnLoss − A − F  [Superseded by formulas-spec.md Decision 1]
 ```
 - Monte Carlo: N = 5,000 runs, triangular distributions (min, mode, max) for
-  conversionRate, CPC, returnRate, elasticity. Seeded PRNG (reproducible).
+  conversionRate, CPC, returnRate, elasticity. Seeded PRNG (reproducible).  *(mode values for `CPC`, `conversionRate`, `returnRate` come from Finance; Simulator stores only `min`/`max`: Superseded by Decision 27)*
 - Output: P10 "Worst*", P50 "Likely", P90 "Best*", probability of profit > 0, break-even units.  *(break-even definition clarified: Superseded by formulas-spec.md Decision 18)*
   *Footnote always: "Worst/Best = 10th/90th percentile, not absolute extremes."
 - All assumptions visible and editable; defaults labelled "Assumption".
