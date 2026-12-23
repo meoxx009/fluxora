@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion, type HTMLMotionProps } from "motion/react";
+import { motion, type HTMLMotionProps } from "motion/react";
+
+import { useHydratedReducedMotion } from "./use-hydrated-reduced-motion";
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -17,7 +19,7 @@ export function Stagger({
   className,
   ...props
 }: StaggerProps) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useHydratedReducedMotion();
   const variants = {
     hidden: {},
     visible: {
@@ -56,7 +58,7 @@ export function Stagger({
 }
 
 export function StaggerItem({ children, className, ...props }: HTMLMotionProps<"div">) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useHydratedReducedMotion();
   return (
     <motion.div
       variants={{

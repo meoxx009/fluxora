@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { animate, useInView, useReducedMotion } from "motion/react";
+import { animate, useInView } from "motion/react";
+
+import { useHydratedReducedMotion } from "./use-hydrated-reduced-motion";
 
 const INR_FORMATTER = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 
@@ -24,7 +26,7 @@ export function CountUp({
 }: CountUpProps) {
   const ref = React.useRef<HTMLSpanElement | null>(null);
   const inView = useInView(ref, { once: true, amount: 0.3 });
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useHydratedReducedMotion();
   const [display, setDisplay] = React.useState<number>(value);
 
   React.useEffect(() => {

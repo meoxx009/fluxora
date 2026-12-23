@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+
+import { useHydratedReducedMotion } from "./use-hydrated-reduced-motion";
 
 export interface DrawPathProps {
   d: string;
@@ -18,7 +20,7 @@ export function DrawPath({
   delay = 0,
   duration = 0.65,
 }: DrawPathProps) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useHydratedReducedMotion();
 
   return (
     <motion.path

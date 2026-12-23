@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion, type HTMLMotionProps } from "motion/react";
+import { motion, type HTMLMotionProps } from "motion/react";
+
+import { useHydratedReducedMotion } from "./use-hydrated-reduced-motion";
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -22,7 +24,7 @@ export function Reveal({
   className,
   ...props
 }: RevealProps) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useHydratedReducedMotion();
   const offset = prefersReduced ? 0 : y;
 
   if (immediate) {
