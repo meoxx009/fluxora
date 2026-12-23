@@ -25,6 +25,7 @@
 | D15 | Add FK `legal_progress.rule_id -> legal_rules(id) on delete cascade` and parent-`ideas` ownership check in RLS for all 5 idea-child tables | Stronger referential integrity and prevents cross-tenant attachment of child rows to another user's `idea_id` |
 | D16 | Use **Telli** as landing-page layout reference and **WANDERLY** as interaction/animation reference; bind shadcn/ui CSS vars directly to FLUXORA tokens in `globals.css` | Keeps all UI consistent with the approved 6-color palette and guides Phase 5 landing design |
 | D17 | Follow `ARCHITECTURE.md` §10 env names (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_FLAGS`, `ENV`, `ALLOWED_ORIGINS`, `SUPABASE_JWKS_URL`) and keep `apps/api/core/config.py` (no duplicate `apps/api/app/config.py`); split `.env.example` into root index + per-app templates; never hardcode `GEMINI_MODEL` | Resolves conflicts in favor of `ARCHITECTURE.md` §10/§11; single config source of truth |
+| D18 | Pull Landing Page v1 forward from Phase 5 (Prompt 2A), move T0.4/T0.5 specimen to dev-only `/dev/specimen` (`notFound()` in prod), and add minimal `/demo` placeholder to avoid broken CTA links before T2.5 | Replaces placeholder `/` with real product entry point while keeping Phase 1 logic untouched |
 
 ## Glossary
 - **Opportunity Score**: 0–100 weighted signal score. **Confidence**: Low/Med/High based on signal count/agreement.
@@ -45,6 +46,7 @@
 - `next dev` (Next.js 16.5.3) auto-generates `apps/web/AGENTS.md` unless `agentRules: false` is set in `next.config.ts`; do not commit it accidentally.
 - Per-app env templates live at `apps/web/.env.example` and `apps/api/.env.example` (root `.env.example` is an index only). Run `pnpm test:env` to block forbidden `NEXT_PUBLIC_*` secret names (`SERVICE_ROLE`, `SECRET`, `GEMINI`), and `pnpm env:check` to verify local `apps/web/.env.local` & `apps/api/.env` (prints names + `SET`/`EMPTY` only, never values).
 - `apps/web/.env.local` and `apps/api/.env` created locally with non-secret defaults only (UTF-8 no BOM, LF; gitignored). `apps/web/AGENTS.md` added to `.gitignore`.
+- Mobbin MCP requires a paid plan (no search results returned); `docs/references/landing-v1.md` documents this honestly plus real motion notes from `meoxx009/WANDERLY` (re-implemented in `motion/react`, zero GSAP/Lenis).
 - Gemini model choice (no hardcoded default in code): per official guide `gemini-api-guides/choosing-a-model.md`, both `gemini-3.5-flash-lite` ($0.30/$2.50 per 1M, fastest/lowest-cost) and `gemini-4-hydrogen` ($1.50/$7.50 per 1M, flags missing context) are available on the free API tier.
 
 ## Fallback plans

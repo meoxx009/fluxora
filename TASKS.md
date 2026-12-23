@@ -44,11 +44,12 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 - [ ] T4.4 (FE) "Explain this" buttons on Radar/Simulator results.
 
 ## Phase 5 — Landing & marketing (Day 14–19)
-- [ ] T5.1 (FE) Marketing layout, Navbar (scroll behavior), Footer.
-- [ ] T5.2 (FE) Hero with interactive mini simulator + orbit rings.
-- [ ] T5.3 (FE) Problem tree-flow SVG with scroll-draw.
+*(Landing v1 pulled forward in Prompt 2A: sticky nav, hero + static Simulator preview, problem, 3-step tree-flow How it works, 6 modules, honesty strip, FAQ, final CTA, footer with Team Byte Brains; specimen moved to dev-only `/dev/specimen`; minimal `/demo` placeholder added. Remaining for Phase 5 polish: full interactive Live Simulator Preview wired to Phase 1 engine, Comparison table, Security dark section, Who it's for cards, Pricing toggle, waitlist form, `/pricing` `/security` `/faq` `/about` `/contact` `/privacy` `/terms` `/disclaimer` pages, SEO metadata/OG/sitemap/robots.)*
+- [ ] T5.1 (FE) Marketing layout, Navbar (scroll behavior), Footer. *(v1 built on `/`; dedicated `(marketing)` layout & full footer links pending Phase 5.)*
+- [ ] T5.2 (FE) Hero with interactive mini simulator + orbit rings. *(v1 hero + static P10/P50/P90 preview card built; interactive sliders pending Phase 1/5.)*
+- [ ] T5.3 (FE) Problem tree-flow SVG with scroll-draw. *(v1 3-step tree-flow built in How it works; expanded 5-branch problem tree pending Phase 5.)*
 - [ ] T5.4 (FE) How-it-works sticky stepper; Features bento; Live Simulator Preview.
-- [ ] T5.5 (FE) Comparison (verified-only), Security, Pricing (audience toggle), FAQ, Final CTA + waitlist.
+- [ ] T5.5 (FE) Comparison (verified-only), Security, Pricing (audience toggle), FAQ, Final CTA + waitlist. *(v1 FAQ + final CTA built; waitlist/pricing/comparison/security pending Phase 5.)*
 - [ ] T5.6 (DC) Copy for all sections, FAQ answers, Privacy/Terms/Disclaimer drafts (mentor/lawyer review).
 - [ ] T5.7 (BE) `/waitlist`, `/feedback`, contact form, rate limits.
 - [ ] T5.8 (FE) SEO: metadata, OG image, sitemap, robots.

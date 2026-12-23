@@ -57,6 +57,9 @@ Add a dependency only if it saves substantial time and is maintained. Record: na
 - `apps/web` (runtime): `zod@^4.6.7` (public env schema validation in `lib/env.ts`; reused for forms in later phases).
 - `apps/web` (dev): `vitest@^5.1.2` (unit tests for `lib/env.ts` and upcoming Phase 1 logic; 0 client bundle impact).
 
+### Installed baseline (Prompt 2A — Landing v1)
+- `apps/web` (runtime): `motion@^15.0.3` (imported from `motion/react` only; single animation library per `AGENTS.md` §7; reusable wrappers in `components/motion/` with `prefers-reduced-motion` fallbacks).
+
 ## Rejected (for MVP)
 Streamlit (UI/perf limits) · microservices/queues/K8s (complexity) · GSAP + Framer together (bloat) ·
 Redux (overkill) · custom auth (risk) · live marketplace/payments (out of scope).
