@@ -1,3 +1,5 @@
+import { UiShowcase } from "@/components/ui-showcase";
+
 const BRAND_SWATCHES = [
   {
     name: "Sustainable Linen",
@@ -298,6 +300,8 @@ export default function TokenSpecimenPage() {
           </div>
         </div>
       </section>
+
+      <UiShowcase />
 
       <footer className="mt-8 bg-ink py-12 text-linen">
         <div className="container-marketing flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

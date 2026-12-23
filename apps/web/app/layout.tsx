@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Sora, Space_Grotesk } from "next/font/google";
+import { Toaster } from "@/components/ui/toaster";
 import "../styles/globals.css";
 
 const sora = Sora({
@@ -36,7 +37,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${sora.variable} ${inter.variable} ${spaceGrotesk.variable}`}>
-      <body className="bg-linen font-body text-ink antialiased">{children}</body>
+      <body className="bg-linen font-body text-ink antialiased">
+        {children}
+        <Toaster />
+      </body>
     </html>
   );
 }

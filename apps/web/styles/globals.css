@@ -294,6 +294,37 @@
   }
 }
 
+/* Radix Accordion smooth height keyframes (disabled automatically by reduced-motion below) */
+@keyframes accordion-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes accordion-up {
+  from {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+.animate-accordion-down {
+  animation: accordion-down var(--dur-base) var(--ease-out);
+}
+
+.animate-accordion-up {
+  animation: accordion-up var(--dur-base) var(--ease-out);
+}
+
 /* Accessibility: respect prefers-reduced-motion globally (RULES.md #24) */
 @media (prefers-reduced-motion: reduce) {
   html {

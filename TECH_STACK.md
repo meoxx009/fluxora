@@ -49,6 +49,10 @@ Add a dependency only if it saves substantial time and is maintained. Record: na
 - No new npm or pip dependencies added.
 - Fonts configured via built-in `next/font/google` in `apps/web/app/layout.tsx`: `Sora` (600, 700), `Inter` (400, 500, 600), `Space_Grotesk` (500, 600, 700) with `display: "swap"` and CSS variables `--font-sora`, `--font-inter`, `--font-space-grotesk`.
 
+### Installed baseline (T0.5)
+- `apps/web` (runtime, Radix UI primitives for accessible shadcn/ui base components): `@radix-ui/react-accordion@^1.3.6`, `@radix-ui/react-dialog@^1.3.6`, `@radix-ui/react-slot@^1.5.4`, `@radix-ui/react-switch@^1.4.6`, `@radix-ui/react-tabs@^1.2.6`, `@radix-ui/react-toast@^1.3.6` (tree-shakeable primitives; locked in `pnpm-lock.yaml`).
+- `apps/web` (dev, accessibility testing): `axe-core@^4.14.1`, `jsdom@^31.3.0`, `@playwright/test@^1.66.1`, `@axe-core/playwright@^4.14.1` (0 client bundle impact; Playwright uses system Chrome locally via `scripts/check-a11y.mjs`).
+
 ## Rejected (for MVP)
 Streamlit (UI/perf limits) · microservices/queues/K8s (complexity) · GSAP + Framer together (bloat) ·
 Redux (overkill) · custom auth (risk) · live marketplace/payments (out of scope).

@@ -38,6 +38,7 @@
 - Supabase default email sending is very limited → configure SMTP before pilots.
 - Powder Blue + white text = unreadable; Taupe small text fails AA.
 - ChatGPT/AI image tools misspell text → PPT must be edited manually.
+- Starlette 1.11.2 logs a deprecation warning recommending `httpx2` for `TestClient` (not a one-line `httpx` version bump); keep `httpx` per `TECH_STACK.md` unless Starlette drops support.
 
 ## Fallback plans
 - If no one is comfortable with Python → move Radar into Next.js route handlers (keep same API contract).

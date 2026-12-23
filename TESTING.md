@@ -27,6 +27,15 @@ Priority by risk: (1) finance/simulator math, (2) RLS/security, (3) Radar scorin
 - Reduced-motion mode disables transforms (test via media query mock).
 - axe: zero critical violations on landing, login, simulator, blueprint.
 
+### Standing real-browser contrast & axe check (reusable in T6.2)
+jsdom does not compute CSS cascade/opacity colors and can report false `incomplete` checks on `landmark-one-main`/`page-has-heading-one`. Always verify accessibility and contrast in a real Chromium browser via Playwright + `@axe-core/playwright`:
+```bash
+pnpm --filter @fluxora/web build
+pnpm --filter @fluxora/web start -- -H 127.0.0.1 -p 3000   # run in a separate terminal
+A11Y_URL=http://127.0.0.1:3000/ pnpm --filter @fluxora/web test:a11y
+```
+(`apps/web/scripts/check-a11y.mjs` runs WCAG 2.0/2.1 A & AA tags with `color-contrast` enabled and resolves modern Tailwind v4 `oklab()`/`color-mix()` tints via canvas RGBA compositing; uses system Chrome locally or bundled Chromium when `CI=true` / `PW_USE_BUNDLED=1`.)
+
 ## 5. Security / RLS tests (mandatory)
 Using two test users A and B:
 - A cannot select/update/delete B's `ideas`, `simulations`, `finance_inputs`, `radar_results`, `legal_progress`, `blueprints`, `consents`, `profiles`.
