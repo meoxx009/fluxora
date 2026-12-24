@@ -4,16 +4,16 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const cardVariants = cva(
-  "rounded-lg border text-ink transition-[box-shadow,transform,border-color] duration-250 ease-out",
+  "rounded-xl border text-ink transition-[box-shadow,transform,border-color] duration-250 ease-out",
   {
     variants: {
       variant: {
-        basic: "border-card-border bg-surface shadow-sm",
+        basic: "border-ice bg-canvas shadow-sm",
         interactive:
-          "border-card-border bg-surface shadow-sm hover:-translate-y-0.5 hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-        warm: "border-card-border bg-cotton shadow-sm",
-        kpi: "border-card-border bg-surface shadow-sm",
-        dark: "border-ink bg-ink text-linen shadow-md",
+          "border-ice bg-canvas shadow-sm hover:-translate-y-0.5 hover:border-card-border-strong hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-obsidian motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+        warm: "border-ice bg-surface-subtle shadow-sm",
+        kpi: "border-ice bg-canvas shadow-sm",
+        dark: "border-obsidian bg-obsidian text-canvas shadow-md",
       },
     },
     defaultVariants: {

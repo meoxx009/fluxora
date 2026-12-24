@@ -9,10 +9,10 @@ const bannerVariants = cva(
   {
     variants: {
       variant: {
-        info: "border-powder bg-powder/25",
-        warning: "border-warning bg-cotton",
+        info: "border-powder bg-powder/20",
+        warning: "border-warning bg-surface-subtle",
         danger: "border-danger bg-danger/10",
-        demo: "border-taupe bg-cotton",
+        demo: "border-taupe bg-surface-subtle",
       },
     },
     defaultVariants: {

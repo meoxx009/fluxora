@@ -1,9 +1,12 @@
 export { Navbar } from "./navbar";
 export { HeroSection } from "./hero-section";
+export { MarqueeSection } from "./marquee-section";
 export { ProblemSection } from "./problem-section";
 export { HowItWorksSection } from "./how-it-works-section";
 export { ModulesSection } from "./modules-section";
+export { SimulatorPreviewSection } from "./simulator-preview-section";
 export { HonestyStrip } from "./honesty-strip";
+export { PricingSection } from "./pricing-section";
 export { FaqSection } from "./faq-section";
 export { FinalCtaSection } from "./final-cta-section";
 export { Footer } from "./footer";

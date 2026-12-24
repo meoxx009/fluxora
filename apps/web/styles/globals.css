@@ -4,55 +4,64 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ============================================================================
- * FLUXORA Design Tokens (single source of truth — DESIGN_SYSTEM.md)
- * Approved 6-color brand palette (re-toned yellow -> ivory in D21):
- *   Soft Ivory (linen) #FAF8F3 · Warm Ivory (cotton) #F2ECDF · Powder Blue #A8C9C8
- *   Ice Silver #DDE3E8 · Taupe #A28089 · Black Hole #222222
- * Derived utility tokens are strictly for accessibility, elevated surfaces,
- * subtle separation, and semantic status feedback (no orange, no neon).
+ * FLUXORA Design Tokens — Pure White Editorial SaaS & Fintech System
+ * Consolidated palette (replacing full-page Soft/Warm Ivory):
+ *   Canvas (Pure White) #FFFFFF · Primary Ink #222222 · Obsidian #08090B
+ *   Powder Blue #A8C9C8 · Ice Silver #DDE3E8 · Taupe #A28089
+ *   Neon Lime Highlight #CDF22B (sparingly; always dark #08090B text)
+ *   Supporting: Sage #C9CDA8 · Sky #8FB8C9 · Sand #E8DCC4
+ *   Semantic: Success #4F7F6D · Warning #B7791F · Danger #B3473F
  * ============================================================================ */
 
 :root {
-  /* Core brand palette (variable names kept for compatibility; linen/cotton re-toned to ivory in D21) */
-  --color-linen: #faf8f3; /* SURFACE_BASE — soft ivory (was Sustainable Linen #FAF3E1) */
-  --color-cotton: #f2ecdf; /* SURFACE_ALT  — warm ivory (was Recycled Cotton #F5E7C6) */
-  --color-powder: #a8c9c8;
-  --color-ice: #dde3e8;
-  --color-taupe: #a28089;
-  --color-ink: #222222;
+  /* Core brand palette */
+  --color-canvas: #ffffff; /* Primary full-page canvas (Pure White) */
+  --color-surface-subtle: #f7f8fa; /* Subtle inner chip / hover tint */
+  --color-obsidian: #08090b; /* Dark graphical elements & high-contrast anchors */
+  --color-ink: #222222; /* Primary body & heading text */
+  --color-powder: #a8c9c8; /* Primary accent (dark ink only; never white text) */
+  --color-ice: #dde3e8; /* Borders & dividers */
+  --color-taupe: #a28089; /* Secondary accent (icons/bars/large accents only) */
+  --color-lime: #cdf22b; /* Interaction highlight (sparingly; dark ink only) */
 
-  /* Derived functional tokens (DESIGN_SYSTEM.md §1) */
-  --color-ink-muted: #5c5a54;
+  /* Supporting editorial tones */
+  --color-sage: #c9cda8;
+  --color-sky: #8fb8c9;
+  --color-sand: #e8dcc4;
+
+  /* Compatibility aliases (mapped to pure white / ultra-subtle neutral — NO ivory backgrounds) */
+  --color-linen: #ffffff;
+  --color-cotton: #f6f8f9;
+
+  /* Derived functional tokens */
+  --color-ink-muted: #5c5a54; /* ~6.9:1 on #FFFFFF */
   --color-surface: #ffffff;
-  --color-card-border: rgba(
-    34,
-    34,
-    34,
-    0.12
-  ); /* Subtle Black Hole hairline for white cards on ivory */
+  --color-card-border: rgba(8, 9, 11, 0.1);
+  --color-card-border-strong: rgba(8, 9, 11, 0.18);
   --color-success: #4f7f6d;
   --color-warning: #b7791f;
   --color-danger: #b3473f;
 
   /* Semantic role tokens */
-  --color-bg: var(--color-linen);
-  --color-bg-alt: var(--color-cotton);
+  --color-bg: var(--color-canvas);
+  --color-bg-alt: var(--color-surface-subtle);
   --color-surface-elevated: var(--color-surface);
-  --color-surface-warm: var(--color-cotton);
-  --color-surface-inverse: var(--color-ink);
+  --color-surface-warm: var(--color-surface-subtle);
+  --color-surface-inverse: var(--color-obsidian);
   --color-text: var(--color-ink);
   --color-text-muted: var(--color-ink-muted);
-  --color-text-inverse: var(--color-linen);
+  --color-text-inverse: var(--color-canvas);
   --color-border: var(--color-ice);
-  --color-primary: var(--color-ink);
-  --color-primary-fg: var(--color-linen);
+  --color-primary: var(--color-obsidian);
+  --color-primary-fg: var(--color-canvas);
   --color-secondary: var(--color-powder);
-  --color-secondary-fg: var(--color-ink);
+  --color-secondary-fg: var(--color-obsidian);
   --color-accent: var(--color-powder);
   --color-accent-alt: var(--color-taupe);
+  --color-highlight: var(--color-lime);
 
   /* Layout containers */
-  --container-marketing: 1200px;
+  --container-marketing: 1240px;
   --container-app: 1400px;
 
   /* Spacing scale (4px base) */
@@ -70,14 +79,14 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-xl: 22px;
   --radius-pill: 999px;
   --radius: var(--radius-md);
 
-  /* Elevation shadows (tinted with Black Hole rgba(34, 34, 34)) */
-  --shadow-sm: 0 1px 3px rgba(34, 34, 34, 0.07), 0 1px 2px rgba(34, 34, 34, 0.04);
-  --shadow-md: 0 6px 20px rgba(34, 34, 34, 0.08);
-  --shadow-lg: 0 18px 50px rgba(34, 34, 34, 0.12);
+  /* Controlled editorial elevation shadows (Obsidian-tinted) */
+  --shadow-sm: 0 1px 2px rgba(8, 9, 11, 0.05), 0 1px 3px rgba(8, 9, 11, 0.04);
+  --shadow-md: 0 8px 24px rgba(8, 9, 11, 0.07), 0 1px 2px rgba(8, 9, 11, 0.04);
+  --shadow-lg: 0 22px 54px rgba(8, 9, 11, 0.1), 0 2px 8px rgba(8, 9, 11, 0.04);
 
   /* Motion & transitions */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -86,7 +95,7 @@
   --dur-slow: 400ms;
   --dur-stagger: 60ms;
 
-  /* shadcn/ui semantic mappings (all bound to FLUXORA tokens) */
+  /* shadcn/ui semantic mappings */
   --background: var(--color-bg);
   --foreground: var(--color-text);
   --card: var(--color-surface-elevated);
@@ -97,28 +106,36 @@
   --primary-foreground: var(--color-primary-fg);
   --secondary: var(--color-secondary);
   --secondary-foreground: var(--color-secondary-fg);
-  --muted: var(--color-bg-alt);
+  --muted: var(--color-surface-subtle);
   --muted-foreground: var(--color-text-muted);
   --accent: var(--color-accent);
-  --accent-foreground: var(--color-ink);
+  --accent-foreground: var(--color-obsidian);
   --destructive: var(--color-danger);
-  --destructive-foreground: var(--color-linen);
+  --destructive-foreground: var(--color-canvas);
   --border: var(--color-border);
   --input: var(--color-border);
-  --ring: var(--color-ink);
+  --ring: var(--color-obsidian);
 }
 
 @theme inline {
   /* Brand & derived colors */
+  --color-canvas: var(--color-canvas);
+  --color-surface-subtle: var(--color-surface-subtle);
+  --color-obsidian: var(--color-obsidian);
   --color-linen: var(--color-linen);
   --color-cotton: var(--color-cotton);
   --color-powder: var(--color-powder);
   --color-ice: var(--color-ice);
   --color-taupe: var(--color-taupe);
+  --color-lime: var(--color-lime);
+  --color-sage: var(--color-sage);
+  --color-sky: var(--color-sky);
+  --color-sand: var(--color-sand);
   --color-ink: var(--color-ink);
   --color-ink-muted: var(--color-ink-muted);
   --color-surface: var(--color-surface);
   --color-card-border: var(--color-card-border);
+  --color-card-border-strong: var(--color-card-border-strong);
   --color-success: var(--color-success);
   --color-warning: var(--color-warning);
   --color-danger: var(--color-danger);
@@ -133,6 +150,7 @@
   --color-text-muted: var(--color-text-muted);
   --color-text-inverse: var(--color-text-inverse);
   --color-border-token: var(--color-border);
+  --color-highlight: var(--color-highlight);
 
   /* shadcn/ui theme bridge */
   --color-background: var(--background);
@@ -155,8 +173,8 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* Typography */
-  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  /* Typography — Bricolage Grotesque / Inter / Space Grotesk */
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
   --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono-num: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-body);
@@ -188,16 +206,17 @@
   }
 
   html {
-    background-color: var(--color-bg);
-    color: var(--color-text);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
     font-family: var(--font-body);
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
   }
 
   body {
-    background-color: var(--color-bg);
-    color: var(--color-text);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
     font-family: var(--font-body);
     font-size: 16px;
     line-height: 26px;
@@ -210,52 +229,82 @@
   h3,
   h4 {
     font-family: var(--font-display);
-    color: var(--color-text);
+    color: var(--color-obsidian);
   }
 
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid var(--color-ink);
+    outline: 2px solid var(--color-obsidian);
     outline-offset: 2px;
   }
 }
 
-/* Typography scale utilities (DESIGN_SYSTEM.md §3) */
+/* Custom cursor hiding rule — fine pointer only, preserves native caret on form controls */
+@media (hover: hover) and (pointer: fine) {
+  html.fluxora-cursor-enabled,
+  html.fluxora-cursor-enabled body,
+  html.fluxora-cursor-enabled a,
+  html.fluxora-cursor-enabled button,
+  html.fluxora-cursor-enabled [role="button"],
+  html.fluxora-cursor-enabled [data-cursor-label] {
+    cursor: none;
+  }
+
+  html.fluxora-cursor-enabled input,
+  html.fluxora-cursor-enabled textarea,
+  html.fluxora-cursor-enabled select,
+  html.fluxora-cursor-enabled [contenteditable="true"],
+  html.fluxora-cursor-enabled input[type="range"] {
+    cursor: auto;
+  }
+
+  html.fluxora-cursor-enabled input[type="text"],
+  html.fluxora-cursor-enabled input[type="email"],
+  html.fluxora-cursor-enabled input[type="password"],
+  html.fluxora-cursor-enabled input[type="search"],
+  html.fluxora-cursor-enabled input[type="number"],
+  html.fluxora-cursor-enabled textarea {
+    cursor: text;
+  }
+}
+
+/* Typography scale utilities */
 @layer components {
   .type-display {
     font-family: var(--font-display);
-    font-size: clamp(2.5rem, 5vw + 1rem, 4rem);
-    line-height: 1.06;
+    font-size: clamp(2.65rem, 5.2vw + 0.75rem, 4.75rem);
+    line-height: 0.98;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
   }
 
   .type-h1 {
     font-family: var(--font-display);
-    font-size: clamp(2rem, 3vw + 1rem, 3rem);
-    line-height: 1.08;
+    font-size: clamp(2.1rem, 3.2vw + 0.9rem, 3.35rem);
+    line-height: 1.04;
     font-weight: 700;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.025em;
   }
 
   .type-h2 {
     font-family: var(--font-display);
-    font-size: clamp(1.625rem, 2vw + 0.875rem, 2.25rem);
-    line-height: 1.17;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-size: clamp(1.65rem, 2.2vw + 0.85rem, 2.45rem);
+    line-height: 1.12;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 
   .type-h3 {
     font-family: var(--font-display);
-    font-size: 1.5rem;
-    line-height: 1.25;
+    font-size: 1.4rem;
+    line-height: 1.2;
     font-weight: 600;
+    letter-spacing: -0.015em;
   }
 
   .type-body-lg {
     font-family: var(--font-body);
     font-size: 1.125rem;
-    line-height: 1.56;
+    line-height: 1.58;
     font-weight: 400;
   }
 
@@ -277,7 +326,7 @@
     font-size: 0.75rem;
     line-height: 1.33;
     font-weight: 500;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
   }
 
@@ -301,7 +350,52 @@
   }
 }
 
-/* Radix Accordion smooth height keyframes (disabled automatically by reduced-motion below) */
+/* Styled fintech range slider */
+.fluxora-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-ice);
+  outline: none;
+}
+
+.fluxora-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--color-obsidian);
+  border: 2px solid var(--color-canvas);
+  box-shadow: 0 2px 6px rgba(8, 9, 11, 0.25);
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+
+.fluxora-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.fluxora-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--color-obsidian);
+  border: 2px solid var(--color-canvas);
+  box-shadow: 0 2px 6px rgba(8, 9, 11, 0.25);
+  cursor: pointer;
+  transition: transform 150ms var(--ease-out);
+}
+
+.fluxora-slider:focus-visible {
+  outline: 2px solid var(--color-obsidian);
+  outline-offset: 4px;
+}
+
+/* Radix Accordion smooth height keyframes */
 @keyframes accordion-down {
   from {
     height: 0;
@@ -332,7 +426,7 @@
   animation: accordion-up var(--dur-base) var(--ease-out);
 }
 
-/* Slow orbit-ring rotation motif (DESIGN.md §1 & §4; disabled under reduced motion) */
+/* Slow orbit-ring rotation motif */
 @keyframes orbit-spin {
   from {
     transform: rotate(0deg);
@@ -343,13 +437,36 @@
 }
 
 .animate-orbit {
-  animation: orbit-spin 60s linear infinite;
+  animation: orbit-spin 64s linear infinite;
 }
 
-/* Accessibility: respect prefers-reduced-motion globally (RULES.md #24) */
+/* Infinite seamless horizontal workflow marquee */
+@keyframes fluxora-marquee {
+  from {
+    transform: translateX(0%);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: fluxora-marquee 30s linear infinite;
+}
+
+.marquee-wrapper:hover .animate-marquee {
+  animation-play-state: paused;
+}
+
+/* Accessibility: respect prefers-reduced-motion globally */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .animate-marquee,
+  .animate-orbit {
+    animation: none !important;
   }
 
   *,

@@ -7,6 +7,7 @@ export type WorkspaceSlug =
 export interface WorkspaceNavItem {
   slug: WorkspaceSlug;
   label: string;
+  shortLabel?: string;
   segment: string;
   purpose: string;
   phaseNote: string;
@@ -30,6 +31,7 @@ export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
   {
     slug: "radar",
     label: "Opportunity Radar",
+    shortLabel: "Radar",
     segment: "/radar",
     purpose: "Compare curated niches by search interest, local competition gap, and budget fit.",
     phaseNote: "Available",
@@ -42,6 +44,7 @@ export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
   {
     slug: "finance",
     label: "Finance Planner",
+    shortLabel: "Finance",
     segment: "/finance",
     purpose: "Inspect unit economics, contribution margin, break-even volume, and payback period.",
     phaseNote: "Available",
@@ -53,6 +56,7 @@ export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
   {
     slug: "simulator",
     label: "Decision Simulator",
+    shortLabel: "Simulator",
     segment: "/simulator",
     purpose: "Stress-test price, ad budget, cost, and demand changes across P10, P50, and P90.",
     phaseNote: "Available",
@@ -65,6 +69,7 @@ export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
   {
     slug: "legal",
     label: "Legal & Compliance",
+    shortLabel: "Legal",
     segment: "/legal",
     purpose: "Follow deterministic, rule-based registration and license steps with official links.",
     phaseNote: "Available",
@@ -76,6 +81,7 @@ export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
   {
     slug: "suppliers",
     label: "Suppliers",
+    shortLabel: "Suppliers",
     segment: "/suppliers",
     purpose: "Browse a curated shortlist of public-source suppliers filtered by city and MOQ.",
     phaseNote: "Available",
@@ -87,6 +93,7 @@ export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
   {
     slug: "blueprint",
     label: "Business Blueprint",
+    shortLabel: "Blueprint",
     segment: "/blueprint",
     purpose: "Preview and export your saved decision plan, assumptions, sources, and disclaimers.",
     phaseNote: "Available",

@@ -1,95 +1,164 @@
 "use client";
 
-import { DrawPath, Reveal, Stagger, StaggerItem } from "@/components/motion";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import * as React from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowRight, Check } from "lucide-react";
+
+import { Reveal } from "@/components/motion";
+import { useHydratedReducedMotion } from "@/components/motion/use-hydrated-reduced-motion";
+import { Badge, Button, Card, CardContent, CardHeader } from "@/components/ui";
 import { WORKFLOW_STEPS } from "@/content/landing";
+import { cn } from "@/lib/utils";
 
 export function HowItWorksSection() {
+  const prefersReduced = useHydratedReducedMotion();
+  const [activeIndex, setActiveIndex] = React.useState(0);
+  const stepRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+
+  React.useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const elements = stepRefs.current.filter((el): el is HTMLButtonElement => Boolean(el));
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const best = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!best) return;
+        const idx = Number(best.target.getAttribute("data-step-index"));
+        if (!Number.isNaN(idx)) {
+          setActiveIndex(idx);
+        }
+      },
+      { rootMargin: "-35% 0px -45% 0px", threshold: [0.25, 0.5, 0.8] },
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  const currentStep = WORKFLOW_STEPS[activeIndex] ?? WORKFLOW_STEPS[0]!;
+  const ActiveIcon = currentStep.Icon;
+
   return (
     <section
       id="how-it-works"
       aria-labelledby="how-it-works-heading"
-      className="scroll-mt-20 bg-linen py-16 md:py-24"
+      className="scroll-mt-24 border-t border-ice bg-canvas py-16 md:py-24"
     >
       <div className="container-marketing flex flex-col gap-12">
         <Reveal className="flex max-w-2xl flex-col gap-3">
           <p className="type-label text-ink-muted">How it works</p>
-          <h2 id="how-it-works-heading" className="type-h2 text-ink">
-            One calm decision flow before you spend
+          <h2 id="how-it-works-heading" className="type-h2 text-obsidian">
+            Six calm steps from rough idea to decision-ready Blueprint
           </h2>
           <p className="type-body text-ink-muted">
-            Move from a rough idea to tested unit economics, risk ranges, and launch steps in one
-            connected path.
+            Scroll through or select any step to inspect how each FLUXORA module connects without
+            recomputing math or inventing facts.
           </p>
         </Reveal>
 
-        {/* Tree-flow root node + animated elbow connectors */}
-        <div className="flex flex-col items-center">
-          <Reveal>
-            <div className="inline-flex items-center rounded-full bg-ink px-6 py-3 shadow-sm">
-              <span className="type-label text-linen">Your idea · ₹50K–₹5L budget</span>
-            </div>
-          </Reveal>
-
-          {/* Desktop SVG tree-flow connectors */}
-          <svg
-            viewBox="0 0 960 64"
-            fill="none"
-            aria-hidden="true"
-            className="hidden h-16 w-full max-w-5xl text-ink-muted md:block"
-          >
-            <DrawPath d="M480 0 V28" strokeWidth={1.75} duration={0.4} />
-            <DrawPath d="M480 28 H160 V64" strokeWidth={1.75} delay={0.18} duration={0.55} />
-            <DrawPath d="M480 28 V64" strokeWidth={1.75} delay={0.22} duration={0.4} />
-            <DrawPath d="M480 28 H800 V64" strokeWidth={1.75} delay={0.18} duration={0.55} />
-            <circle cx="160" cy="60" r="4" fill="currentColor" />
-            <circle cx="480" cy="60" r="4" fill="currentColor" />
-            <circle cx="800" cy="60" r="4" fill="currentColor" />
-          </svg>
-
-          {/* Mobile vertical connector */}
-          <svg
-            viewBox="0 0 16 40"
-            fill="none"
-            aria-hidden="true"
-            className="h-10 w-4 text-ink-muted md:hidden"
-          >
-            <DrawPath d="M8 0 V36" strokeWidth={1.75} duration={0.4} />
-            <circle cx="8" cy="36" r="3.5" fill="currentColor" />
-          </svg>
-
-          <Stagger className="grid w-full grid-cols-1 gap-6 md:grid-cols-3">
-            {WORKFLOW_STEPS.map((step, index) => (
-              <StaggerItem key={step.number} className="relative flex flex-col">
-                <Card variant={index === 2 ? "warm" : "basic"} className="h-full shadow-sm">
-                  <CardHeader className="gap-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="type-numeric inline-flex size-9 items-center justify-center rounded-full bg-powder text-sm text-ink">
-                        {step.number}
-                      </span>
-                      <span className="type-label text-ink-muted">{step.module}</span>
-                    </div>
-                    <CardTitle className="font-display text-xl">{step.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="type-small text-ink-muted">{step.description}</p>
-                  </CardContent>
-                </Card>
-
-                {index < WORKFLOW_STEPS.length - 1 && (
-                  <svg
-                    viewBox="0 0 16 28"
-                    fill="none"
-                    aria-hidden="true"
-                    className="mx-auto h-7 w-4 text-ink-muted md:hidden"
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
+          {/* Left stepper list */}
+          <div className="flex flex-col gap-2 lg:col-span-6">
+            {WORKFLOW_STEPS.map((step, index) => {
+              const isActive = index === activeIndex;
+              return (
+                <button
+                  key={step.number}
+                  type="button"
+                  ref={(el) => {
+                    stepRefs.current[index] = el;
+                  }}
+                  data-step-index={index}
+                  onClick={() => setActiveIndex(index)}
+                  aria-current={isActive ? "step" : undefined}
+                  className={cn(
+                    "group flex w-full cursor-pointer items-start gap-4 rounded-2xl border p-4 text-left transition-[background-color,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none sm:p-5",
+                    isActive
+                      ? "border-obsidian bg-canvas shadow-md"
+                      : "border-ice bg-canvas hover:border-card-border-strong hover:bg-surface-subtle",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "type-numeric mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-xs transition-colors duration-200 motion-reduce:transition-none",
+                      isActive ? "bg-obsidian text-lime" : "bg-surface-subtle text-ink-muted",
+                    )}
                   >
-                    <DrawPath d="M8 0 V24" strokeWidth={1.5} duration={0.3} />
-                    <circle cx="8" cy="24" r="3" fill="currentColor" />
-                  </svg>
-                )}
-              </StaggerItem>
-            ))}
-          </Stagger>
+                    {step.number}
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-display text-lg font-semibold text-obsidian">
+                        {step.title}
+                      </span>
+                      <span className="type-label text-[10px] text-ink-muted">{step.module}</span>
+                    </div>
+                    <p className="type-small text-ink-muted">{step.description}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Right sticky changing product preview */}
+          <div className="lg:sticky lg:top-24 lg:col-span-6">
+            <Card
+              variant="dark"
+              className="overflow-hidden rounded-2xl border-obsidian bg-obsidian text-canvas shadow-lg"
+              data-cursor-label="EXPLORE"
+            >
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentStep.number}
+                  initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                  transition={{ duration: prefersReduced ? 0.01 : 0.28, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <CardHeader className="gap-4 border-b border-canvas/10 pb-6">
+                    <div className="flex items-center justify-between gap-3">
+                      <Badge variant="lime">{currentStep.previewEyebrow}</Badge>
+                      <span className="inline-flex size-10 items-center justify-center rounded-full bg-canvas/10 text-powder">
+                        <ActiveIcon className="size-5" strokeWidth={1.6} aria-hidden="true" />
+                      </span>
+                    </div>
+                    <h3 className="font-display text-2xl leading-tight font-bold text-canvas sm:text-[1.75rem]">
+                      {currentStep.previewTitle}
+                    </h3>
+                  </CardHeader>
+
+                  <CardContent className="flex flex-col gap-6 pt-6">
+                    <ul className="flex flex-col gap-3">
+                      {currentStep.previewBullets.map((bullet) => (
+                        <li key={bullet} className="flex items-start gap-3 text-sm text-canvas/85">
+                          <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-powder text-obsidian">
+                            <Check className="size-3" strokeWidth={2.5} aria-hidden="true" />
+                          </span>
+                          <span>{bullet}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="flex items-center justify-between gap-3 border-t border-canvas/10 pt-5">
+                      <span className="type-label text-canvas/65">
+                        Step {currentStep.number} of 06
+                      </span>
+                      <Button asChild variant="secondary" size="sm">
+                        <Link href={currentStep.href}>
+                          {currentStep.ctaLabel}
+                          <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </CardContent>
+                </motion.div>
+              </AnimatePresence>
+            </Card>
+          </div>
         </div>
       </div>
     </section>

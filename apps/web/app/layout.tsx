@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { Inter, Sora, Space_Grotesk } from "next/font/google";
+import { Bricolage_Grotesque, Inter, Space_Grotesk } from "next/font/google";
 import { Toaster } from "@/components/ui/toaster";
 import { MotionProvider } from "@/components/motion";
 import "../styles/globals.css";
 
-const sora = Sora({
+const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
-  weight: ["600", "700"],
-  variable: "--font-sora",
+  weight: ["600", "700", "800"],
+  variable: "--font-bricolage",
   display: "swap",
 });
 
@@ -26,7 +26,7 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "FLUXORA — Simulate before you invest.",
+  title: "FLUXORA — Intelligent Decisions. Beautifully Presented.",
   description:
     "Decision brain for first-time D2C founders in India. Test profit, cost scenarios, and legal steps before spending money.",
 };
@@ -37,8 +37,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${sora.variable} ${inter.variable} ${spaceGrotesk.variable}`}>
-      <body className="bg-linen font-body text-ink antialiased">
+    <html lang="en" className={`${bricolage.variable} ${inter.variable} ${spaceGrotesk.variable}`}>
+      <body className="bg-canvas font-body text-ink antialiased">
         <MotionProvider>
           {children}
           <Toaster />

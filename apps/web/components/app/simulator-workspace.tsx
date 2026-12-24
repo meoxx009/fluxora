@@ -87,7 +87,7 @@ function ScenarioSlider({
           step={stepPct}
           value={valuePct}
           onChange={(e) => onChange(Number(e.target.value) / 100)}
-          className="h-2 w-full cursor-pointer appearance-none rounded-full bg-ice accent-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+          className="fluxora-slider w-full"
         />
       </div>
       <p className="text-xs text-ink-muted">{helperText}</p>

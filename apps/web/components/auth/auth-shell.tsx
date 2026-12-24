@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid min-h-screen grid-cols-1 bg-linen text-ink lg:grid-cols-2">
+    <div className="grid min-h-screen grid-cols-1 bg-canvas text-ink lg:grid-cols-2">
       {/* Left form column */}
       <main className="flex flex-col justify-between px-6 py-8 sm:px-10 lg:px-16">
         <header>
@@ -40,8 +40,8 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         </footer>
       </main>
 
-      {/* Right Black Hole brand panel */}
-      <aside className="relative hidden overflow-hidden bg-ink p-12 text-linen lg:flex lg:flex-col lg:justify-between">
+      {/* Right Obsidian brand panel */}
+      <aside className="relative hidden overflow-hidden bg-obsidian p-12 text-canvas lg:flex lg:flex-col lg:justify-between">
         <svg
           viewBox="0 0 520 520"
           fill="none"
@@ -61,17 +61,20 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <circle cx="260" cy="20" r="5" fill="currentColor" />
         </svg>
 
-        <p className="type-label relative z-10 text-powder">Decision brain · India D2C founders</p>
+        <p className="type-label relative z-10 inline-flex items-center gap-2 text-lime">
+          <span aria-hidden="true" className="size-2 rounded-full bg-lime" />
+          Decision brain · India D2C founders
+        </p>
 
         <div className="relative z-10 max-w-md space-y-4">
-          <p className="type-h1 text-linen">Simulate before you invest.</p>
-          <p className="type-body text-linen/80">
+          <p className="type-h1 text-canvas">Simulate before you invest.</p>
+          <p className="type-body text-canvas/80">
             Save ideas, inspect unit economics, and keep compliance checklists in one calm workspace
             protected by row-level security.
           </p>
         </div>
 
-        <p className="type-small relative z-10 text-linen/70">Prototype by Team Byte Brains.</p>
+        <p className="type-small relative z-10 text-canvas/70">Prototype by Team Byte Brains.</p>
       </aside>
     </div>
   );

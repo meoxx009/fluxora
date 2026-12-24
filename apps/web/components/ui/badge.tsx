@@ -9,13 +9,14 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        neutral: "border-ice bg-ice text-ink",
-        powder: "border-powder bg-powder text-ink",
-        taupe: "border-taupe bg-surface text-ink",
+        neutral: "border-ice bg-surface-subtle text-ink",
+        powder: "border-powder bg-powder text-obsidian",
+        lime: "border-lime bg-lime text-obsidian",
+        taupe: "border-taupe bg-canvas text-ink",
         live: "border-success bg-success/10 text-ink",
-        cached: "border-ice bg-ice text-ink",
-        sample: "border-taupe bg-transparent text-ink",
-        assumption: "border-card-border bg-cotton text-ink",
+        cached: "border-ice bg-surface-subtle text-ink",
+        sample: "border-taupe bg-canvas text-ink",
+        assumption: "border-card-border-strong bg-surface-subtle text-ink",
       },
     },
     defaultVariants: {
