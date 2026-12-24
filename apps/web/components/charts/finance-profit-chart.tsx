@@ -127,23 +127,25 @@ export function FinanceProfitChart({ bars }: FinanceProfitChartProps) {
       </div>
 
       {/* Text summary table alternative for screen readers & exact auditability */}
-      <table className="sr-only">
-        <caption>Monthly finance breakdown values</caption>
-        <thead>
-          <tr>
-            <th scope="col">Metric</th>
-            <th scope="col">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bars.map((bar) => (
-            <tr key={bar.key}>
-              <td>{bar.label}</td>
-              <td>{bar.formattedValue}</td>
+      <div className="sr-only">
+        <table>
+          <caption>Monthly finance breakdown values</caption>
+          <thead>
+            <tr>
+              <th scope="col">Metric</th>
+              <th scope="col">Amount</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {bars.map((bar) => (
+              <tr key={bar.key}>
+                <td>{bar.label}</td>
+                <td>{bar.formattedValue}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

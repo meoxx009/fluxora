@@ -231,7 +231,7 @@ export function AppShell({
         {isDemo && (
           <div className="border-b border-ice bg-linen px-4 py-3 sm:px-6">
             <DemoModeBanner
-              message="Sample data — Finance Planner runs live offline in your browser; other modules are placeholders."
+              message="Sample data — Finance Planner and Decision Simulator run live offline in your browser; other modules are placeholders."
               action={
                 <Button asChild variant="primary" size="sm">
                   <Link href="/signup">Sign up to save your own idea</Link>
