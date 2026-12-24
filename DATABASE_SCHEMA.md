@@ -58,9 +58,17 @@ create table public.simulations (
 create table public.legal_progress (
   idea_id uuid not null references public.ideas(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
-  rule_id uuid not null,
+  rule_id uuid not null references public.legal_rules(id) on delete cascade,
   done boolean not null default false,
   primary key (idea_id, rule_id)
+);
+
+-- Added in 004_legal_conditions.sql (per-idea Yes/No/Not sure answers for applies_if tokens)
+create table public.legal_conditions (
+  idea_id uuid primary key references public.ideas(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  answers jsonb not null default '{}'::jsonb check (jsonb_typeof(answers) = 'object'),
+  updated_at timestamptz not null default now()
 );
 
 create table public.blueprints (

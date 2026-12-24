@@ -383,6 +383,40 @@ try {
   console.log(
     `[E2E] /demo/simulator worker + slider (${demoP50Initial} -> ${demoP50After}) + 0 DB writes: PASS`,
   );
+
+  // Demo legal check: disclaimer, honest empty state, condition toggle, zero Supabase writes
+  await dp.setViewportSize({ width: 1440, height: 900 });
+  await dp.goto(`${WEB_URL}/demo/legal`, { waitUntil: "networkidle" });
+  const demoLegalDisclaimer = await dp.getByTestId("legal-disclaimer-banner").textContent();
+  assert(
+    demoLegalDisclaimer?.includes("Guidance, not legal advice"),
+    "Demo legal page missing required disclaimer",
+  );
+  await dp.getByTestId("legal-empty-state").waitFor({ state: "visible", timeout: 10000 });
+  await dp.getByTestId("condition-sells_online-yes").click();
+  assert(
+    (await dp.getByTestId("condition-sells_online-yes").getAttribute("aria-checked")) === "true",
+    "Demo legal condition toggle did not activate",
+  );
+  await runAxe(dp, "/demo/legal");
+  if (CAPTURE) {
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "legal-v1-1440-demo.png"),
+      fullPage: true,
+    });
+    await dp.setViewportSize({ width: 360, height: 800 });
+    await dp.waitForTimeout(200);
+    const demoLegalOverflow = await dp.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!demoLegalOverflow, "Horizontal overflow on /demo/legal at 360px");
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "legal-v1-360-demo.png"),
+      fullPage: true,
+    });
+  }
+  assert(demoWrites.length === 0, `Demo legal wrote to Supabase: ${demoWrites.join(", ")}`);
+  console.log("[E2E] /demo/legal disclaimer + empty state + toggle + 0 DB writes: PASS");
   await demoCtx.close();
 
   // Open idea overview & Finance module (signed-in save -> reload -> isolate)
@@ -521,6 +555,49 @@ try {
     await pA.setViewportSize({ width: 1440, height: 900 });
   }
 
+  // Signed-in Legal checklist: disclaimer, empty state, condition answers persist across reload
+  await pA.goto(`${ideaUrl}/legal`, { waitUntil: "networkidle" });
+  const appLegalDisclaimer = await pA.getByTestId("legal-disclaimer-banner").textContent();
+  assert(
+    appLegalDisclaimer?.includes("Guidance, not legal advice"),
+    "App legal page missing required disclaimer",
+  );
+  await pA.getByTestId("legal-empty-state").waitFor({ state: "visible", timeout: 10000 });
+  await pA.getByTestId("condition-sells_online-yes").click();
+  await pA.getByText("Saved", { exact: true }).waitFor({ state: "visible", timeout: 10000 });
+  await pA.getByTestId("condition-imports_goods-no").click();
+  await pA.waitForTimeout(300);
+  await pA.getByTestId("condition-exports_goods-not_sure").click();
+  await pA.getByText("Saved", { exact: true }).waitFor({ state: "visible", timeout: 10000 });
+  await pA.reload({ waitUntil: "networkidle" });
+  assert(
+    (await pA.getByTestId("condition-sells_online-yes").getAttribute("aria-checked")) === "true" &&
+      (await pA.getByTestId("condition-imports_goods-no").getAttribute("aria-checked")) ===
+        "true" &&
+      (await pA.getByTestId("condition-exports_goods-not_sure").getAttribute("aria-checked")) ===
+        "true",
+    "Legal condition answers did not persist across reload",
+  );
+  console.log("[E2E] Legal condition answers (Yes/No/Not sure) save + reload persistence: PASS");
+  await runAxe(pA, "/app/ideas/[id]/legal");
+  if (CAPTURE) {
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "legal-v1-1440-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 360, height: 800 });
+    await pA.waitForTimeout(200);
+    const appLegalOverflow = await pA.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!appLegalOverflow, "Horizontal overflow on /app/ideas/[id]/legal at 360px");
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "legal-v1-360-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 1440, height: 900 });
+  }
+
   // Mobile 360px screenshots of /app and idea overview
   if (CAPTURE) {
     await pA.setViewportSize({ width: 360, height: 800 });
@@ -640,6 +717,45 @@ try {
   );
   console.log(
     `[E2E] User B isolation on A's simulations (get=${bSimRows.length}, patch=${bSimPatched.length}, del=${bSimDeleted.length}): PASS`,
+  );
+
+  // Confirm via Supabase REST with User B's real JWT that User B cannot read/update/delete A's legal_conditions
+  const bLcGet = await fetch(
+    `${SUPABASE_URL}/rest/v1/legal_conditions?idea_id=eq.${ideaId}&select=*`,
+    { headers: { apikey: ANON_KEY, Authorization: `Bearer ${jwtB}` } },
+  );
+  const bLcRows = await bLcGet.json();
+  const bLcPatch = await fetch(`${SUPABASE_URL}/rest/v1/legal_conditions?idea_id=eq.${ideaId}`, {
+    method: "PATCH",
+    headers: {
+      apikey: ANON_KEY,
+      Authorization: `Bearer ${jwtB}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({ answers: { sells_online: "no" } }),
+  });
+  const bLcPatched = await bLcPatch.json();
+  const bLcDel = await fetch(`${SUPABASE_URL}/rest/v1/legal_conditions?idea_id=eq.${ideaId}`, {
+    method: "DELETE",
+    headers: {
+      apikey: ANON_KEY,
+      Authorization: `Bearer ${jwtB}`,
+      Prefer: "return=representation",
+    },
+  });
+  const bLcDeleted = await bLcDel.json();
+  assert(
+    Array.isArray(bLcRows) &&
+      bLcRows.length === 0 &&
+      Array.isArray(bLcPatched) &&
+      bLcPatched.length === 0 &&
+      Array.isArray(bLcDeleted) &&
+      bLcDeleted.length === 0,
+    `User B accessed User A's legal_conditions! get=${bLcRows.length} patch=${bLcPatched.length} del=${bLcDeleted.length}`,
+  );
+  console.log(
+    `[E2E] User B isolation on A's legal_conditions (get=${bLcRows.length}, patch=${bLcPatched.length}, del=${bLcDeleted.length}): PASS`,
   );
   console.log("[E2E] User B isolation (/app list + direct URL 404): PASS");
   await ctxB.close();

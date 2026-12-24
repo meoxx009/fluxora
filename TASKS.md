@@ -28,8 +28,8 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 - [ ] T2.7 (FE) Settings: profile, consent history, delete account (type-to-confirm).
 
 ## Phase 3 — Data modules (Day 7–12)
-- [ ] T3.1 (DC) `legal_rules.json`: 3 categories × 3 states, each with official link + last_verified.
-- [ ] T3.2 (BE) `/legal` endpoint + Legal page UI (timeline, progress persistence).
+- [ ] T3.1 (DC) `legal_rules.json`: 3 categories × 3 states, each with official link + last_verified. *(Header-only `data/legal_rules.template.csv` and validating importer `apps/api/scripts/import_legal_rules.py` ready; stays unchecked until team-verified `data/legal_rules.csv` is supplied and imported.)*
+- [ ] T3.2 (BE) `/legal` endpoint + Legal page UI (timeline, progress persistence). *(`LegalChecklist` UI, `/demo/legal`, `/app/ideas/[id]/legal` + `loading.tsx`, `004_legal_conditions.sql` migration, owner-only RLS for `legal_conditions`/`legal_progress`, and E2E/axe checks verified; stays unchecked until real rules are imported into `public.legal_rules`.)*
 - [ ] T3.3 (DC) `suppliers.json`: 15–20 real suppliers with source links.
 - [ ] T3.4 (BE) `/suppliers` + Suppliers page UI with filters.
 - [ ] T3.5 (DC) `niches.json` taxonomy (≥ 3 categories × ≥ 6 niches, keywords, min budget).
