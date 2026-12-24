@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 
 import { useHydratedReducedMotion } from "@/components/motion/use-hydrated-reduced-motion";
 import { Button } from "@/components/ui";
@@ -77,10 +77,10 @@ export function Navbar() {
     <header className="sticky top-0 z-40 w-full px-3 pt-3 sm:px-6 sm:pt-4">
       <div
         className={cn(
-          "mx-auto flex min-h-14 max-w-[1200px] items-center justify-between gap-4 rounded-full border px-4 py-1.5 transition-[background-color,border-color,box-shadow] duration-250 ease-out motion-reduce:transition-none sm:px-5",
+          "mx-auto flex min-h-14 max-w-[1160px] items-center justify-between gap-4 rounded-full border px-4 py-1.5 transition-[background-color,border-color,box-shadow] duration-250 ease-out motion-reduce:transition-none sm:px-5",
           scrolled
-            ? "border-card-border-strong bg-canvas/85 shadow-md backdrop-blur-md"
-            : "border-ice bg-canvas/92 shadow-sm backdrop-blur-sm",
+            ? "border-card-border-strong bg-canvas/90 shadow-md backdrop-blur-md"
+            : "border-ice bg-canvas/95 shadow-sm backdrop-blur-sm",
         )}
       >
         <Link
@@ -92,7 +92,7 @@ export function Navbar() {
           <span>FLUXORA</span>
         </Link>
 
-        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-2 lg:flex">
           {NAV_LINKS.map((link) => {
             const isActive = activeHref === link.href;
             return (
@@ -120,15 +120,9 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/login">Sign in</Link>
-          </Button>
+        <div className="hidden lg:block">
           <Button asChild variant="primary" size="sm" data-cursor-label="OPEN">
-            <Link href="/demo">
-              Try the demo
-              <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-            </Link>
+            <Link href="/login">Sign in</Link>
           </Button>
         </div>
 
@@ -153,11 +147,11 @@ export function Navbar() {
           <motion.nav
             id="mobile-nav-drawer"
             aria-label="Mobile navigation"
-            initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -10, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
+            initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
             transition={{ duration: prefersReduced ? 0.08 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto mt-2 max-w-[1200px] overflow-hidden rounded-2xl border border-ice bg-canvas p-3 shadow-lg lg:hidden"
+            className="mx-auto mt-2 max-w-[1160px] overflow-hidden rounded-2xl border border-ice bg-canvas p-3 shadow-lg lg:hidden"
           >
             <div className="flex flex-col gap-1">
               {NAV_LINKS.map((link, index) => (
@@ -173,16 +167,10 @@ export function Navbar() {
                   {link.label}
                 </motion.a>
               ))}
-              <div className="mt-2 grid grid-cols-2 gap-2 border-t border-ice pt-3">
-                <Button asChild variant="outline" size="md" className="w-full">
+              <div className="mt-2 border-t border-ice pt-3">
+                <Button asChild variant="primary" size="md" className="w-full">
                   <Link href="/login" onClick={() => setMenuOpen(false)}>
                     Sign in
-                  </Link>
-                </Button>
-                <Button asChild variant="primary" size="md" className="w-full">
-                  <Link href="/demo" onClick={() => setMenuOpen(false)}>
-                    Try demo
-                    <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                   </Link>
                 </Button>
               </div>

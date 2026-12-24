@@ -41,7 +41,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Right Obsidian brand panel */}
-      <aside className="relative hidden overflow-hidden bg-obsidian p-12 text-canvas lg:flex lg:flex-col lg:justify-between">
+      <aside
+        data-cursor-theme="dark"
+        className="relative hidden overflow-hidden bg-obsidian p-12 text-canvas lg:flex lg:flex-col lg:justify-between"
+      >
         <svg
           viewBox="0 0 520 520"
           fill="none"
@@ -74,7 +77,9 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </p>
         </div>
 
-        <p className="type-small relative z-10 text-canvas/70">Prototype by Team Byte Brains.</p>
+        <p className="type-small relative z-10 text-canvas/75">
+          FLUXORA — Decision intelligence for founders.
+        </p>
       </aside>
     </div>
   );

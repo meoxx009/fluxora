@@ -23,6 +23,9 @@ const SignupSchema = z.object({
   fullName: z.string().trim().min(2, "Enter your name (at least 2 characters)."),
   email: z.string().trim().email("Enter a valid email address."),
   password: z.string().min(8, "Use at least 8 characters for your password."),
+  ageConfirmed: z.literal(true, {
+    message: "You must confirm that you are 18 years of age or older to create an account.",
+  }),
   consent: z.literal(true, {
     message: "Please accept the Privacy Policy and Terms to continue.",
   }),
@@ -33,12 +36,14 @@ export function SignupForm() {
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [ageConfirmed, setAgeConfirmed] = React.useState(false);
   const [consent, setConsent] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
   const [fieldErrors, setFieldErrors] = React.useState<{
     fullName?: string;
     email?: string;
     password?: string;
+    ageConfirmed?: string;
     consent?: string;
   }>({});
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -50,12 +55,18 @@ export function SignupForm() {
     setFormError(null);
     setFieldErrors({});
 
-    const parsed = SignupSchema.safeParse({ fullName, email, password, consent });
+    const parsed = SignupSchema.safeParse({ fullName, email, password, ageConfirmed, consent });
     if (!parsed.success) {
       const nextErrors: typeof fieldErrors = {};
       for (const issue of parsed.error.issues) {
         const key = issue.path[0];
-        if (key === "fullName" || key === "email" || key === "password" || key === "consent") {
+        if (
+          key === "fullName" ||
+          key === "email" ||
+          key === "password" ||
+          key === "ageConfirmed" ||
+          key === "consent"
+        ) {
           nextErrors[key] = issue.message;
         }
       }
@@ -74,6 +85,7 @@ export function SignupForm() {
           emailRedirectTo: callbackUrl,
           data: {
             full_name: parsed.data.fullName,
+            age_confirmed_18_plus: true,
             consent_policy_version: CURRENT_POLICY_VERSION,
           },
         },
@@ -197,14 +209,45 @@ export function SignupForm() {
             </button>
           </div>
 
-          <div className="flex flex-col gap-1.5 rounded-lg border border-ice bg-cotton/50 p-3">
+          <div className="flex flex-col gap-1.5 rounded-lg border border-ice bg-surface-subtle p-3">
+            <label className="flex min-h-11 cursor-pointer items-start gap-3">
+              <input
+                id="signup-age-confirm"
+                type="checkbox"
+                checked={ageConfirmed}
+                onChange={(e) => setAgeConfirmed(e.target.checked)}
+                required
+                aria-required="true"
+                aria-invalid={fieldErrors.ageConfirmed ? true : undefined}
+                aria-describedby={fieldErrors.ageConfirmed ? "signup-age-error" : undefined}
+                className="mt-1 size-4 shrink-0 accent-obsidian"
+              />
+              <span className="type-small text-ink">
+                I confirm that I am 18 years of age or older.
+              </span>
+            </label>
+            {fieldErrors.ageConfirmed && (
+              <p
+                id="signup-age-error"
+                role="alert"
+                aria-live="polite"
+                className="text-xs font-medium text-danger"
+              >
+                {fieldErrors.ageConfirmed}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1.5 rounded-lg border border-ice bg-surface-subtle p-3">
             <label className="flex min-h-11 cursor-pointer items-start gap-3">
               <input
                 type="checkbox"
                 checked={consent}
                 onChange={(e) => setConsent(e.target.checked)}
+                required
+                aria-required="true"
                 aria-invalid={fieldErrors.consent ? true : undefined}
-                className="mt-1 size-4 shrink-0 accent-ink"
+                className="mt-1 size-4 shrink-0 accent-obsidian"
               />
               <span className="type-small text-ink">
                 I accept the Privacy Policy and Terms ({CURRENT_POLICY_VERSION}). I understand
@@ -233,6 +276,13 @@ export function SignupForm() {
             Already have an account?{" "}
             <Link href="/login" className="font-medium text-ink underline underline-offset-4">
               Log in
+            </Link>
+          </p>
+
+          <p className="border-t border-ice pt-3 text-center text-sm text-ink-muted">
+            Want to explore first?{" "}
+            <Link href="/demo" className="font-medium text-obsidian underline underline-offset-4">
+              Try the demo.
             </Link>
           </p>
         </form>

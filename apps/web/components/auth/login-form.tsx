@@ -142,6 +142,13 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
               Create an account
             </Link>
           </p>
+
+          <p className="border-t border-ice pt-3 text-center text-sm text-ink-muted">
+            Want to explore first?{" "}
+            <Link href="/demo" className="font-medium text-obsidian underline underline-offset-4">
+              Try the demo.
+            </Link>
+          </p>
         </form>
       </CardContent>
     </Card>

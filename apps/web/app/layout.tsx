@@ -13,7 +13,7 @@ const bricolage = Bricolage_Grotesque({
 
 const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-inter",
   display: "swap",
 });
@@ -38,7 +38,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${bricolage.variable} ${inter.variable} ${spaceGrotesk.variable}`}>
-      <body className="bg-canvas font-body text-ink antialiased">
+      <body className="bg-canvas font-body text-ink">
         <MotionProvider>
           {children}
           <Toaster />

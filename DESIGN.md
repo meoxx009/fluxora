@@ -1,32 +1,29 @@
-# DESIGN.md — UX/UI Direction (Pure White Editorial SaaS)
+# DESIGN.md — UX/UI Direction (FLUXORA V2 Editorial SaaS)
 
 > **Concept:** *"FLUXORA — Intelligent Decisions. Beautifully Presented."*
-> Pure white editorial canvas (`#FFFFFF`), Obsidian anchors (`#08090B`), crisp Ice Silver borders (`#DDE3E8`), Powder Blue accents (`#A8C9C8`), sparse Neon Lime interaction highlights (`#CDF22B`), and **Bricolage Grotesque + Inter + Space Grotesk** typography.
+> Pure white editorial canvas (`#FFFFFF`), Obsidian anchors (`#08090B`), crisp Ice Silver borders (`#DDE3E8`), Powder Blue accents (`#A8C9C8`), sparse Neon Lime highlights (`#CDF22B`), and **Bricolage Grotesque + Inter + Space Grotesk** typography.
 
-## 1. Visual & Interaction Reference
-- **WANDERLY** (https://github.com/meoxx009/WANDERLY.git) — interaction, typography, custom spring cursor, floating pill navbar, subtle parallax, and editorial pacing. See `docs/references/wanderly-ui-transformation.md`.
-- Implemented strictly in **Next.js 16 + React 19 + `motion/react`** (no GSAP, no Lenis, no travel content/imagery).
+## 1. Reference & Scope
+- Visual/motion patterns adapted from **WANDERLY** (`https://github.com/meoxx009/WANDERLY.git`) using **Next.js 16 + React 19 + `motion/react`** only (zero GSAP, zero Lenis, zero travel imagery/copy).
+- See `docs/references/wanderly-ui-transformation.md`.
 
-## 2. Landing Page Sections (All Pure White Canvas)
-1. **Floating Pill Navbar** — translucent white pill, subtle backdrop blur, active-section underline (`IntersectionObserver`), staggered mobile drawer.
-2. **Editorial Hero** — word-by-word `WordReveal` heading (*"Simulate before you invest."*), real engine preview card with subtle mouse parallax, orbit rings, and interactive scenario chips (`Baseline`, `Price +10%`, `Ads +25%`, `Cost −10%`).
-3. **Workflow Marquee** — seamless infinite horizontal strip (`DISCOVER → VALIDATE → CALCULATE → SIMULATE → PLAN → DECIDE`), pause-on-hover, static under reduced motion.
-4. **Problem Tree-Flow SVG** — animated `DrawPath` connectors branching into 5 blind spots (*Market research*, *Financial planning*, *Risk analysis*, *Supplier research*, *Legal preparation*).
-5. **How It Works (Sticky Stepper)** — 6-step scroll-synced stepper with cross-fading Obsidian preview card.
-6. **Features Bento Grid** — varied-proportion cards for all 6 modules with mini visual previews, contextual cursor labels, and links to `/demo/*`.
-7. **Interactive Simulator Preview** — live sliders (price, unit cost, ad budget, demand drop) wired directly to `finance.ts` + `simulator.ts` (zero duplicated formulas).
-8. **Trust & Data Integrity** — 4 verifiable engineering guarantee cards + provenance badges (`live`, `cached`, `sample`, `assumption`).
-9. **Pricing Status** — animated sliding `layoutId` audience toggle (`Founders` / `Incubators & E-Cells`), strictly honest (`₹0` prototype now, commercial pricing `TBD`).
-10. **FAQ Accordion** — smooth height animation, chevron rotation, keyboard access.
-11. **Final CTA** — Obsidian focal card on white background with subtle orbit rings.
-12. **Multi-Column Footer** — links, Team Byte Brains, honest disclaimers.
+## 2. Simplified Landing Page Sequence (10 Focused Sections)
+1. **Floating Pill Navbar** — Left: FLUXORA mark; Center: `How it works`, `Why FLUXORA`, `FAQ`; Right: `Sign in` (`/login`). Responsive mobile/tablet drawer below `lg:` (`1024px`).
+2. **Compact Editorial Hero** — Left: Bricolage heading (*"Simulate before you invest."*), short subhead, single action (`See how it works`), factual trust bullets. Right: compact `Sample scenario` / `Profit outlook` card (`P10`/`P50`/`P90`, `Break-even`, `Sample data` badge) over 3 slow concentric orbital rings (`28s`/`34s`), gentle float, and desktop mouse parallax (paused off-screen or under reduced motion).
+3. **Single-Row Workflow Marquee** — Slim full-width strip (`DISCOVER · VALIDATE · CALCULATE · SIMULATE · PLAN · DECIDE`), calm `60s` cycle, pause on hover/focus, `aria-hidden` duplicates, static under reduced motion.
+4. **Animated Five-Branch Blind-Spots Tree** — Dark pill (`LAUNCHING WITHOUT VALIDATION`) branching to 5 compact cards (*Market Research*, *Financial Planning*, *Risk Analysis*, *Supplier Research*, *Legal Preparation*) with **one prominent Neon Lime travelling dot** (~`10.5s` loop) highlighting each node/card on arrival. Pauses off-screen via `IntersectionObserver`; responsive vertical layout on mobile.
+5. **Three-Stage How It Works** — Broader editorial stages (*01 Discover and Validate*, *02 Calculate and Simulate*, *03 Plan and Decide*).
+6. **Compact Trust & Data Integrity Grid** — 4 subtle pastel cards (`#EAF3F2`, `#F1F3E7`, `#EEF3F7`, `#F4EEF0`) on pure white + provenance badges.
+7. **Editorial Decision Philosophy** — *"From Guesswork to a Clear Decision"* (`01 VALIDATE`, `02 CALCULATE`, `03 DECIDE`) horizontal flow.
+8. **FAQ Accordion** — Accessible smooth height animation.
+9. **Final CTA** — Obsidian focal card on white canvas (`Sign in` / `Create account`).
+10. **Clean Footer** — Minimal neutral links, `© FLUXORA. All rights reserved.`, and honesty disclaimer (no public demo CTAs or prototype attribution).
 
-## 3. Application Shell & Six Modules
-- **Desktop:** Pure-white **collapsible left sidebar** (`256px` ↔ `76px`), white sticky topbar with breadcrumb hierarchy, compact horizontal **6-module workspace stepper** with Neon Lime active indicator.
-- **Mobile (`360px`+):** Slide-out drawer (focus-trapped Radix Dialog, Esc to close) + fixed touch-friendly **bottom tab bar** (`Overview`, `Finance`, `Simulator`, `Legal`, `Suppliers`).
-- **Six modules** (`Radar`, `Finance`, `Simulator`, `Legal`, `Suppliers`, `Blueprint`) share pure-white surfaces, `#DDE3E8` borders, Space Grotesk tabular KPIs, `.fluxora-slider` controls, and existing working APIs/Supabase RLS/Web Worker math untouched.
+*(Removed from public landing: Pricing section, Six MVP Modules Bento showcase, large interactive Simulator Preview, duplicate demo CTAs. All six real modules remain fully intact under `/demo/*` and `/app/ideas/[id]/*`.)*
 
-## 4. Responsiveness & Accessibility
-- Tested across `360px`, `390px`, `768px`, `1024px`, `1280px`, `1440px` with zero horizontal overflow.
-- Custom cursor disabled automatically on touch devices and under `prefers-reduced-motion`.
-- Keyboard focus-visible outlines, ARIA landmarks, and `contrast-guard.test.ts` + Playwright `@axe-core/playwright` audits enforced.
+## 3. Authentication & Guest Demo Access
+- Both `/login` and `/signup` include a subtle bottom link: *"Want to explore first? Try the demo."* → `/demo`.
+- `/signup` requires an unchecked-by-default **18+ age confirmation checkbox** (*"I confirm that I am 18 years of age or older."*), validated in zod and stored as `age_confirmed_18_plus: true` in Supabase Auth metadata (no DOB collected, no schema changes).
+
+## 4. Application Shell & Modules
+- Pure-white collapsible desktop sidebar (`256px` ↔ `76px`), breadcrumb topbar, horizontal 6-module stepper, mobile drawer + bottom tab bar, styled `.fluxora-slider` controls.

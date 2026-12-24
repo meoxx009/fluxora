@@ -1,4 +1,5 @@
 import {
+  DecisionPhilosophySection,
   FaqSection,
   FinalCtaSection,
   Footer,
@@ -6,11 +7,8 @@ import {
   HonestyStrip,
   HowItWorksSection,
   MarqueeSection,
-  ModulesSection,
   Navbar,
-  PricingSection,
   ProblemSection,
-  SimulatorPreviewSection,
 } from "@/components/marketing";
 
 export default function HomePage() {
@@ -22,10 +20,8 @@ export default function HomePage() {
         <MarqueeSection />
         <ProblemSection />
         <HowItWorksSection />
-        <ModulesSection />
-        <SimulatorPreviewSection />
         <HonestyStrip />
-        <PricingSection />
+        <DecisionPhilosophySection />
         <FaqSection />
         <FinalCtaSection />
       </main>

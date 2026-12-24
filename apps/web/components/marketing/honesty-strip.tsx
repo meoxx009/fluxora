@@ -1,26 +1,24 @@
 "use client";
 
 import { Reveal, Stagger, StaggerItem } from "@/components/motion";
-import { Card, CardContent, CardHeader, CardTitle, ProvenanceBadge } from "@/components/ui";
+import { ProvenanceBadge } from "@/components/ui";
 import { TRUST_PILLARS } from "@/content/landing";
+import { cn } from "@/lib/utils";
 
 export function HonestyStrip() {
   return (
     <section
+      id="why-fluxora"
       aria-labelledby="trust-heading"
-      className="border-t border-ice bg-canvas py-16 md:py-24"
+      className="scroll-mt-24 border-t border-ice bg-canvas py-14 md:py-20"
     >
-      <div className="container-marketing flex flex-col gap-10">
-        <Reveal className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
-          <div className="flex max-w-2xl flex-col gap-3">
-            <p className="type-label text-ink-muted">Trust &amp; data integrity</p>
+      <div className="container-marketing flex flex-col gap-8">
+        <Reveal className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div className="flex max-w-2xl flex-col gap-2">
+            <p className="type-label text-ink-muted">Why FLUXORA · Trust &amp; Data Integrity</p>
             <h2 id="trust-heading" className="type-h2 text-obsidian">
               Built for honesty before hype
             </h2>
-            <p className="type-body text-ink-muted">
-              No fake testimonials, no invented stats, no guaranteed-profit promises. Every data
-              point states where it came from.
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
             <ProvenanceBadge provenance="live" />
@@ -30,22 +28,26 @@ export function HonestyStrip() {
           </div>
         </Reveal>
 
-        <Stagger className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {TRUST_PILLARS.map(({ title, description, Icon }) => (
-            <StaggerItem key={title}>
-              <Card className="h-full rounded-2xl border-ice bg-canvas">
-                <CardHeader className="gap-3 p-5">
-                  <span className="inline-flex size-10 items-center justify-center rounded-xl bg-powder/45 text-obsidian">
-                    <Icon className="size-5" strokeWidth={1.6} aria-hidden="true" />
+        <Stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {TRUST_PILLARS.map(({ id, title, description, toneClass, Icon }) => (
+            <StaggerItem key={id}>
+              <article
+                data-cursor-label="VIEW"
+                className={cn(
+                  "flex h-full flex-col gap-2.5 rounded-2xl border border-card-border p-4 transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 hover:border-card-border-strong motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+                  toneClass,
+                )}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-card-border bg-canvas text-obsidian">
+                    <Icon className="size-4" strokeWidth={1.7} aria-hidden="true" />
                   </span>
-                  <CardTitle className="font-display text-base font-bold text-obsidian">
+                  <h3 className="font-display text-sm leading-snug font-bold text-obsidian">
                     {title}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="px-5 pt-0 pb-5">
-                  <p className="type-small text-ink-muted">{description}</p>
-                </CardContent>
-              </Card>
+                  </h3>
+                </div>
+                <p className="text-sm leading-relaxed text-ink">{description}</p>
+              </article>
             </StaggerItem>
           ))}
         </Stagger>

@@ -4,7 +4,7 @@ import { NAV_LINKS } from "@/content/landing";
 
 export function Footer() {
   return (
-    <footer className="border-t border-ice bg-canvas py-14 text-ink">
+    <footer className="border-t border-ice bg-canvas py-12 text-ink">
       <div className="container-marketing flex flex-col gap-10">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           <div className="flex flex-col gap-3 md:col-span-5">
@@ -34,8 +34,8 @@ export function Footer() {
               FLUXORA
             </Link>
             <p className="type-small max-w-sm text-ink-muted">
-              Intelligent decisions. Beautifully presented. A decision brain for India&apos;s
-              first-time D2C founders (₹50K–₹5L).
+              Simulate before you invest. Decision intelligence for India&apos;s first-time D2C
+              founders.
             </p>
           </div>
 
@@ -55,17 +55,11 @@ export function Footer() {
           </div>
 
           <div className="flex flex-col gap-2 md:col-span-4">
-            <p className="type-label text-ink-muted">Workspace</p>
-            <nav aria-label="Footer workspace" className="flex flex-col gap-1">
-              <Link
-                href="/demo"
-                className="type-small inline-flex min-h-9 w-fit items-center font-medium text-obsidian underline-offset-4 hover:underline"
-              >
-                Guest demo (offline sample)
-              </Link>
+            <p className="type-label text-ink-muted">Account</p>
+            <nav aria-label="Footer account" className="flex flex-col gap-1">
               <Link
                 href="/login"
-                className="type-small inline-flex min-h-9 w-fit items-center text-ink-muted transition-colors hover:text-obsidian motion-reduce:transition-none"
+                className="type-small inline-flex min-h-9 w-fit items-center font-medium text-obsidian underline-offset-4 hover:underline"
               >
                 Sign in
               </Link>
@@ -80,10 +74,7 @@ export function Footer() {
         </div>
 
         <div className="flex flex-col gap-2 border-t border-ice pt-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            Prototype by <span className="font-semibold text-obsidian">Team Byte Brains</span>. Not
-            production-ready.
-          </p>
+          <p>© {new Date().getFullYear()} FLUXORA. All rights reserved.</p>
           <p>Estimates are not guarantees. Legal information is guidance, not legal advice.</p>
         </div>
       </div>

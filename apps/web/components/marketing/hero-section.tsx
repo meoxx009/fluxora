@@ -1,111 +1,71 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { motion, useMotionValue, useSpring } from "motion/react";
-import { ArrowDown, ArrowRight } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 
 import { CountUp, Stagger, StaggerItem, WordReveal } from "@/components/motion";
 import { useHydratedReducedMotion } from "@/components/motion/use-hydrated-reduced-motion";
 import { Button, Card, CardContent, CardHeader, ProvenanceBadge } from "@/components/ui";
 import { DEMO_NUMERIC_INPUTS } from "@/content/demo";
-import { HERO_META } from "@/content/landing";
 import { calculateFinance, formatInr } from "@/lib/finance";
 import { getDemoFinanceInputs } from "@/lib/finance-form";
-import { DEFAULT_SIMULATION_RUNS, runSimulation, type ScenarioOverrides } from "@/lib/simulator";
-import { buildSimulatorInputs, getDemoBoundsState } from "@/lib/simulator-form";
+import { DEFAULT_SIMULATION_RUNS, runSimulation } from "@/lib/simulator";
+import {
+  ZERO_SCENARIO_OVERRIDES,
+  buildSimulatorInputs,
+  getDemoBoundsState,
+} from "@/lib/simulator-form";
 import { cn } from "@/lib/utils";
 
-const INR_FORMATTER = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const DEMO_FINANCE_INPUTS = getDemoFinanceInputs();
-const DEMO_BOUNDS = getDemoBoundsState();
+const DEMO_FINANCE_RESULT = calculateFinance(DEMO_FINANCE_INPUTS);
+const DEMO_SIM_INPUTS = buildSimulatorInputs(
+  DEMO_FINANCE_INPUTS,
+  getDemoBoundsState(),
+  ZERO_SCENARIO_OVERRIDES,
+  DEMO_NUMERIC_INPUTS.seed,
+  DEFAULT_SIMULATION_RUNS,
+);
+const DEMO_SIM_RESULT = runSimulation(DEMO_SIM_INPUTS);
 
-interface HeroScenario {
-  id: string;
-  label: string;
-  overrides: Required<ScenarioOverrides>;
-}
+const HERO_DATA = {
+  p10: DEMO_SIM_RESULT.ok ? Math.round(DEMO_SIM_RESULT.value.p10Profit) : 0,
+  p50: DEMO_SIM_RESULT.ok ? Math.round(DEMO_SIM_RESULT.value.p50Profit) : 0,
+  p90: DEMO_SIM_RESULT.ok ? Math.round(DEMO_SIM_RESULT.value.p90Profit) : 0,
+  breakEven: DEMO_FINANCE_RESULT.ok ? (DEMO_FINANCE_RESULT.value.breakEvenOrders ?? 0) : 0,
+};
 
-const HERO_SCENARIOS: readonly HeroScenario[] = [
-  {
-    id: "base",
-    label: "Baseline",
-    overrides: { priceChangePct: 0, adBudgetChangePct: 0, costChangePct: 0, demandDropPct: 0 },
-  },
-  {
-    id: "price-up",
-    label: "Price +10%",
-    overrides: { priceChangePct: 0.1, adBudgetChangePct: 0, costChangePct: 0, demandDropPct: 0 },
-  },
-  {
-    id: "ads-up",
-    label: "Ads +25%",
-    overrides: { priceChangePct: 0, adBudgetChangePct: 0.25, costChangePct: 0, demandDropPct: 0 },
-  },
-  {
-    id: "cost-down",
-    label: "Cost −10%",
-    overrides: { priceChangePct: 0, adBudgetChangePct: 0, costChangePct: -0.1, demandDropPct: 0 },
-  },
-];
-
-function computeHeroSnapshot(overrides: Required<ScenarioOverrides>) {
-  const simInputs = buildSimulatorInputs(
-    DEMO_FINANCE_INPUTS,
-    DEMO_BOUNDS,
-    overrides,
-    DEMO_NUMERIC_INPUTS.seed,
-    DEFAULT_SIMULATION_RUNS,
-  );
-  const simRes = runSimulation(simInputs);
-  const finRes = calculateFinance({
-    ...DEMO_FINANCE_INPUTS,
-    sellingPriceP: simInputs.sellingPriceP,
-    adSpendA: simInputs.adSpendA,
-    unitCostC: simInputs.unitCostC,
-  });
-
-  return {
-    worstP10: simRes.ok ? Math.round(simRes.value.p10Profit) : 0,
-    likelyP50: simRes.ok ? Math.round(simRes.value.p50Profit) : 0,
-    bestP90: simRes.ok ? Math.round(simRes.value.p90Profit) : 0,
-    probPct: simRes.ok ? Math.round(simRes.value.probProfitPositive * 100) : 0,
-    breakEvenOrders: simRes.ok
-      ? (simRes.value.breakEvenOrders ?? 0)
-      : finRes.ok
-        ? (finRes.value.breakEvenOrders ?? 0)
-        : 0,
-  };
-}
+const RANGE_SPAN = Math.max(1, HERO_DATA.p90 - HERO_DATA.p10);
+const P50_PCT = Math.min(100, Math.max(0, ((HERO_DATA.p50 - HERO_DATA.p10) / RANGE_SPAN) * 100));
 
 export function HeroSection() {
   const prefersReduced = useHydratedReducedMotion();
-  const [activeId, setActiveId] = React.useState<string>("base");
-  const cardRef = React.useRef<HTMLDivElement>(null);
+  const sectionRef = React.useRef<HTMLElement>(null);
+  const [inView, setInView] = React.useState(true);
 
   const parallaxX = useMotionValue(0);
   const parallaxY = useMotionValue(0);
-  const smoothX = useSpring(parallaxX, { stiffness: 180, damping: 24 });
-  const smoothY = useSpring(parallaxY, { stiffness: 180, damping: 24 });
+  const smoothX = useSpring(parallaxX, { stiffness: 160, damping: 24 });
+  const smoothY = useSpring(parallaxY, { stiffness: 160, damping: 24 });
 
-  const activeScenario = HERO_SCENARIOS.find((s) => s.id === activeId) ?? HERO_SCENARIOS[0]!;
-  const snapshot = React.useMemo(
-    () => computeHeroSnapshot(activeScenario.overrides),
-    [activeScenario],
-  );
-
-  const rangeSpan = Math.max(1, snapshot.bestP90 - snapshot.worstP10);
-  const p50Pct = Math.min(
-    100,
-    Math.max(0, ((snapshot.likelyP50 - snapshot.worstP10) / rangeSpan) * 100),
-  );
+  React.useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => setInView(entries[0]?.isIntersecting ?? true),
+      { threshold: 0.05 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const handleParallax = (event: React.PointerEvent<HTMLElement>) => {
-    if (prefersReduced || event.pointerType !== "mouse" || !cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
+    if (prefersReduced || event.pointerType !== "mouse" || !sectionRef.current) return;
+    const rect = sectionRef.current.getBoundingClientRect();
     const dx = (event.clientX - (rect.left + rect.width / 2)) / Math.max(1, rect.width);
     const dy = (event.clientY - (rect.top + rect.height / 2)) / Math.max(1, rect.height);
-    parallaxX.set(Math.max(-10, Math.min(10, dx * 12)));
+    parallaxX.set(Math.max(-10, Math.min(10, dx * 14)));
     parallaxY.set(Math.max(-8, Math.min(8, dy * 10)));
   };
 
@@ -114,31 +74,30 @@ export function HeroSection() {
     parallaxY.set(0);
   };
 
+  const pauseClass = !inView || prefersReduced ? "is-paused" : "";
+
   return (
     <section
+      ref={sectionRef}
       aria-labelledby="hero-heading"
       onPointerMove={handleParallax}
       onPointerLeave={resetParallax}
-      className="relative overflow-x-clip bg-canvas pt-10 pb-16 md:pt-16 md:pb-24"
+      className="relative overflow-clip bg-canvas pt-10 pb-16 md:pt-16 md:pb-24"
     >
       <div className="container-marketing grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
         {/* Left editorial copy */}
         <Stagger
           immediate
           staggerDelay={0.07}
-          className="flex flex-col items-start gap-6 lg:col-span-6"
+          className="relative z-10 flex flex-col items-start gap-6 lg:col-span-6"
         >
           <StaggerItem>
-            <p className="type-label inline-flex flex-wrap items-center gap-2 rounded-full border border-ice bg-canvas px-3.5 py-1.5 text-ink shadow-sm">
+            <p className="type-label inline-flex items-center gap-2 rounded-full border border-ice bg-canvas px-3.5 py-1.5 text-ink shadow-sm">
               <span
                 aria-hidden="true"
                 className="size-2 rounded-full bg-lime ring-1 ring-obsidian/40"
               />
-              <span>For India&apos;s first-time D2C founders</span>
-              <span aria-hidden="true" className="text-ink-muted">
-                ·
-              </span>
-              <span className="whitespace-nowrap">₹50K–₹5L</span>
+              <span>Decision brain for D2C founders</span>
             </p>
           </StaggerItem>
 
@@ -151,232 +110,166 @@ export function HeroSection() {
 
           <StaggerItem>
             <p className="type-body-lg max-w-lg text-ink-muted">
-              FLUXORA turns gut-feeling D2C ideas into tested profit ranges, unit economics, legal
-              checklists, and supplier shortlists before you spend your first rupee.
+              Understand demand signals, test profit ranges, and map legal and supplier steps before
+              committing your first rupee.
             </p>
           </StaggerItem>
 
           <StaggerItem>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Button asChild variant="primary" size="lg" data-cursor-label="OPEN">
-                <Link href="/demo">
-                  Try the demo
-                  <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="lg" data-cursor-label="VIEW">
-                <a href="#how-it-works">
-                  See how it works
-                  <ArrowDown className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                </a>
-              </Button>
-            </div>
+            <Button asChild variant="primary" size="lg" data-cursor-label="VIEW">
+              <a href="#how-it-works">
+                See how it works
+                <ArrowDown className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              </a>
+            </Button>
           </StaggerItem>
 
           <StaggerItem>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs font-medium text-ink-muted">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm font-medium text-ink-muted">
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-obsidian" />
-                Runs in your browser
+                Browser-side engine
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="size-1.5 rounded-full bg-powder ring-1 ring-obsidian/20"
-                />
-                Zero login needed for demo
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-powder" />
+                Explicit provenance
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-taupe" />
-                Estimates, never guarantees
+                Ranges, not guarantees
               </span>
             </div>
           </StaggerItem>
         </Stagger>
 
-        {/* Right interactive dashboard preview card with subtle parallax & orbit rings */}
-        <div ref={cardRef} className="relative flex justify-center lg:col-span-6 lg:justify-end">
-          <svg
-            viewBox="0 0 460 460"
-            fill="none"
+        {/* Right compact financial visualization + subtle orbital rings */}
+        <div className="relative flex justify-center py-6 lg:col-span-6 lg:justify-end">
+          {/* Concentric orbital rings behind the card */}
+          <div
             aria-hidden="true"
-            className="animate-orbit pointer-events-none absolute top-1/2 left-1/2 z-0 hidden h-[460px] w-[460px] -translate-x-1/2 -translate-y-1/2 text-powder sm:block"
+            className="pointer-events-none absolute top-1/2 left-1/2 z-0 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 sm:h-[440px] sm:w-[440px] lg:left-[56%]"
           >
-            <circle cx="230" cy="230" r="214" stroke="currentColor" strokeWidth="1" opacity="0.5" />
-            <circle
-              cx="230"
-              cy="230"
-              r="174"
-              stroke="currentColor"
-              strokeWidth="1"
-              strokeDasharray="6 9"
-              opacity="0.65"
-            />
-            <circle
-              cx="230"
-              cy="230"
-              r="130"
-              stroke="currentColor"
-              strokeWidth="1"
-              opacity="0.35"
-            />
-            <circle cx="230" cy="16" r="4.5" className="fill-obsidian" />
-          </svg>
+            <svg
+              viewBox="0 0 440 440"
+              fill="none"
+              className={cn("animate-orbit h-full w-full text-powder", pauseClass)}
+            >
+              <circle
+                cx="220"
+                cy="220"
+                r="210"
+                stroke="currentColor"
+                strokeWidth="1"
+                opacity="0.55"
+              />
+              <circle cx="220" cy="10" r="4.5" className="fill-obsidian" />
+            </svg>
+            <svg
+              viewBox="0 0 440 440"
+              fill="none"
+              className={cn(
+                "animate-orbit-slow absolute inset-0 h-full w-full text-ice",
+                pauseClass,
+              )}
+            >
+              <circle
+                cx="220"
+                cy="220"
+                r="168"
+                stroke="currentColor"
+                strokeWidth="1.2"
+                strokeDasharray="6 10"
+              />
+              <circle cx="388" cy="220" r="3.5" className="fill-powder" />
+            </svg>
+            <div className={cn("animate-hero-float h-full w-full", pauseClass)}>
+              <svg viewBox="0 0 440 440" fill="none" className="absolute inset-0 h-full w-full">
+                <circle cx="220" cy="220" r="126" className="stroke-taupe/35" strokeWidth="1" />
+              </svg>
+            </div>
+          </div>
 
           <motion.div
             style={prefersReduced ? undefined : { x: smoothX, y: smoothY }}
-            initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 22 }}
+            initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{
-              duration: prefersReduced ? 0.01 : 0.65,
-              delay: 0.16,
+              duration: prefersReduced ? 0.01 : 0.6,
+              delay: 0.14,
               ease: [0.22, 1, 0.36, 1],
             }}
-            data-cursor-label="SIMULATE"
-            className="relative z-10 w-full max-w-md"
+            data-cursor-label="EXPLORE"
+            className="relative z-10 w-full max-w-[390px]"
           >
             <Card className="rounded-2xl border-card-border-strong bg-canvas shadow-lg">
-              <CardHeader className="gap-3 border-b border-ice pb-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="type-label text-ink-muted">{HERO_META.ideaLabel}</span>
+              <CardHeader className="gap-2 pb-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="type-label text-ink-muted">Sample scenario</span>
                   <ProvenanceBadge provenance="sample" />
                 </div>
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="font-display text-lg font-semibold text-obsidian">
-                    Monthly profit range
-                  </p>
-                  <span className="type-small type-numeric text-ink-muted">
-                    Budget ₹{INR_FORMATTER.format(HERO_META.budgetInr)}
-                  </span>
-                </div>
-
-                {/* Interactive scenario chips powered by real engine */}
-                <div
-                  role="tablist"
-                  aria-label="Preview scenarios"
-                  className="flex flex-wrap gap-1.5 pt-1"
-                >
-                  {HERO_SCENARIOS.map((scenario) => {
-                    const isSelected = scenario.id === activeId;
-                    return (
-                      <button
-                        key={scenario.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={isSelected}
-                        onClick={() => setActiveId(scenario.id)}
-                        className={cn(
-                          "relative min-h-8 cursor-pointer rounded-full border px-3 text-xs font-medium transition-colors duration-150 motion-reduce:transition-none",
-                          isSelected
-                            ? "border-obsidian bg-obsidian text-canvas"
-                            : "border-ice bg-surface-subtle text-ink hover:border-obsidian/30",
-                        )}
-                      >
-                        {isSelected && (
-                          <span
-                            aria-hidden="true"
-                            className="mr-1.5 inline-block size-1.5 rounded-full bg-lime align-middle"
-                          />
-                        )}
-                        {scenario.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                <p className="font-display text-xl font-bold text-obsidian">Profit outlook</p>
               </CardHeader>
 
-              <CardContent className="flex flex-col gap-5 pt-5">
+              <CardContent className="flex flex-col gap-5">
+                {/* Single clean P10 / P50 / P90 range visualization */}
                 <div className="flex flex-col gap-3">
                   <div
-                    className="relative flex h-4 w-full items-center overflow-hidden rounded-full border border-ice bg-surface-subtle"
+                    className="relative flex h-3.5 w-full items-center overflow-hidden rounded-full border border-ice bg-surface-subtle"
                     role="img"
-                    aria-label={`Sample profit range bar from ${formatInr(snapshot.worstP10)} worst P10 to ${formatInr(snapshot.bestP90)} best P90, with ${formatInr(snapshot.likelyP50)} likely P50`}
+                    aria-label={`Sample profit range from ${formatInr(HERO_DATA.p10)} P10 to ${formatInr(HERO_DATA.p90)} P90 with ${formatInr(HERO_DATA.p50)} P50`}
                   >
-                    <motion.div
-                      className="h-full bg-taupe/75"
-                      animate={{ width: `${p50Pct}%` }}
-                      transition={{
-                        duration: prefersReduced ? 0.01 : 0.35,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                    />
-                    <motion.div
-                      className="h-full bg-powder"
-                      animate={{ width: `${100 - p50Pct}%` }}
-                      transition={{
-                        duration: prefersReduced ? 0.01 : 0.35,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                    />
-                    <motion.span
+                    <div className="h-full bg-taupe/75" style={{ width: `${P50_PCT}%` }} />
+                    <div className="h-full bg-powder" style={{ width: `${100 - P50_PCT}%` }} />
+                    <span
                       aria-hidden="true"
-                      className="absolute top-1/2 h-5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-obsidian"
-                      animate={{ left: `${p50Pct}%` }}
-                      transition={{
-                        duration: prefersReduced ? 0.01 : 0.35,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
+                      className="absolute top-1/2 h-5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-obsidian"
+                      style={{ left: `${P50_PCT}%` }}
                     />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                    <div className="flex flex-col gap-0.5 rounded-lg border border-ice bg-surface-subtle p-2 sm:p-2.5">
-                      <span className="type-label text-[10px] text-ink-muted sm:text-[11px]">
-                        Worst* P10
-                      </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="flex flex-col gap-0.5 rounded-lg border border-ice bg-surface-subtle p-2.5">
+                      <span className="type-label text-[10px] text-ink-muted">P10</span>
                       <CountUp
-                        value={snapshot.worstP10}
+                        value={HERO_DATA.p10}
                         prefix="₹"
                         format="inr"
-                        className="type-numeric text-xs whitespace-nowrap text-ink sm:text-base"
+                        className="type-numeric text-xs whitespace-nowrap text-ink sm:text-sm"
                       />
                     </div>
-                    <div className="flex flex-col gap-0.5 rounded-lg border border-obsidian bg-obsidian p-2 text-canvas sm:p-2.5">
-                      <span className="type-label text-[10px] text-powder sm:text-[11px]">
-                        Likely P50
-                      </span>
+                    <div className="flex flex-col gap-0.5 rounded-lg border border-obsidian bg-obsidian p-2.5 text-canvas">
+                      <span className="type-label text-[10px] text-powder">P50</span>
                       <CountUp
-                        value={snapshot.likelyP50}
+                        value={HERO_DATA.p50}
                         prefix="₹"
                         format="inr"
-                        className="type-numeric text-xs whitespace-nowrap text-canvas sm:text-base"
+                        className="type-numeric text-xs whitespace-nowrap text-canvas sm:text-sm"
                       />
                     </div>
-                    <div className="flex flex-col gap-0.5 rounded-lg border border-powder bg-powder/35 p-2 sm:p-2.5">
-                      <span className="type-label text-[10px] text-obsidian sm:text-[11px]">
-                        Best* P90
-                      </span>
+                    <div className="flex flex-col gap-0.5 rounded-lg border border-powder bg-powder/35 p-2.5">
+                      <span className="type-label text-[10px] text-obsidian">P90</span>
                       <CountUp
-                        value={snapshot.bestP90}
+                        value={HERO_DATA.p90}
                         prefix="₹"
                         format="inr"
-                        className="type-numeric text-xs whitespace-nowrap text-obsidian sm:text-base"
+                        className="type-numeric text-xs whitespace-nowrap text-obsidian sm:text-sm"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="rounded-lg border border-ice bg-canvas px-3.5 py-2.5">
-                    <p className="type-label text-[10px] text-ink-muted">Break-even</p>
-                    <CountUp
-                      value={snapshot.breakEvenOrders}
-                      suffix=" orders"
-                      className="type-numeric text-base whitespace-nowrap text-obsidian sm:text-lg"
-                    />
-                  </div>
-                  <div className="rounded-lg border border-ice bg-canvas px-3.5 py-2.5">
-                    <p className="type-label text-[10px] text-ink-muted">Chance of profit</p>
-                    <p className="type-numeric text-base whitespace-nowrap text-obsidian sm:text-lg">
-                      {snapshot.probPct}%
-                    </p>
-                  </div>
+                {/* Compact break-even indicator */}
+                <div className="flex items-center justify-between border-t border-ice pt-4">
+                  <span className="type-label text-ink-muted">Break-even</span>
+                  <CountUp
+                    value={HERO_DATA.breakEven}
+                    suffix=" orders"
+                    className="type-numeric text-base text-obsidian"
+                  />
                 </div>
 
-                <p className="text-xs leading-relaxed text-ink-muted">
-                  *Worst/Best = 10th/90th percentile (
-                  {DEMO_NUMERIC_INPUTS.runs.toLocaleString("en-IN")} runs, seed{" "}
-                  {DEMO_NUMERIC_INPUTS.seed}). Estimates are ranges, not guarantees.
+                <p className="text-xs text-ink-muted">
+                  Illustrative estimate from editable assumptions — not a guarantee.
                 </p>
               </CardContent>
             </Card>

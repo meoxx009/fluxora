@@ -4,37 +4,44 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ============================================================================
- * FLUXORA Design Tokens — Pure White Editorial SaaS & Fintech System
- * Consolidated palette (replacing full-page Soft/Warm Ivory):
- *   Canvas (Pure White) #FFFFFF · Primary Ink #222222 · Obsidian #08090B
+ * FLUXORA V2 Design Tokens — Pure White Editorial SaaS & Fintech System
+ * Consolidated palette:
+ *   Canvas #FFFFFF · Primary Text #222222 · Obsidian #08090B
  *   Powder Blue #A8C9C8 · Ice Silver #DDE3E8 · Taupe #A28089
  *   Neon Lime Highlight #CDF22B (sparingly; always dark #08090B text)
  *   Supporting: Sage #C9CDA8 · Sky #8FB8C9 · Sand #E8DCC4
+ *   Trust card soft tints: #EAF3F2 · #F1F3E7 · #EEF3F7 · #F4EEF0
  *   Semantic: Success #4F7F6D · Warning #B7791F · Danger #B3473F
  * ============================================================================ */
 
 :root {
   /* Core brand palette */
-  --color-canvas: #ffffff; /* Primary full-page canvas (Pure White) */
-  --color-surface-subtle: #f7f8fa; /* Subtle inner chip / hover tint */
-  --color-obsidian: #08090b; /* Dark graphical elements & high-contrast anchors */
-  --color-ink: #222222; /* Primary body & heading text */
-  --color-powder: #a8c9c8; /* Primary accent (dark ink only; never white text) */
-  --color-ice: #dde3e8; /* Borders & dividers */
-  --color-taupe: #a28089; /* Secondary accent (icons/bars/large accents only) */
-  --color-lime: #cdf22b; /* Interaction highlight (sparingly; dark ink only) */
+  --color-canvas: #ffffff;
+  --color-surface-subtle: #f6f8f9;
+  --color-obsidian: #08090b;
+  --color-ink: #222222;
+  --color-powder: #a8c9c8;
+  --color-ice: #dde3e8;
+  --color-taupe: #a28089;
+  --color-lime: #cdf22b;
 
   /* Supporting editorial tones */
   --color-sage: #c9cda8;
   --color-sky: #8fb8c9;
   --color-sand: #e8dcc4;
 
-  /* Compatibility aliases (mapped to pure white / ultra-subtle neutral — NO ivory backgrounds) */
+  /* Compact trust card pastel tints */
+  --color-trust-1: #eaf3f2;
+  --color-trust-2: #f1f3e7;
+  --color-trust-3: #eef3f7;
+  --color-trust-4: #f4eef0;
+
+  /* Compatibility aliases (zero full-page yellow/ivory backgrounds) */
   --color-linen: #ffffff;
   --color-cotton: #f6f8f9;
 
-  /* Derived functional tokens */
-  --color-ink-muted: #5c5a54; /* ~6.9:1 on #FFFFFF */
+  /* Derived functional tokens — crisp neutral muted ink (~9.7:1 on #FFFFFF) */
+  --color-ink-muted: #444442;
   --color-surface: #ffffff;
   --color-card-border: rgba(8, 9, 11, 0.1);
   --color-card-border-strong: rgba(8, 9, 11, 0.18);
@@ -61,7 +68,7 @@
   --color-highlight: var(--color-lime);
 
   /* Layout containers */
-  --container-marketing: 1240px;
+  --container-marketing: 1200px;
   --container-app: 1400px;
 
   /* Spacing scale (4px base) */
@@ -83,10 +90,10 @@
   --radius-pill: 999px;
   --radius: var(--radius-md);
 
-  /* Controlled editorial elevation shadows (Obsidian-tinted) */
-  --shadow-sm: 0 1px 2px rgba(8, 9, 11, 0.05), 0 1px 3px rgba(8, 9, 11, 0.04);
-  --shadow-md: 0 8px 24px rgba(8, 9, 11, 0.07), 0 1px 2px rgba(8, 9, 11, 0.04);
-  --shadow-lg: 0 22px 54px rgba(8, 9, 11, 0.1), 0 2px 8px rgba(8, 9, 11, 0.04);
+  /* Controlled editorial shadows */
+  --shadow-sm: 0 1px 2px rgba(8, 9, 11, 0.04), 0 1px 3px rgba(8, 9, 11, 0.03);
+  --shadow-md: 0 8px 24px rgba(8, 9, 11, 0.06), 0 1px 2px rgba(8, 9, 11, 0.03);
+  --shadow-lg: 0 20px 48px rgba(8, 9, 11, 0.08), 0 2px 8px rgba(8, 9, 11, 0.04);
 
   /* Motion & transitions */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -131,6 +138,10 @@
   --color-sage: var(--color-sage);
   --color-sky: var(--color-sky);
   --color-sand: var(--color-sand);
+  --color-trust-1: var(--color-trust-1);
+  --color-trust-2: var(--color-trust-2);
+  --color-trust-3: var(--color-trust-3);
+  --color-trust-4: var(--color-trust-4);
   --color-ink: var(--color-ink);
   --color-ink-muted: var(--color-ink-muted);
   --color-surface: var(--color-surface);
@@ -219,7 +230,8 @@
     color: var(--color-ink);
     font-family: var(--font-body);
     font-size: 16px;
-    line-height: 26px;
+    line-height: 1.6;
+    font-weight: 400;
     min-height: 100vh;
     overflow-x: clip;
   }
@@ -238,95 +250,96 @@
   }
 }
 
-/* Custom cursor hiding rule — fine pointer only, preserves native caret on form controls */
+/* Custom cursor hiding rule — active ONLY after custom cursor confirms mouse tracking */
 @media (hover: hover) and (pointer: fine) {
-  html.fluxora-cursor-enabled,
-  html.fluxora-cursor-enabled body,
-  html.fluxora-cursor-enabled a,
-  html.fluxora-cursor-enabled button,
-  html.fluxora-cursor-enabled [role="button"],
-  html.fluxora-cursor-enabled [data-cursor-label] {
-    cursor: none;
+  html.fluxora-cursor-active,
+  html.fluxora-cursor-active body,
+  html.fluxora-cursor-active a,
+  html.fluxora-cursor-active button,
+  html.fluxora-cursor-active [role="button"],
+  html.fluxora-cursor-active [data-cursor-label] {
+    cursor: none !important;
   }
 
-  html.fluxora-cursor-enabled input,
-  html.fluxora-cursor-enabled textarea,
-  html.fluxora-cursor-enabled select,
-  html.fluxora-cursor-enabled [contenteditable="true"],
-  html.fluxora-cursor-enabled input[type="range"] {
-    cursor: auto;
+  html.fluxora-cursor-active input,
+  html.fluxora-cursor-active textarea,
+  html.fluxora-cursor-active select,
+  html.fluxora-cursor-active [contenteditable="true"],
+  html.fluxora-cursor-active input[type="range"] {
+    cursor: auto !important;
   }
 
-  html.fluxora-cursor-enabled input[type="text"],
-  html.fluxora-cursor-enabled input[type="email"],
-  html.fluxora-cursor-enabled input[type="password"],
-  html.fluxora-cursor-enabled input[type="search"],
-  html.fluxora-cursor-enabled input[type="number"],
-  html.fluxora-cursor-enabled textarea {
-    cursor: text;
+  html.fluxora-cursor-active input[type="text"],
+  html.fluxora-cursor-active input[type="email"],
+  html.fluxora-cursor-active input[type="password"],
+  html.fluxora-cursor-active input[type="search"],
+  html.fluxora-cursor-active input[type="number"],
+  html.fluxora-cursor-active textarea {
+    cursor: text !important;
   }
 }
 
-/* Typography scale utilities */
+/* Typography scale utilities — crisp weights & balanced tracking */
 @layer components {
   .type-display {
     font-family: var(--font-display);
-    font-size: clamp(2.65rem, 5.2vw + 0.75rem, 4.75rem);
-    line-height: 0.98;
-    font-weight: 700;
-    letter-spacing: -0.03em;
+    font-size: clamp(2.6rem, 4.8vw + 0.75rem, 4.5rem);
+    line-height: 1.02;
+    font-weight: 800;
+    letter-spacing: -0.025em;
   }
 
   .type-h1 {
     font-family: var(--font-display);
-    font-size: clamp(2.1rem, 3.2vw + 0.9rem, 3.35rem);
-    line-height: 1.04;
-    font-weight: 700;
-    letter-spacing: -0.025em;
-  }
-
-  .type-h2 {
-    font-family: var(--font-display);
-    font-size: clamp(1.65rem, 2.2vw + 0.85rem, 2.45rem);
-    line-height: 1.12;
+    font-size: clamp(2rem, 3vw + 0.85rem, 3.15rem);
+    line-height: 1.08;
     font-weight: 700;
     letter-spacing: -0.02em;
   }
 
+  .type-h2 {
+    font-family: var(--font-display);
+    font-size: clamp(1.65rem, 2vw + 0.85rem, 2.35rem);
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.018em;
+  }
+
   .type-h3 {
     font-family: var(--font-display);
-    font-size: 1.4rem;
-    line-height: 1.2;
-    font-weight: 600;
-    letter-spacing: -0.015em;
+    font-size: 1.35rem;
+    line-height: 1.24;
+    font-weight: 700;
+    letter-spacing: -0.012em;
   }
 
   .type-body-lg {
     font-family: var(--font-body);
-    font-size: 1.125rem;
-    line-height: 1.58;
+    font-size: clamp(1.03rem, 0.25vw + 0.96rem, 1.125rem);
+    line-height: 1.62;
     font-weight: 400;
   }
 
   .type-body {
     font-family: var(--font-body);
     font-size: 1rem;
-    line-height: 1.625;
+    line-height: 1.6;
     font-weight: 400;
   }
 
   .type-small {
     font-family: var(--font-body);
-    font-size: 0.875rem;
-    line-height: 1.57;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    font-weight: 400;
   }
 
   .type-label {
     font-family: var(--font-mono-num);
     font-size: 0.75rem;
-    line-height: 1.33;
-    font-weight: 500;
-    letter-spacing: 0.08em;
+    line-height: 1.35;
+    font-weight: 600;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
   }
 
@@ -370,9 +383,7 @@
   border: 2px solid var(--color-canvas);
   box-shadow: 0 2px 6px rgba(8, 9, 11, 0.25);
   cursor: pointer;
-  transition:
-    transform 150ms var(--ease-out),
-    background-color 150ms var(--ease-out);
+  transition: transform 150ms var(--ease-out);
 }
 
 .fluxora-slider::-webkit-slider-thumb:hover {
@@ -426,7 +437,7 @@
   animation: accordion-up var(--dur-base) var(--ease-out);
 }
 
-/* Slow orbit-ring rotation motif */
+/* Slow hero orbital rotation (26s–34s range) */
 @keyframes orbit-spin {
   from {
     transform: rotate(0deg);
@@ -436,11 +447,42 @@
   }
 }
 
-.animate-orbit {
-  animation: orbit-spin 64s linear infinite;
+@keyframes orbit-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
 }
 
-/* Infinite seamless horizontal workflow marquee */
+@keyframes hero-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-orbit {
+  animation: orbit-spin 28s linear infinite;
+}
+
+.animate-orbit-slow {
+  animation: orbit-spin-reverse 34s linear infinite;
+}
+
+.animate-hero-float {
+  animation: hero-float 6s ease-in-out infinite;
+}
+
+.is-paused {
+  animation-play-state: paused !important;
+}
+
+/* Calm single-row seamless horizontal workflow marquee (~60s cycle) */
 @keyframes fluxora-marquee {
   from {
     transform: translateX(0%);
@@ -451,10 +493,11 @@
 }
 
 .animate-marquee {
-  animation: fluxora-marquee 30s linear infinite;
+  animation: fluxora-marquee 60s linear infinite;
 }
 
-.marquee-wrapper:hover .animate-marquee {
+.marquee-wrapper:hover .animate-marquee,
+.marquee-wrapper:focus-within .animate-marquee {
   animation-play-state: paused;
 }
 
@@ -465,7 +508,9 @@
   }
 
   .animate-marquee,
-  .animate-orbit {
+  .animate-orbit,
+  .animate-orbit-slow,
+  .animate-hero-float {
     animation: none !important;
   }
 
