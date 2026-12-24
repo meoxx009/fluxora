@@ -97,11 +97,23 @@ create table public.legal_rules (
 create table public.suppliers (
   id uuid primary key default gen_random_uuid(),
   name text not null,
-  category text not null,
+  category text not null check (category in ('cosmetics', 'apparel', 'food')), -- constraint added in 005_suppliers_shortlist.sql
   city text, state text,
+  product text,                     -- added in 005_suppliers_shortlist.sql
   moq text,
+  price_range text,                 -- added in 005_suppliers_shortlist.sql
+  website text,                     -- added in 005_suppliers_shortlist.sql
   source_link text not null,
   added_on date not null default current_date
+);
+
+-- Added in 005_suppliers_shortlist.sql (per-idea supplier shortlist with owner + parent-idea RLS)
+create table public.supplier_shortlist (
+  idea_id uuid not null references public.ideas(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  supplier_id uuid not null references public.suppliers(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (idea_id, supplier_id)
 );
 
 -- Infrastructure

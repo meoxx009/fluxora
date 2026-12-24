@@ -30,8 +30,8 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 ## Phase 3 — Data modules (Day 7–12)
 - [ ] T3.1 (DC) `legal_rules.json`: 3 categories × 3 states, each with official link + last_verified. *(Header-only `data/legal_rules.template.csv` and validating importer `apps/api/scripts/import_legal_rules.py` ready; stays unchecked until team-verified `data/legal_rules.csv` is supplied and imported.)*
 - [ ] T3.2 (BE) `/legal` endpoint + Legal page UI (timeline, progress persistence). *(`LegalChecklist` UI, `/demo/legal`, `/app/ideas/[id]/legal` + `loading.tsx`, `004_legal_conditions.sql` migration, owner-only RLS for `legal_conditions`/`legal_progress`, and E2E/axe checks verified; stays unchecked until real rules are imported into `public.legal_rules`.)*
-- [ ] T3.3 (DC) `suppliers.json`: 15–20 real suppliers with source links.
-- [ ] T3.4 (BE) `/suppliers` + Suppliers page UI with filters.
+- [ ] T3.3 (DC) `suppliers.json`: 15–20 real suppliers with source links. *(Header-only `data/suppliers.template.csv` and validating importer `apps/api/scripts/import_suppliers.py` ready; stays unchecked until team-curated `data/suppliers.csv` is supplied and imported.)*
+- [ ] T3.4 (BE) `/suppliers` + Suppliers page UI with filters. *(`SupplierShortlist` UI, `/demo/suppliers`, `/app/ideas/[id]/suppliers` + `loading.tsx`, `005_suppliers_shortlist.sql` migration, owner-only RLS for `supplier_shortlist`, and E2E/axe checks verified; stays unchecked until real suppliers are imported into `public.suppliers`.)*
 - [ ] T3.5 (DC) `niches.json` taxonomy (≥ 3 categories × ≥ 6 niches, keywords, min budget).
 - [ ] T3.6 (BE) Services: trends (pytrends + cache + fallback), places (Overpass + fallback), scoring + tests.
 - [ ] T3.7 (BE) `/radar` SSE endpoint + cache table + `demo_cache.json`.

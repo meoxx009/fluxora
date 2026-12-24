@@ -417,6 +417,37 @@ try {
   }
   assert(demoWrites.length === 0, `Demo legal wrote to Supabase: ${demoWrites.join(", ")}`);
   console.log("[E2E] /demo/legal disclaimer + empty state + toggle + 0 DB writes: PASS");
+
+  // Demo suppliers check: disclaimer, honest empty state, filter controls, zero Supabase writes
+  await dp.setViewportSize({ width: 1440, height: 900 });
+  await dp.goto(`${WEB_URL}/demo/suppliers`, { waitUntil: "networkidle" });
+  const demoSupDisclaimer = await dp.getByTestId("supplier-disclaimer-banner").textContent();
+  assert(
+    demoSupDisclaimer?.includes("Not a quality guarantee"),
+    "Demo suppliers page missing required disclaimer",
+  );
+  await dp.getByTestId("supplier-empty-state").waitFor({ state: "visible", timeout: 10000 });
+  await dp.locator("#supplier-search").fill("glass");
+  await dp.getByRole("button", { name: "Reset filters" }).click();
+  await runAxe(dp, "/demo/suppliers");
+  if (CAPTURE) {
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "suppliers-v1-1440-demo.png"),
+      fullPage: true,
+    });
+    await dp.setViewportSize({ width: 360, height: 800 });
+    await dp.waitForTimeout(200);
+    const demoSupOverflow = await dp.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!demoSupOverflow, "Horizontal overflow on /demo/suppliers at 360px");
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "suppliers-v1-360-demo.png"),
+      fullPage: true,
+    });
+  }
+  assert(demoWrites.length === 0, `Demo suppliers wrote to Supabase: ${demoWrites.join(", ")}`);
+  console.log("[E2E] /demo/suppliers disclaimer + empty state + filters + 0 DB writes: PASS");
   await demoCtx.close();
 
   // Open idea overview & Finance module (signed-in save -> reload -> isolate)
@@ -598,6 +629,34 @@ try {
     await pA.setViewportSize({ width: 1440, height: 900 });
   }
 
+  // Signed-in Suppliers page: disclaimer, empty state, axe, 360px overflow
+  await pA.goto(`${ideaUrl}/suppliers`, { waitUntil: "networkidle" });
+  const appSupDisclaimer = await pA.getByTestId("supplier-disclaimer-banner").textContent();
+  assert(
+    appSupDisclaimer?.includes("Not a quality guarantee"),
+    "App suppliers page missing required disclaimer",
+  );
+  await pA.getByTestId("supplier-empty-state").waitFor({ state: "visible", timeout: 10000 });
+  await runAxe(pA, "/app/ideas/[id]/suppliers");
+  if (CAPTURE) {
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "suppliers-v1-1440-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 360, height: 800 });
+    await pA.waitForTimeout(200);
+    const appSupOverflow = await pA.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!appSupOverflow, "Horizontal overflow on /app/ideas/[id]/suppliers at 360px");
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "suppliers-v1-360-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 1440, height: 900 });
+  }
+  console.log("[E2E] /app/ideas/[id]/suppliers disclaimer + empty state + 360px: PASS");
+
   // Mobile 360px screenshots of /app and idea overview
   if (CAPTURE) {
     await pA.setViewportSize({ width: 360, height: 800 });
@@ -756,6 +815,32 @@ try {
   );
   console.log(
     `[E2E] User B isolation on A's legal_conditions (get=${bLcRows.length}, patch=${bLcPatched.length}, del=${bLcDeleted.length}): PASS`,
+  );
+
+  // Confirm via Supabase REST with User B's real JWT that User B cannot read/update/delete A's supplier_shortlist
+  const bSsGet = await fetch(
+    `${SUPABASE_URL}/rest/v1/supplier_shortlist?idea_id=eq.${ideaId}&select=*`,
+    { headers: { apikey: ANON_KEY, Authorization: `Bearer ${jwtB}` } },
+  );
+  const bSsRows = await bSsGet.json();
+  const bSsDel = await fetch(`${SUPABASE_URL}/rest/v1/supplier_shortlist?idea_id=eq.${ideaId}`, {
+    method: "DELETE",
+    headers: {
+      apikey: ANON_KEY,
+      Authorization: `Bearer ${jwtB}`,
+      Prefer: "return=representation",
+    },
+  });
+  const bSsDeleted = await bSsDel.json();
+  assert(
+    Array.isArray(bSsRows) &&
+      bSsRows.length === 0 &&
+      Array.isArray(bSsDeleted) &&
+      bSsDeleted.length === 0,
+    `User B accessed User A's supplier_shortlist! get=${bSsRows.length} del=${bSsDeleted.length}`,
+  );
+  console.log(
+    `[E2E] User B isolation on A's supplier_shortlist (get=${bSsRows.length}, del=${bSsDeleted.length}): PASS`,
   );
   console.log("[E2E] User B isolation (/app list + direct URL 404): PASS");
   await ctxB.close();
