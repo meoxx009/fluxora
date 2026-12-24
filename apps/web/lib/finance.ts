@@ -393,3 +393,47 @@ export function formatPayback(
   }
   return `${outputs.paybackMonths.toFixed(1)} months`;
 }
+
+export interface FinanceChartBar {
+  key: "contribution" | "operating_costs" | "monthly_profit";
+  label: string;
+  value: number;
+  formattedValue: string;
+  tone: "positive" | "cost" | "loss";
+}
+
+/**
+ * Pure chart data builder so UI chart components contain zero financial arithmetic.
+ */
+export function buildFinanceChartBars(
+  inputs: Pick<FinanceInputs, "fixedCostsF" | "adSpendA">,
+  outputs: Pick<FinanceOutputs, "orders0" | "netPerOrder" | "monthlyProfit">,
+): FinanceChartBar[] {
+  const netContribution = outputs.orders0 * outputs.netPerOrder;
+  const operatingCosts = -(inputs.fixedCostsF + inputs.adSpendA);
+  const profit = outputs.monthlyProfit;
+
+  return [
+    {
+      key: "contribution",
+      label: "Order contribution",
+      value: netContribution,
+      formattedValue: formatInr(netContribution),
+      tone: netContribution < 0 ? "loss" : "positive",
+    },
+    {
+      key: "operating_costs",
+      label: "Fixed + ad spend",
+      value: operatingCosts,
+      formattedValue: formatInr(operatingCosts),
+      tone: "cost",
+    },
+    {
+      key: "monthly_profit",
+      label: profit < 0 ? "Monthly loss" : "Monthly profit",
+      value: profit,
+      formattedValue: formatInr(profit),
+      tone: profit < 0 ? "loss" : "positive",
+    },
+  ];
+}
