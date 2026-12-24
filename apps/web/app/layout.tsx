@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, Inter, Space_Grotesk } from "next/font/google";
 import { Toaster } from "@/components/ui/toaster";
 import { MotionProvider } from "@/components/motion";
+import { PreferencesProvider } from "@/components/preferences/preferences-provider";
 import "../styles/globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -39,10 +40,12 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${bricolage.variable} ${inter.variable} ${spaceGrotesk.variable}`}>
       <body className="bg-canvas font-body text-ink">
-        <MotionProvider>
-          {children}
-          <Toaster />
-        </MotionProvider>
+        <PreferencesProvider mode="guest">
+          <MotionProvider>
+            {children}
+            <Toaster />
+          </MotionProvider>
+        </PreferencesProvider>
       </body>
     </html>
   );

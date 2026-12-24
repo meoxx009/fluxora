@@ -5,11 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { motion } from "motion/react";
-import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, User, X } from "lucide-react";
+import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
 import { useHydratedReducedMotion } from "@/components/motion/use-hydrated-reduced-motion";
-import { Badge, Button, DemoModeBanner, ProvenanceBadge } from "@/components/ui";
+import { Button, DemoModeBanner, ProvenanceBadge } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { ProfileMenu } from "./profile-menu";
 import { WORKSPACE_NAV_ITEMS, getWorkspaceHref } from "./workspace-nav";
 
 function FluxoraWordmark({ compact = false }: { compact?: boolean }) {
@@ -51,17 +52,24 @@ interface SidebarNavProps {
   basePath: string;
   pathname: string;
   collapsed?: boolean;
+  isSettingsPage?: boolean;
   onNavigate?: () => void;
 }
 
-function SidebarNav({ basePath, pathname, collapsed = false, onNavigate }: SidebarNavProps) {
-  const activeItem = getActiveItem(basePath, pathname);
+function SidebarNav({
+  basePath,
+  pathname,
+  collapsed = false,
+  isSettingsPage = false,
+  onNavigate,
+}: SidebarNavProps) {
+  const activeItem = isSettingsPage ? null : getActiveItem(basePath, pathname);
 
   return (
     <nav aria-label="Workspace modules" className="flex flex-col gap-1">
       {WORKSPACE_NAV_ITEMS.map((item) => {
         const href = getWorkspaceHref(basePath, item);
-        const isActive = item.slug === activeItem.slug;
+        const isActive = activeItem !== null && item.slug === activeItem.slug;
         const Icon = item.Icon;
 
         return (
@@ -107,6 +115,7 @@ export interface AppShellProps {
   ideaName: string;
   isDemo?: boolean;
   userLabel?: string;
+  userEmail?: string | null;
   userAction?: React.ReactNode;
   backHref?: string;
   backLabel?: string;
@@ -122,7 +131,7 @@ export function AppShell({
   ideaName,
   isDemo = false,
   userLabel = "Guest",
-  userAction,
+  userEmail = null,
   backHref,
   backLabel,
   statusArea,
@@ -133,7 +142,9 @@ export function AppShell({
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(false);
 
+  const isSettingsPage = pathname.endsWith("/settings");
   const activeItem = getActiveItem(basePath, pathname);
+  const settingsHref = isDemo ? "/demo/settings" : "/app/settings";
   const stepperItems = WORKSPACE_NAV_ITEMS.filter((item) => item.slug !== "overview");
   const bottomItems = WORKSPACE_NAV_ITEMS.filter((item) =>
     (MOBILE_BOTTOM_SLUGS as readonly string[]).includes(item.slug),
@@ -153,7 +164,7 @@ export function AppShell({
       <aside
         className={cn(
           "hidden shrink-0 flex-col border-r border-ice bg-canvas transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex",
-          collapsed ? "w-[76px]" : "w-64",
+          collapsed ? "w-[76px]" : "w-[272px]",
         )}
       >
         <div
@@ -198,7 +209,12 @@ export function AppShell({
             </Link>
           )}
 
-          <SidebarNav basePath={basePath} pathname={pathname} collapsed={collapsed} />
+          <SidebarNav
+            basePath={basePath}
+            pathname={pathname}
+            collapsed={collapsed}
+            isSettingsPage={isSettingsPage}
+          />
 
           {!collapsed && (
             <div className="mt-auto rounded-xl border border-ice bg-surface-subtle p-3.5">
@@ -260,6 +276,7 @@ export function AppShell({
                     <SidebarNav
                       basePath={basePath}
                       pathname={pathname}
+                      isSettingsPage={isSettingsPage}
                       onNavigate={() => setDrawerOpen(false)}
                     />
                   </div>
@@ -278,7 +295,11 @@ export function AppShell({
                 aria-hidden="true"
               />
               <span className="truncate font-display font-semibold text-obsidian">
-                {activeItem.slug === "overview" ? ideaName : activeItem.label}
+                {isSettingsPage
+                  ? "Settings"
+                  : activeItem.slug === "overview"
+                    ? ideaName
+                    : activeItem.label}
               </span>
             </nav>
           </div>
@@ -287,11 +308,12 @@ export function AppShell({
             <div className="hidden sm:flex sm:items-center sm:gap-2">
               {statusArea ?? (isDemo ? <ProvenanceBadge provenance="sample" /> : null)}
             </div>
-            <Badge variant="neutral" className="gap-1.5 tracking-normal normal-case">
-              <User className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-              <span className="max-w-36 truncate">{userLabel}</span>
-            </Badge>
-            {userAction}
+            <ProfileMenu
+              mode={isDemo ? "guest" : "auth"}
+              displayName={isDemo ? "GUEST DEMO" : userLabel}
+              email={isDemo ? null : userEmail}
+              settingsHref={settingsHref}
+            />
           </div>
         </header>
 
@@ -300,7 +322,7 @@ export function AppShell({
           <div className="mx-auto flex max-w-[1400px] items-center gap-1.5 overflow-x-auto">
             {stepperItems.map((item, idx) => {
               const href = getWorkspaceHref(basePath, item);
-              const isActive = item.slug === activeItem.slug;
+              const isActive = !isSettingsPage && item.slug === activeItem.slug;
               return (
                 <React.Fragment key={item.slug}>
                   <Link
@@ -345,14 +367,18 @@ export function AppShell({
           </div>
         )}
 
-        {/* Workspace content with smooth route-level fade/slide */}
-        <main id="workspace-main" className="flex-1 bg-canvas px-4 py-8 sm:px-6 lg:px-8">
+        {/* Workspace content — instant mount with subtle fast micro-settle */}
+        <main
+          id="workspace-main"
+          className="flex-1 bg-canvas px-4 sm:px-6 lg:px-8"
+          style={{ paddingBlock: "var(--ws-main-py, 2rem)" }}
+        >
           <div className="mx-auto w-full max-w-[1400px]">
             <motion.div
               key={pathname}
-              initial={{ opacity: 0, y: prefersReduced ? 0 : 8 }}
+              initial={prefersReduced ? false : { opacity: 0.96, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: prefersReduced ? 0.1 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: prefersReduced ? 0 : 0.14, ease: [0.22, 1, 0.36, 1] }}
             >
               {children}
             </motion.div>
@@ -367,7 +393,7 @@ export function AppShell({
       >
         {bottomItems.map((item) => {
           const href = getWorkspaceHref(basePath, item);
-          const isActive = item.slug === activeItem.slug;
+          const isActive = !isSettingsPage && item.slug === activeItem.slug;
           const Icon = item.Icon;
           return (
             <Link

@@ -120,9 +120,12 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="hidden lg:block">
-          <Button asChild variant="primary" size="sm" data-cursor-label="OPEN">
-            <Link href="/login">Sign in</Link>
+        <div className="hidden items-center gap-2 lg:flex">
+          <Button asChild variant="ghost" size="sm" data-cursor-label="LOG IN">
+            <Link href="/login">Log in</Link>
+          </Button>
+          <Button asChild variant="primary" size="sm" data-cursor-label="SIGN UP">
+            <Link href="/signup">Sign up</Link>
           </Button>
         </div>
 
@@ -167,10 +170,15 @@ export function Navbar() {
                   {link.label}
                 </motion.a>
               ))}
-              <div className="mt-2 border-t border-ice pt-3">
-                <Button asChild variant="primary" size="md" className="w-full">
+              <div className="mt-2 flex flex-col gap-2 border-t border-ice pt-3">
+                <Button asChild variant="outline" size="md" className="w-full">
                   <Link href="/login" onClick={() => setMenuOpen(false)}>
-                    Sign in
+                    Log in
+                  </Link>
+                </Button>
+                <Button asChild variant="primary" size="md" className="w-full">
+                  <Link href="/signup" onClick={() => setMenuOpen(false)}>
+                    Sign up
                   </Link>
                 </Button>
               </div>

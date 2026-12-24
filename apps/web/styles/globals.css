@@ -49,6 +49,11 @@
   --color-warning: #b7791f;
   --color-danger: #b3473f;
 
+  /* Workspace density variables (adjusted by Settings → Workspace Density) */
+  --ws-main-py: 2rem;
+  --ws-gap: 1.5rem;
+  --ws-card-pad: 1.5rem;
+
   /* Semantic role tokens */
   --color-bg: var(--color-canvas);
   --color-bg-alt: var(--color-surface-subtle);
@@ -522,4 +527,87 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ============================================================================
+ * User Appearance & Accessibility Preferences (Settings → Profile & Display)
+ * Driven by PreferencesProvider via data-* attributes on <html>.
+ * ============================================================================ */
+html[data-font-family="inter"] {
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono-num: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+html[data-font-size="small"] {
+  font-size: 90%;
+}
+
+html[data-font-size="default"] {
+  font-size: 100%;
+}
+
+html[data-font-size="large"] {
+  font-size: 112.5%;
+}
+
+html[data-density="compact"] {
+  --ws-main-py: 1.25rem;
+  --ws-gap: 0.9rem;
+  --ws-card-pad: 1rem;
+}
+
+html[data-high-contrast="true"] {
+  --color-ink: #08090b;
+  --color-ink-muted: #16181c;
+  --color-ice: #8a94a0;
+  --color-card-border: rgba(8, 9, 11, 0.42);
+  --color-card-border-strong: rgba(8, 9, 11, 0.72);
+}
+
+html[data-reduce-motion="true"] {
+  scroll-behavior: auto;
+}
+
+html[data-reduce-motion="true"] .animate-marquee,
+html[data-reduce-motion="true"] .animate-orbit,
+html[data-reduce-motion="true"] .animate-orbit-slow,
+html[data-reduce-motion="true"] .animate-hero-float {
+  animation: none !important;
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Tree-flow node & card active state (toggled via DOM data attribute — 0 React re-renders!) */
+[data-tree-node][data-tree-active="true"] {
+  border-color: var(--color-obsidian);
+  background-color: var(--color-lime);
+  box-shadow: 0 0 0 5px rgba(205, 242, 43, 0.48);
+  transform: translate(-50%, -50%) scale(1.28);
+}
+
+[data-tree-mobile-node][data-tree-active="true"] {
+  border-color: var(--color-obsidian);
+  background-color: var(--color-lime);
+  box-shadow: 0 0 0 4px rgba(205, 242, 43, 0.48);
+  transform: scale(1.2);
+}
+
+[data-tree-card][data-tree-active="true"] {
+  border-color: var(--color-obsidian);
+  box-shadow:
+    0 0 0 2px rgba(205, 242, 43, 0.6),
+    0 10px 26px rgba(8, 9, 11, 0.08);
+}
+
+[data-tree-card][data-tree-active="true"] [data-tree-icon] {
+  border-color: var(--color-obsidian);
+  background-color: var(--color-lime);
+  color: var(--color-obsidian);
 }

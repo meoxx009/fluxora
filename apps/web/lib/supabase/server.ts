@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
@@ -24,3 +25,15 @@ export async function createSupabaseServerClient() {
     },
   });
 }
+
+/**
+ * Request-scoped cached auth check so layouts + pages reuse a single Supabase
+ * `auth.getUser()` network call per SSR render instead of repeating it 2–3 times.
+ */
+export const getServerUser = cache(async () => {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user;
+});

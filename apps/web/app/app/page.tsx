@@ -1,24 +1,21 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { User } from "lucide-react";
 
-import { LogoutButton } from "@/components/auth/logout-button";
+import { ProfileMenu } from "@/components/app/profile-menu";
 import { IdeasDashboard, type IdeaSummary } from "@/components/app/ideas-dashboard";
-import { Badge, Button } from "@/components/ui";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { Button } from "@/components/ui";
+import { createSupabaseServerClient, getServerUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppHomePage() {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
 
   if (!user) {
     redirect("/login?next=/app");
   }
 
+  const supabase = await createSupabaseServerClient();
   const [{ data: profile }, { data: ideas }] = await Promise.all([
     supabase.from("profiles").select("full_name").eq("user_id", user.id).maybeSingle(),
     supabase
@@ -32,12 +29,12 @@ export default async function AppHomePage() {
   const displayName = profile?.full_name || user.email || "Founder";
 
   return (
-    <div className="min-h-screen bg-linen text-ink">
-      <header className="sticky top-0 z-30 border-b border-ice bg-linen/95 backdrop-blur-md">
+    <div className="min-h-screen bg-canvas text-ink">
+      <header className="sticky top-0 z-30 border-b border-ice bg-canvas/95 backdrop-blur-md">
         <div className="mx-auto flex min-h-16 max-w-[1400px] items-center justify-between gap-3 px-4 py-2 sm:px-6">
           <Link
             href="/app"
-            className="inline-flex min-h-11 items-center gap-2.5 rounded-sm font-display text-lg font-bold tracking-tight text-ink"
+            className="inline-flex min-h-11 items-center gap-2.5 rounded-full font-display text-lg font-bold tracking-tight text-obsidian"
           >
             <svg
               width="24"
@@ -45,7 +42,7 @@ export default async function AppHomePage() {
               viewBox="0 0 24 24"
               fill="none"
               aria-hidden="true"
-              className="shrink-0 text-ink"
+              className="shrink-0 text-obsidian"
             >
               <circle
                 cx="12"
@@ -53,10 +50,10 @@ export default async function AppHomePage() {
                 r="9.5"
                 stroke="currentColor"
                 strokeWidth="1.5"
-                opacity="0.35"
+                opacity="0.3"
               />
               <circle cx="12" cy="12" r="6" stroke="currentColor" strokeWidth="1.5" />
-              <circle cx="12" cy="12" r="2.25" fill="currentColor" />
+              <circle cx="12" cy="12" r="2.5" fill="currentColor" />
             </svg>
             <span>FLUXORA</span>
           </Link>
@@ -65,16 +62,20 @@ export default async function AppHomePage() {
             <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
               <Link href="/demo">Guest demo</Link>
             </Button>
-            <Badge variant="neutral" className="gap-1.5 tracking-normal normal-case">
-              <User className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-              <span className="max-w-36 truncate">{displayName}</span>
-            </Badge>
-            <LogoutButton />
+            <ProfileMenu
+              mode="auth"
+              displayName={displayName}
+              email={user.email}
+              settingsHref="/app/settings"
+            />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8">
+      <main
+        className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8"
+        style={{ paddingBlock: "var(--ws-main-py, 2rem)" }}
+      >
         <IdeasDashboard initialIdeas={(ideas ?? []) as IdeaSummary[]} userId={user.id} />
       </main>
     </div>

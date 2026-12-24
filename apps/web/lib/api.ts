@@ -53,8 +53,27 @@ export function fetchApiHealth(): Promise<HealthStatus> {
   return apiFetch<HealthStatus>("/health");
 }
 
+export interface DeleteAccountPayload {
+  deleted: boolean;
+  user_id: string;
+}
+
 export function fetchApiMe(accessToken: string): Promise<MePayload> {
   return apiFetch<MePayload>("/api/v1/me", { method: "GET" }, accessToken);
+}
+
+export function deleteAccountViaApi(
+  accessToken: string,
+  confirmation: string,
+): Promise<DeleteAccountPayload> {
+  return apiFetch<DeleteAccountPayload>(
+    "/api/v1/me",
+    {
+      method: "DELETE",
+      body: JSON.stringify({ confirmation }),
+    },
+    accessToken,
+  );
 }
 
 export function runGeminiSmoke(accessToken: string): Promise<GeminiSmokePayload> {

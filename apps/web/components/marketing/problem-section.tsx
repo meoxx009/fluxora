@@ -3,61 +3,68 @@
 import * as React from "react";
 import { useAnimationFrame } from "motion/react";
 
-import { DrawPath, Reveal } from "@/components/motion";
+import { Reveal } from "@/components/motion";
 import { useHydratedReducedMotion } from "@/components/motion/use-hydrated-reduced-motion";
 import { PROBLEM_POINTS } from "@/content/landing";
-import { cn } from "@/lib/utils";
 
-const CYCLE_MS = 10500; // ~10.5s calm circulation loop
+const CYCLE_MS = 12000; // Calm ~12s full circulation cycle
+const NODE_XS = [100, 300, 500, 700, 900] as const;
+
+// Desktop normalized coordinates (viewBox 0 0 1000 100)
+// Root exits at (500, 0), trunk drops to rail y=46, rail spans x=100..900,
+// 5 child drops descend to circular nodes at y=86, short stems connect cards at y=100.
+const DESKTOP_CIRCULATION_D =
+  "M500 0 L500 46 L100 46 L100 86 L100 46 L300 46 L300 86 L300 46 L500 46 L500 86 L500 46 L700 46 L700 86 L700 46 L900 46 L900 86 L900 46 L500 46 L500 0";
 
 interface Waypoint {
   x: number;
   y: number;
-  /** Which card index (0–4) lights up when the dot pauses/arrives here. */
   node?: number;
 }
 
-// Circulation waypoints in normalized 1000 x 80 desktop tree coordinates
 const WAYPOINTS: readonly Waypoint[] = [
   { x: 500, y: 0 },
-  { x: 500, y: 36 },
-  { x: 100, y: 36 },
-  { x: 100, y: 74, node: 0 },
-  { x: 100, y: 74, node: 0 }, // brief dwell at Market Research
-  { x: 100, y: 36 },
-  { x: 300, y: 36 },
-  { x: 300, y: 74, node: 1 },
-  { x: 300, y: 74, node: 1 }, // brief dwell at Financial Planning
-  { x: 300, y: 36 },
-  { x: 500, y: 36 },
-  { x: 500, y: 74, node: 2 },
-  { x: 500, y: 74, node: 2 }, // brief dwell at Risk Analysis
-  { x: 500, y: 36 },
-  { x: 700, y: 36 },
-  { x: 700, y: 74, node: 3 },
-  { x: 700, y: 74, node: 3 }, // brief dwell at Supplier Research
-  { x: 700, y: 36 },
-  { x: 900, y: 36 },
-  { x: 900, y: 74, node: 4 },
-  { x: 900, y: 74, node: 4 }, // brief dwell at Legal Preparation
-  { x: 900, y: 36 },
-  { x: 500, y: 36 },
+  { x: 500, y: 46 },
+  { x: 100, y: 46 },
+  { x: 100, y: 86, node: 0 },
+  { x: 100, y: 86, node: 0 }, // brief dwell
+  { x: 100, y: 46 },
+  { x: 300, y: 46 },
+  { x: 300, y: 86, node: 1 },
+  { x: 300, y: 86, node: 1 },
+  { x: 300, y: 46 },
+  { x: 500, y: 46 },
+  { x: 500, y: 86, node: 2 },
+  { x: 500, y: 86, node: 2 },
+  { x: 500, y: 46 },
+  { x: 700, y: 46 },
+  { x: 700, y: 86, node: 3 },
+  { x: 700, y: 86, node: 3 },
+  { x: 700, y: 46 },
+  { x: 900, y: 46 },
+  { x: 900, y: 86, node: 4 },
+  { x: 900, y: 86, node: 4 },
+  { x: 900, y: 46 },
+  { x: 500, y: 46 },
   { x: 500, y: 0 },
 ];
 
-// Precompute cumulative segment lengths (with small dwell weight for card pauses)
 const SEGMENT_WEIGHTS: number[] = [];
 let TOTAL_WEIGHT = 0;
 for (let i = 0; i < WAYPOINTS.length - 1; i += 1) {
   const a = WAYPOINTS[i]!;
   const b = WAYPOINTS[i + 1]!;
   const dist = Math.hypot(b.x - a.x, b.y - a.y);
-  const w = dist === 0 ? 180 : dist; // dwell duration at each destination node
+  const w = dist === 0 ? 190 : dist;
   SEGMENT_WEIGHTS.push(w);
   TOTAL_WEIGHT += w;
 }
 
-function sampleTreePoint(progress: number): { x: number; y: number; activeNode: number | null } {
+function sampleDesktopPoint(progress: number): {
+  x: number;
+  y: number;
+  activeNode: number | null;
+} {
   const target = Math.max(0, Math.min(1, progress)) * TOTAL_WEIGHT;
   let acc = 0;
   for (let i = 0; i < SEGMENT_WEIGHTS.length; i += 1) {
@@ -69,7 +76,7 @@ function sampleTreePoint(progress: number): { x: number; y: number; activeNode: 
       const x = a.x + (b.x - a.x) * t;
       const y = a.y + (b.y - a.y) * t;
       let activeNode: number | null = null;
-      if (a.node !== undefined && t < 0.7) activeNode = a.node;
+      if (a.node !== undefined && t < 0.72) activeNode = a.node;
       else if (b.node !== undefined && t > 0.35) activeNode = b.node;
       return { x, y, activeNode };
     }
@@ -78,47 +85,113 @@ function sampleTreePoint(progress: number): { x: number; y: number; activeNode: 
   return { x: 500, y: 0, activeNode: null };
 }
 
-const NODE_XS = [100, 300, 500, 700, 900] as const;
+// Compute stroke-dashoffset progress along the raw SVG path length for the flowing lime comet
+function computePathProgress(progress: number): number {
+  const target = Math.max(0, Math.min(1, progress)) * TOTAL_WEIGHT;
+  let acc = 0;
+  let rawTotal = 0;
+  for (let i = 0; i < WAYPOINTS.length - 1; i += 1) {
+    rawTotal += Math.hypot(
+      WAYPOINTS[i + 1]!.x - WAYPOINTS[i]!.x,
+      WAYPOINTS[i + 1]!.y - WAYPOINTS[i]!.y,
+    );
+  }
+  let rawAcc = 0;
+  for (let i = 0; i < SEGMENT_WEIGHTS.length; i += 1) {
+    const w = SEGMENT_WEIGHTS[i]!;
+    const a = WAYPOINTS[i]!;
+    const b = WAYPOINTS[i + 1]!;
+    const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+    if (target <= acc + w || i === SEGMENT_WEIGHTS.length - 1) {
+      const t = w === 0 ? 1 : Math.max(0, Math.min(1, (target - acc) / w));
+      return rawTotal === 0 ? 0 : (rawAcc + segLen * t) / rawTotal;
+    }
+    acc += w;
+    rawAcc += segLen;
+  }
+  return 0;
+}
 
 export function ProblemSection() {
   const prefersReduced = useHydratedReducedMotion();
   const sectionRef = React.useRef<HTMLElement>(null);
-  const dotRef = React.useRef<HTMLSpanElement>(null);
+  const pulsePathRef = React.useRef<SVGPathElement>(null);
+  const desktopDotRef = React.useRef<HTMLSpanElement>(null);
+  const mobileDotRef = React.useRef<HTMLSpanElement>(null);
+  const desktopNodeRefs = React.useRef<Array<HTMLSpanElement | null>>([]);
+  const mobileNodeRefs = React.useRef<Array<HTMLSpanElement | null>>([]);
+  const cardRefs = React.useRef<Array<HTMLElement | null>>([]);
   const elapsedRef = React.useRef(0);
-  const [inView, setInView] = React.useState(false);
-  const [activeNode, setActiveNode] = React.useState<number | null>(null);
+  const inViewRef = React.useRef(false);
+  const lastActiveRef = React.useRef<number | null>(null);
+
+  const setActiveDom = React.useCallback((next: number | null) => {
+    if (lastActiveRef.current === next) return;
+    lastActiveRef.current = next;
+    for (let i = 0; i < PROBLEM_POINTS.length; i += 1) {
+      const val = i === next ? "true" : "false";
+      desktopNodeRefs.current[i]?.setAttribute("data-tree-active", val);
+      mobileNodeRefs.current[i]?.setAttribute("data-tree-active", val);
+      cardRefs.current[i]?.setAttribute("data-tree-active", val);
+    }
+  }, []);
 
   React.useEffect(() => {
     const el = sectionRef.current;
     if (!el || typeof IntersectionObserver === "undefined") {
+      inViewRef.current = true;
       return;
     }
     const observer = new IntersectionObserver(
-      (entries) => setInView(entries[0]?.isIntersecting ?? false),
-      { threshold: 0.12 },
+      (entries) => {
+        inViewRef.current = entries[0]?.isIntersecting ?? false;
+      },
+      { threshold: 0.08 },
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
-  // Single Neon Lime travelling dot driven smoothly via Motion's shared animation loop
+  // Reset active highlights immediately whenever reduced motion turns on
+  React.useEffect(() => {
+    if (prefersReduced) {
+      setActiveDom(null);
+    }
+  }, [prefersReduced, setActiveDom]);
+
+  // Single unified animation timeline — zero React re-renders per frame!
   useAnimationFrame((_, delta) => {
-    if (prefersReduced || !inView) return;
+    if (prefersReduced || !inViewRef.current) return;
     elapsedRef.current = (elapsedRef.current + delta) % CYCLE_MS;
     const progress = elapsedRef.current / CYCLE_MS;
-    const pt = sampleTreePoint(progress);
 
-    if (dotRef.current) {
-      dotRef.current.style.left = `${(pt.x / 1000) * 100}%`;
-      dotRef.current.style.top = `${(pt.y / 80) * 100}%`;
+    // 1. Desktop T-tree dot + flowing Neon Lime stroke comet
+    const pt = sampleDesktopPoint(progress);
+    const desktopEl = desktopDotRef.current;
+    if (desktopEl && desktopEl.parentElement) {
+      const w = desktopEl.parentElement.clientWidth;
+      const h = desktopEl.parentElement.clientHeight;
+      desktopEl.style.transform = `translate3d(${(pt.x / 1000) * w}px, ${(pt.y / 100) * h}px, 0) translate(-50%, -50%)`;
     }
-    if (pt.activeNode !== activeNode) {
-      setActiveNode(pt.activeNode);
+
+    const pEl = pulsePathRef.current;
+    if (pEl) {
+      const pathFrac = computePathProgress(progress);
+      // pathLength="100": 7-unit bright comet travels along the full connected route
+      pEl.setAttribute("stroke-dashoffset", String(100 - pathFrac * 100));
     }
+
+    // 2. Mobile vertical tree dot smoothly travels 0 -> 1 down the 5 cards
+    const mEl = mobileDotRef.current;
+    if (mEl && mEl.parentElement) {
+      const mh = mEl.parentElement.clientHeight;
+      const mobileProg = progress <= 0.85 ? progress / 0.85 : (1 - progress) / 0.15;
+      mEl.style.transform = `translate3d(0, ${mobileProg * Math.max(0, mh - 12)}px, 0) translate(-50%, 0)`;
+    }
+
+    // 3. Synchronized card/node illumination (DOM attribute only — zero React setState!)
+    setActiveDom(pt.activeNode);
   });
-
-  // Reset active highlight when reduced-motion turns on
-  const shownActive = prefersReduced ? null : activeNode;
 
   return (
     <section
@@ -139,113 +212,188 @@ export function ProblemSection() {
         </Reveal>
 
         <div className="flex flex-col items-center">
-          {/* Root dark pill */}
-          <Reveal>
-            <div className="inline-flex items-center gap-2.5 rounded-full border border-obsidian bg-obsidian px-6 py-2.5 shadow-sm">
-              <span aria-hidden="true" className="size-2 rounded-full bg-lime" />
-              <span className="type-label text-canvas">Launching without validation</span>
-            </div>
-          </Reveal>
-
-          {/* Desktop SVG 5-branch tree + ONE prominent Neon Lime travelling dot */}
-          <div className="relative hidden h-20 w-full lg:block" data-tree-animation="desktop">
-            <svg
-              viewBox="0 0 1000 80"
-              fill="none"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-              className="h-full w-full text-obsidian"
-            >
-              <DrawPath d="M500 0 V36" strokeWidth={1.6} duration={0.35} />
-              <DrawPath d="M100 36 H900" strokeWidth={1.6} delay={0.12} duration={0.5} />
-              {NODE_XS.map((cx, i) => (
-                <DrawPath
-                  key={cx}
-                  d={`M${cx} 36 V74`}
-                  strokeWidth={1.6}
-                  delay={0.22 + i * 0.05}
-                  duration={0.3}
-                />
-              ))}
-            </svg>
-
-            {/* 5 destination nodes aligned strictly with the 5 grid columns (10%, 30%, 50%, 70%, 90%) */}
-            {NODE_XS.map((cx, index) => {
-              const isActive = shownActive === index;
-              return (
-                <span
-                  key={cx}
-                  aria-hidden="true"
-                  style={{ left: `${(cx / 1000) * 100}%`, top: "92.5%" }}
-                  className={cn(
-                    "absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 transition-[background-color,border-color,box-shadow,transform] duration-200 motion-reduce:transition-none",
-                    isActive
-                      ? "scale-125 border-obsidian bg-lime shadow-[0_0_0_5px_rgba(205,242,43,0.45)]"
-                      : "border-obsidian bg-canvas",
-                  )}
-                />
-              );
-            })}
-
-            {/* THE single travelling Neon Lime dot */}
-            {!prefersReduced && (
-              <span
-                ref={dotRef}
-                data-tree-dot="true"
-                aria-hidden="true"
-                style={{ left: "50%", top: "0%" }}
-                className="pointer-events-none absolute z-10 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-obsidian bg-lime shadow-[0_0_10px_rgba(205,242,43,0.9)]"
-              />
-            )}
+          {/* Root black pill */}
+          <div className="inline-flex items-center gap-2.5 rounded-full border border-obsidian bg-obsidian px-6 py-2.5 shadow-sm">
+            <span aria-hidden="true" className="size-2 rounded-full bg-lime" />
+            <span className="type-label text-canvas">Launching without validation</span>
           </div>
 
-          {/* Mobile / tablet vertical stem */}
-          <svg
-            viewBox="0 0 16 32"
-            fill="none"
-            aria-hidden="true"
-            className="h-8 w-4 text-obsidian lg:hidden"
-          >
-            <line x1="8" y1="0" x2="8" y2="30" stroke="currentColor" strokeWidth="1.5" />
-            <circle cx="8" cy="28" r="3" fill="currentColor" />
-          </svg>
+          {/* ================================================================
+           * DESKTOP (lg+): Connected T-Shaped Tree + Continuous Lime Pulse
+           * ================================================================ */}
+          <div className="w-full" data-tree-layout="desktop">
+            <div
+              className="relative hidden h-[108px] w-full lg:block"
+              data-tree-animation="desktop"
+            >
+              {/* Static black T-tree skeleton (ALWAYS visible) + glowing lime circulation trail */}
+              <svg
+                viewBox="0 0 1000 100"
+                fill="none"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                className="h-full w-full overflow-visible"
+              >
+                {/* Central vertical trunk */}
+                <path
+                  d="M500 0 L500 46"
+                  stroke="#08090B"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                  data-tree-connector="trunk"
+                />
+                {/* Horizontal branching rail with smooth corner elbows */}
+                <path
+                  d="M100 58 L100 48 Q100 46 106 46 L894 46 Q900 46 900 48 L900 58"
+                  stroke="#08090B"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                  data-tree-connector="rail"
+                />
+                {/* Five vertical child connectors descending through nodes into the 5 cards */}
+                {NODE_XS.map((cx, i) => (
+                  <path
+                    key={cx}
+                    d={`M${cx} 46 L${cx} 100`}
+                    stroke="#08090B"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                    data-tree-connector={`branch-${i}`}
+                  />
+                ))}
 
-          {/* 5 compact evenly-aligned cards */}
-          <div className="relative grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:gap-4">
-            {PROBLEM_POINTS.map(({ id, title, description, Icon }, index) => {
-              const isActive = shownActive === index;
-              return (
-                <article
-                  key={id}
-                  data-tree-card={id}
-                  data-tree-active={isActive ? "true" : "false"}
-                  data-cursor-label="VIEW"
-                  className={cn(
-                    "relative flex h-full flex-col gap-2.5 rounded-2xl border p-4 transition-[border-color,box-shadow,background-color] duration-250 ease-out motion-reduce:transition-none",
-                    isActive
-                      ? "border-obsidian bg-canvas shadow-[0_0_0_2px_rgba(205,242,43,0.55),0_8px_24px_rgba(8,9,11,0.08)]"
-                      : "border-ice bg-canvas shadow-sm",
-                  )}
-                >
-                  {/* Mobile vertical node indicator dot */}
+                {/* Continuous Neon Lime blood-flow circulation comet along the exact connected route */}
+                {!prefersReduced && (
+                  <path
+                    ref={pulsePathRef}
+                    d={DESKTOP_CIRCULATION_D}
+                    pathLength={100}
+                    stroke="#CDF22B"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray="6 94"
+                    strokeDashoffset="100"
+                    vectorEffect="non-scaling-stroke"
+                    data-tree-pulse="true"
+                    style={{ filter: "drop-shadow(0 0 5px rgba(205,242,43,0.95))" }}
+                  />
+                )}
+              </svg>
+
+              {/* Center T-junction hub dot */}
+              <span
+                aria-hidden="true"
+                style={{ left: "50%", top: "46%" }}
+                className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-obsidian"
+              />
+
+              {/* 5 circular destination nodes strictly aligned to the 5 grid columns */}
+              {NODE_XS.map((cx, index) => (
+                <span
+                  key={cx}
+                  ref={(el) => {
+                    desktopNodeRefs.current[index] = el;
+                  }}
+                  data-tree-node={`node-${index}`}
+                  data-tree-active="false"
+                  aria-hidden="true"
+                  style={{ left: `${(cx / 1000) * 100}%`, top: "86%" }}
+                  className="pointer-events-none absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-obsidian bg-canvas transition-[background-color,border-color,box-shadow,transform] duration-200 motion-reduce:transition-none"
+                />
+              ))}
+
+              {/* THE single travelling Neon Lime pulse dot (GPU translate3d only) */}
+              {!prefersReduced && (
+                <span
+                  ref={desktopDotRef}
+                  data-tree-dot="true"
+                  aria-hidden="true"
+                  style={{
+                    left: 0,
+                    top: 0,
+                    transform: "translate3d(0px, 0px, 0) translate(-50%, -50%)",
+                  }}
+                  className="pointer-events-none absolute z-10 size-3.5 rounded-full border-[1.5px] border-obsidian bg-lime shadow-[0_0_12px_rgba(205,242,43,1)] will-change-transform"
+                />
+              )}
+            </div>
+
+            {/* Mobile / tablet continuous elbow bridging centered Root pill -> left spine (x=16px) */}
+            <div className="relative h-8 w-full lg:hidden" aria-hidden="true">
+              <div className="absolute top-0 left-1/2 h-3.5 w-[2px] -translate-x-1/2 bg-obsidian" />
+              <div className="absolute top-3.5 right-1/2 left-4 h-[2px] bg-obsidian" />
+              <div className="absolute top-3.5 bottom-0 left-4 w-[2px] bg-obsidian" />
+            </div>
+
+            {/* 5 cards: desktop 5-column row (flush against branch stems) / mobile vertical connected tree */}
+            <div className="relative w-full">
+              {/* Mobile/tablet continuous vertical spine */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 bottom-14 left-4 w-[2px] bg-obsidian lg:hidden"
+              >
+                {!prefersReduced && (
                   <span
-                    aria-hidden="true"
-                    className={cn(
-                      "inline-flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors duration-200 motion-reduce:transition-none",
-                      isActive
-                        ? "border-obsidian bg-lime text-obsidian"
-                        : "border-ice bg-surface-subtle text-obsidian",
-                    )}
-                  >
-                    <Icon className="size-4" strokeWidth={1.7} aria-hidden="true" />
-                  </span>
-                  <h3 className="font-display text-sm leading-snug font-bold text-obsidian">
-                    {title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-ink-muted">{description}</p>
-                </article>
-              );
-            })}
+                    ref={mobileDotRef}
+                    data-tree-mobile-dot="true"
+                    style={{
+                      left: "50%",
+                      top: 0,
+                      transform: "translate3d(0, 0px, 0) translate(-50%, 0)",
+                    }}
+                    className="absolute size-3 rounded-full border-[1.5px] border-obsidian bg-lime shadow-[0_0_10px_rgba(205,242,43,1)] will-change-transform"
+                  />
+                )}
+              </div>
+
+              <div className="grid w-full grid-cols-1 gap-3 pl-9 sm:pl-10 lg:grid-cols-5 lg:gap-4 lg:pl-0">
+                {PROBLEM_POINTS.map(({ id, title, description, Icon }, index) => (
+                  <div key={id} className="relative">
+                    {/* Mobile horizontal elbow stub + circular node */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 -left-[21px] h-[2px] w-[21px] -translate-y-1/2 bg-obsidian sm:-left-[25px] sm:w-[25px] lg:hidden"
+                    />
+                    <span
+                      ref={(el) => {
+                        mobileNodeRefs.current[index] = el;
+                      }}
+                      data-tree-mobile-node={`mobile-node-${index}`}
+                      data-tree-active="false"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-1/2 -left-[26px] size-3 -translate-y-1/2 rounded-full border-2 border-obsidian bg-canvas transition-[background-color,border-color,box-shadow,transform] duration-200 motion-reduce:transition-none sm:-left-[30px] lg:hidden"
+                    />
+
+                    <article
+                      ref={(el) => {
+                        cardRefs.current[index] = el;
+                      }}
+                      data-tree-card={id}
+                      data-tree-active="false"
+                      data-cursor-label="VIEW"
+                      className="relative flex h-full flex-col gap-2.5 rounded-2xl border border-ice bg-canvas p-4 shadow-sm transition-[border-color,box-shadow,background-color] duration-250 ease-out motion-reduce:transition-none"
+                    >
+                      <span
+                        data-tree-icon="true"
+                        aria-hidden="true"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-ice bg-surface-subtle text-obsidian transition-colors duration-200 motion-reduce:transition-none"
+                      >
+                        <Icon className="size-4" strokeWidth={1.7} aria-hidden="true" />
+                      </span>
+                      <h3 className="font-display text-sm leading-snug font-bold text-obsidian">
+                        {title}
+                      </h3>
+                      <p className="text-sm leading-relaxed text-ink-muted">{description}</p>
+                    </article>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>

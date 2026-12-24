@@ -1,11 +1,16 @@
 import time
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 import httpx
 
 from core.auth import AuthenticatedUser, get_current_user
 from core.config import Settings
-from schemas.ai import GeminiSmokeResponse, MeResponse
+from schemas.ai import (
+    DeleteAccountRequest,
+    DeleteAccountResponse,
+    GeminiSmokeResponse,
+    MeResponse,
+)
 
 me_router = APIRouter(tags=["auth"])
 ai_router = APIRouter(prefix="/ai", tags=["ai"])
@@ -17,6 +22,60 @@ GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 def read_me(user: AuthenticatedUser = Depends(get_current_user)) -> MeResponse:
     """Return only the verified user's id and email."""
     return MeResponse(id=user.id, email=user.email)
+
+
+def _delete_supabase_auth_user(settings: Settings, user_id: str) -> None:
+    supabase_url = (settings.supabase_url or "").rstrip("/")
+    service_key = (
+        settings.supabase_service_role_key.get_secret_value().strip()
+        if settings.supabase_service_role_key
+        else ""
+    )
+    if not supabase_url or not service_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Account deletion service is not configured.",
+        )
+
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+    }
+    try:
+        with httpx.Client(timeout=15.0) as client:
+            res = client.delete(
+                f"{supabase_url}/auth/v1/admin/users/{user_id}",
+                headers=headers,
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not reach authentication service to delete account.",
+        ) from exc
+
+    if res.status_code not in {200, 204}:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Account deletion failed with upstream HTTP {res.status_code}.",
+        )
+
+
+@me_router.delete("/me", response_model=DeleteAccountResponse)
+def delete_me(
+    body: DeleteAccountRequest,
+    request: Request,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> DeleteAccountResponse:
+    """Permanently delete ONLY the verified caller's auth.users row (FKs cascade user data)."""
+    if body.confirmation.strip() != "DELETE":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='Type "DELETE" exactly to confirm permanent account deletion.',
+        )
+
+    settings: Settings = request.app.state.settings
+    _delete_supabase_auth_user(settings, user.id)
+    return DeleteAccountResponse(deleted=True, user_id=user.id)
 
 
 def _fetch_accessible_model_names(api_key: str) -> list[str]:

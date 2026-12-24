@@ -1,8 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app";
-import { LogoutButton } from "@/components/auth/logout-button";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient, getServerUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,15 +13,13 @@ export default async function IdeaWorkspaceLayout({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
 
   if (!user) {
     redirect(`/login?next=${encodeURIComponent(`/app/ideas/${id}`)}`);
   }
 
+  const supabase = await createSupabaseServerClient();
   const [{ data: idea }, { data: profile }] = await Promise.all([
     supabase.from("ideas").select("id, title").eq("id", id).maybeSingle(),
     supabase.from("profiles").select("full_name").eq("user_id", user.id).maybeSingle(),
@@ -40,7 +37,7 @@ export default async function IdeaWorkspaceLayout({
       ideaName={idea.title}
       isDemo={false}
       userLabel={userLabel}
-      userAction={<LogoutButton />}
+      userEmail={user.email}
       backHref="/app"
       backLabel="All ideas"
     >
