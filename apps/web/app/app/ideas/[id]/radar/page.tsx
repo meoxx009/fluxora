@@ -1,6 +1,59 @@
-import { ModulePlaceholderView } from "@/components/app";
+import { notFound, redirect } from "next/navigation";
+
+import { RadarWorkspace } from "@/components/app/radar-workspace";
+import type { RadarRunResponse } from "@/lib/radar-types";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
 
 export default async function IdeaRadarPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <ModulePlaceholderView slug="radar" basePath={`/app/ideas/${id}`} />;
+  const supabase = await createSupabaseServerClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    redirect(`/login?next=/app/ideas/${id}/radar`);
+  }
+
+  const { data: idea } = await supabase
+    .from("ideas")
+    .select("id, title, business_type, city, budget_inr")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (!idea) {
+    notFound();
+  }
+
+  const { data: latestRow } = await supabase
+    .from("radar_results")
+    .select("id, idea_id, results, created_at")
+    .eq("idea_id", id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const initialResult =
+    latestRow && latestRow.results && typeof latestRow.results === "object"
+      ? ({
+          ...(latestRow.results as RadarRunResponse),
+          id: latestRow.id,
+          idea_id: latestRow.idea_id,
+          created_at: latestRow.created_at,
+        } satisfies RadarRunResponse)
+      : null;
+
+  return (
+    <RadarWorkspace
+      mode="app"
+      ideaId={idea.id}
+      ideaTitle={idea.title}
+      businessType={idea.business_type}
+      city={idea.city}
+      budgetInr={idea.budget_inr}
+      initialResult={initialResult}
+    />
+  );
 }
