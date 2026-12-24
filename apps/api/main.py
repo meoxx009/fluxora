@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from core.config import Settings, get_settings, validate_startup_settings
 from core.errors import register_exception_handlers
 from routers.ai import ai_router, me_router
+from routers.blueprint import blueprint_router
 from routers.health import router as health_router
 from routers.radar import radar_router
 
@@ -57,6 +58,7 @@ def create_app(
     api_v1_router.include_router(me_router)
     api_v1_router.include_router(ai_router)
     api_v1_router.include_router(radar_router)
+    api_v1_router.include_router(blueprint_router)
     app.include_router(api_v1_router)
 
     return app

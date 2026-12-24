@@ -18,7 +18,7 @@ Versions: use the current stable release at project start and pin via lockfiles.
 | Data | Supabase (Postgres, Auth, RLS) | `@supabase/ssr` on web |
 | AI | Google Gemini API (model name from env) | Explanation only |
 | Signals | pytrends (unofficial), Overpass API (OpenStreetMap) | Fallback to cache/sample |
-| PDF | WeasyPrint (HTML→PDF) or reportlab | Choose one at T4.1, record here |
+| PDF | reportlab (pure Python + bundled Noto Sans TTF for `₹`) | Chosen at PROMPT 9/T4.1 (works on Windows & Linux CI w/o GTK/Pango) |
 | Email (SMTP) | Resend or Brevo (free tier) | Auth emails; verify limits |
 | Bot protection | Cloudflare Turnstile (optional) | Waitlist/signup |
 | Types | openapi-typescript | API → TS types |
@@ -63,6 +63,10 @@ Add a dependency only if it saves substantial time and is maintained. Record: na
 
 ### Installed baseline (Stage 2 — Web Auth)
 - `apps/web` (runtime): `@supabase/supabase-js`, `@supabase/ssr` (browser/server/middleware clients under `lib/supabase/`).
+
+### Installed baseline (PROMPT 9 — Blueprint PDF)
+- `apps/api` (runtime, `requirements.txt`): `reportlab==5.2.0` (pure-Python PDF generation; bundled `NotoSans-Regular.ttf` & `NotoSans-Bold.ttf` SIL OFL in `apps/api/assets/fonts/` for crisp `₹` U+20B9 rendering across Windows and Linux CI).
+- `apps/api` (dev, `requirements-dev.txt`): `pypdf==7.4.2` (test-only PDF text extraction verifying saved values & `₹` symbol match).
 
 ## Rejected (for MVP)
 Streamlit (UI/perf limits) · microservices/queues/K8s (complexity) · GSAP + Framer together (bloat) ·
