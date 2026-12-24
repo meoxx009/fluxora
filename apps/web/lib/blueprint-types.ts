@@ -96,3 +96,9 @@ export function formatBlueprintPct(value: unknown): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
   return `${(value * 100).toFixed(1)}%`;
 }
+
+/** Decision 14: probability displayed as a whole percentage (e.g. 100%, 17%). */
+export function formatBlueprintWholePct(value: unknown): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  return `${Math.round(value * 100)}%`;
+}

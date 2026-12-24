@@ -24,7 +24,7 @@ import {
 } from "@/components/ui";
 import {
   formatBlueprintInr,
-  formatBlueprintPct,
+  formatBlueprintWholePct,
   type BlueprintExplanation,
   type BlueprintPreviewData,
 } from "@/lib/blueprint-types";
@@ -348,7 +348,7 @@ export function BlueprintWorkspace({ mode, data }: BlueprintWorkspaceProps) {
               <div>
                 <dt className="text-xs text-ink-muted">Chance of profit</dt>
                 <dd className="type-numeric font-medium text-ink">
-                  {formatBlueprintPct(simRes.probProfitPositive)}
+                  {formatBlueprintWholePct(simRes.probProfitPositive)}
                 </dd>
               </div>
             </dl>

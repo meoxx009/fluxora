@@ -122,7 +122,7 @@ def test_snapshot_detects_missing_modules_and_stale_simulation() -> None:
     snap_fresh = _rich_snapshot(out_of_date=False)
     assert snap_fresh.simulation.out_of_date is False
     assert format_inr(200000) == "₹2,00,000"
-    assert format_inr(-7959) == "−₹7,959"
+    assert format_inr(-7959) == "-₹7,959"
 
 
 def test_gemini_number_guard_accepts_grounded_and_rejects_invented_numbers() -> None:
@@ -206,8 +206,10 @@ def test_pdf_renders_saved_values_rupee_symbol_not_done_yet_and_stale_warning() 
 
     assert "₹" in full_text
     assert "2,00,000" in full_text
-    assert "9,376" in full_text
-    assert "7,959" in full_text
+    assert "-₹9,376" in full_text
+    assert "-₹7,959" in full_text
+    assert "-₹19,323" in full_text
+    assert "17%" in full_text and "17.0%" not in full_text  # Decision 14 whole %
     assert "Not done yet" in full_text  # Radar missing
     assert "out of date" in full_text.lower()
     assert "Guidance, not legal advice" in full_text

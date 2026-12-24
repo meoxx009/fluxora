@@ -61,7 +61,9 @@ def format_inr(value: float | int | None) -> str:
         formatted = ",".join(chunks) + "," + last3
     else:
         formatted = s
-    return f"−₹{formatted}" if negative else f"₹{formatted}"
+    # Use ASCII hyphen-minus '-' so NotoSans renders negative amounts reliably in ReportLab PDFs
+    # (U+2212 '−' is absent from NotoSans-Regular.ttf and would be silently dropped).
+    return f"-₹{formatted}" if negative else f"₹{formatted}"
 
 
 def is_simulation_out_of_date(

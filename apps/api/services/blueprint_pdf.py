@@ -97,6 +97,13 @@ def _pct(val: Any) -> str:
     return f"{round(float(val) * 100, 1)}%"
 
 
+def _whole_pct(val: Any) -> str:
+    """Decision 14: probability displayed as whole % (e.g. 100%, 17%)."""
+    if not isinstance(val, (int, float)):
+        return "—"
+    return f"{round(float(val) * 100)}%"
+
+
 def render_blueprint_pdf(snapshot: BlueprintSnapshot) -> bytes:
     """Render a complete, unclipped Business Blueprint PDF from a saved snapshot."""
     _ensure_fonts()
@@ -121,7 +128,15 @@ def render_blueprint_pdf(snapshot: BlueprintSnapshot) -> bytes:
         "Title", parent=styles["Normal"], fontName=FONT_BOLD, fontSize=20, leading=24, textColor=COL_INK, spaceAfter=4
     )
     s_h2 = ParagraphStyle(
-        "H2", parent=styles["Normal"], fontName=FONT_BOLD, fontSize=12.5, leading=16, textColor=COL_INK, spaceBefore=12, spaceAfter=5
+        "H2",
+        parent=styles["Normal"],
+        fontName=FONT_BOLD,
+        fontSize=12.5,
+        leading=16,
+        textColor=COL_INK,
+        spaceBefore=12,
+        spaceAfter=5,
+        keepWithNext=True,
     )
     s_body = ParagraphStyle(
         "Body", parent=styles["Normal"], fontName=FONT_REGULAR, fontSize=9.2, leading=13, textColor=COL_INK, splitLongWords=True
@@ -264,7 +279,7 @@ def render_blueprint_pdf(snapshot: BlueprintSnapshot) -> bytes:
                     ("Worst* (P10)", format_inr(res.get("p10Profit"))),
                     ("Likely (P50)", format_inr(res.get("p50Profit"))),
                     ("Best* (P90)", format_inr(res.get("p90Profit"))),
-                    ("Chance of profit > 0", _pct(res.get("probProfitPositive"))),
+                    ("Chance of profit > 0", _whole_pct(res.get("probProfitPositive"))),
                     ("Seed / runs", f"{res.get('seed', '—')} / {res.get('runs', '—')}"),
                 ],
                 w,
@@ -406,12 +421,17 @@ def render_blueprint_pdf(snapshot: BlueprintSnapshot) -> bytes:
 
     # 8. Assumptions, Sources & Dates
     story.append(_p("8. Assumptions, Sources & Dates", s_h2))
+    def _clean_ts(raw: str | None) -> str:
+        if not raw:
+            return "Not done yet"
+        return raw[:19].replace("T", " ") + " UTC"
+
     source_rows: list[tuple[str, str]] = [
-        ("Blueprint generated", snapshot.generated_at),
-        ("Finance saved", snapshot.finance.updated_at or "Not done yet"),
-        ("Latest simulation saved", snapshot.simulation.latest.created_at if snapshot.simulation.latest else "Not done yet"),
-        ("Latest Radar saved", snapshot.radar.created_at or "Not done yet"),
-        ("Legal conditions updated", snapshot.legal.conditions_updated_at or "Not done yet"),
+        ("Blueprint generated", _clean_ts(snapshot.generated_at)),
+        ("Finance saved", _clean_ts(snapshot.finance.updated_at)),
+        ("Latest simulation saved", _clean_ts(snapshot.simulation.latest.created_at) if snapshot.simulation.latest else "Not done yet"),
+        ("Latest Radar saved", _clean_ts(snapshot.radar.created_at)),
+        ("Legal conditions updated", _clean_ts(snapshot.legal.conditions_updated_at)),
     ]
     story.append(_kv_table(source_rows, w, s_key, s_val))
     story.append(Spacer(1, 5))
