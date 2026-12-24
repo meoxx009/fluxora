@@ -291,10 +291,58 @@ try {
     });
   }
 
-  // Open idea overview & Finance module
+  // Demo finance check: offline sample values, negative profit plainly shown, zero Supabase writes
+  const demoCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const dp = await demoCtx.newPage();
+  const demoWrites = [];
+  dp.on("request", (req) => {
+    const method = req.method().toUpperCase();
+    if (req.url().includes("supabase.co") && ["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+      demoWrites.push(`${method} ${req.url()}`);
+    }
+  });
+  await dp.goto(`${WEB_URL}/demo/finance`, { waitUntil: "networkidle" });
+  assert(
+    (await dp.getByTestId("finance-monthly-profit").textContent())?.trim() === "−₹7,959",
+    "Demo finance baseline monthly loss did not render plainly as −₹7,959",
+  );
+  assert(
+    (await dp.getByTestId("finance-breakeven").textContent())?.trim() === "90",
+    "Demo finance baseline break-even orders did not render as 90",
+  );
+  await dp.locator("#finance-sellingPriceP").fill("1099");
+  await dp.waitForTimeout(100);
+  assert(
+    (await dp.getByTestId("finance-monthly-profit").textContent())?.trim() !== "−₹7,959",
+    "Demo finance did not recalculate after price change",
+  );
+  await dp.getByRole("button", { name: "Reset to sample" }).click();
+  await runAxe(dp, "/demo/finance");
+  if (CAPTURE) {
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "finance-v1-1440-demo.png"),
+      fullPage: true,
+    });
+    await dp.setViewportSize({ width: 360, height: 800 });
+    await dp.waitForTimeout(200);
+    const demoOverflow = await dp.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!demoOverflow, "Horizontal overflow on /demo/finance at 360px");
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "finance-v1-360-demo.png"),
+      fullPage: true,
+    });
+  }
+  assert(demoWrites.length === 0, `Demo finance wrote to Supabase: ${demoWrites.join(", ")}`);
+  console.log("[E2E] /demo/finance sample + live update + 0 DB writes: PASS");
+  await demoCtx.close();
+
+  // Open idea overview & Finance module (signed-in save -> reload -> isolate)
   await pA.getByRole("link", { name: "Open" }).first().click();
   await pA.waitForURL(/\/app\/ideas\/[^/]+$/, { timeout: 10000 });
   const ideaUrl = pA.url();
+  const ideaId = ideaUrl.split("/").pop();
   await pA.waitForLoadState("networkidle");
   await pA.waitForTimeout(300);
   if (CAPTURE) {
@@ -305,8 +353,67 @@ try {
   }
 
   await pA.goto(`${ideaUrl}/finance`, { waitUntil: "networkidle" });
-  await pA.waitForTimeout(300);
+  await pA.getByText("No saved inputs yet").waitFor({ state: "visible", timeout: 10000 });
+
+  // Enter custom Finance Planner values (including startup line items)
+  const expectedDraft = {
+    sellingPriceP: "1050",
+    unitCostC: "360",
+    feePct: "2.5",
+    returnRate: "8",
+    returnLossL: "150",
+    fixedCostsF: "20000",
+    adSpendA: "24000",
+    cpc: "12",
+    organicVisits: "2500",
+    conversionRate: "2.4",
+    startupOpeningInventoryInr: "80000",
+    startupPackagingInr: "20000",
+    startupWebsiteBrandingInr: "15000",
+    startupRegistrationLegalInr: "10000",
+    startupOtherInr: "5000",
+  };
+  for (const [field, val] of Object.entries(expectedDraft)) {
+    await pA.locator(`#finance-${field}`).fill(val);
+  }
+  await pA.getByRole("button", { name: "Save inputs" }).click();
+  await pA.getByText("Inputs saved").waitFor({ state: "visible", timeout: 10000 });
+  const profitBeforeReload = (await pA.getByTestId("finance-monthly-profit").textContent())?.trim();
+
+  // Reload and confirm every input and computed output match
+  await pA.reload({ waitUntil: "networkidle" });
+  for (const [field, val] of Object.entries(expectedDraft)) {
+    const actual = await pA.locator(`#finance-${field}`).inputValue();
+    assert(
+      actual === val,
+      `Finance field ${field} after reload: got "${actual}", expected "${val}"`,
+    );
+  }
+  const profitAfterReload = (await pA.getByTestId("finance-monthly-profit").textContent())?.trim();
+  assert(
+    profitAfterReload === profitBeforeReload,
+    `Monthly profit changed across reload: ${profitBeforeReload} vs ${profitAfterReload}`,
+  );
+  console.log(`[E2E] Finance save + reload persistence (${profitAfterReload}): PASS`);
+
   await runAxe(pA, "/app/ideas/[id]/finance");
+  if (CAPTURE) {
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "finance-v1-1440-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 360, height: 800 });
+    await pA.waitForTimeout(200);
+    const appFinOverflow = await pA.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!appFinOverflow, "Horizontal overflow on /app/ideas/[id]/finance at 360px");
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "finance-v1-360-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 1440, height: 900 });
+  }
 
   // Mobile 360px screenshots of /app and idea overview
   if (CAPTURE) {
@@ -349,6 +456,46 @@ try {
   assert(
     directRes && directRes.status() === 404,
     `User B direct idea URL returned ${directRes?.status()} instead of 404`,
+  );
+
+  // Confirm via Supabase REST with User B's real JWT that User B cannot read/update/delete A's finance_inputs
+  const jwtB = await signInJwt(userB.email, userB.password);
+  const bFinGet = await fetch(
+    `${SUPABASE_URL}/rest/v1/finance_inputs?idea_id=eq.${ideaId}&select=*`,
+    { headers: { apikey: ANON_KEY, Authorization: `Bearer ${jwtB}` } },
+  );
+  const bFinRows = await bFinGet.json();
+  const bFinPatch = await fetch(`${SUPABASE_URL}/rest/v1/finance_inputs?idea_id=eq.${ideaId}`, {
+    method: "PATCH",
+    headers: {
+      apikey: ANON_KEY,
+      Authorization: `Bearer ${jwtB}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({ inputs: { hacked: true } }),
+  });
+  const bFinPatched = await bFinPatch.json();
+  const bFinDel = await fetch(`${SUPABASE_URL}/rest/v1/finance_inputs?idea_id=eq.${ideaId}`, {
+    method: "DELETE",
+    headers: {
+      apikey: ANON_KEY,
+      Authorization: `Bearer ${jwtB}`,
+      Prefer: "return=representation",
+    },
+  });
+  const bFinDeleted = await bFinDel.json();
+  assert(
+    Array.isArray(bFinRows) &&
+      bFinRows.length === 0 &&
+      Array.isArray(bFinPatched) &&
+      bFinPatched.length === 0 &&
+      Array.isArray(bFinDeleted) &&
+      bFinDeleted.length === 0,
+    `User B accessed User A's finance_inputs! get=${bFinRows.length} patch=${bFinPatched.length} del=${bFinDeleted.length}`,
+  );
+  console.log(
+    `[E2E] User B isolation on A's finance_inputs (get=${bFinRows.length}, patch=${bFinPatched.length}, del=${bFinDeleted.length}): PASS`,
   );
   console.log("[E2E] User B isolation (/app list + direct URL 404): PASS");
   await ctxB.close();
