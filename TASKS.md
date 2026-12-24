@@ -47,7 +47,7 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 *(Landing v1 pulled forward in Prompt 2A: sticky nav, hero + static Simulator preview, problem, 3-step tree-flow How it works, 6 modules, honesty strip, FAQ, final CTA, footer with Team Byte Brains; specimen moved to dev-only `/dev/specimen`; minimal `/demo` placeholder added. Remaining for Phase 5 polish: full interactive Live Simulator Preview wired to Phase 1 engine, Comparison table, Security dark section, Who it's for cards, Pricing toggle, waitlist form, `/pricing` `/security` `/faq` `/about` `/contact` `/privacy` `/terms` `/disclaimer` pages, SEO metadata/OG/sitemap/robots.)*
 - [ ] T5.1 (FE) Marketing layout, Navbar (scroll behavior), Footer. *(v1 built on `/`; dedicated `(marketing)` layout & full footer links pending Phase 5.)*
 - [ ] T5.2 (FE) Hero with interactive mini simulator + orbit rings. *(v1 hero + static P10/P50/P90 preview card built; interactive sliders pending Phase 1/5.)*
-  - [ ] Hero preview numbers on the landing are static sample values; replace them with outputs from finance.ts and simulator.ts once Phase 1 ships
+  - [x] Hero preview numbers on the landing are static sample values; replace them with outputs from finance.ts and simulator.ts once Phase 1 ships *(Done in PROMPT 10: `hero-section.tsx` computes P10/P50/P90 and break-even from `demo.ts` via `finance.ts` and `simulator.ts`, keeping the `Sample data` badge.)*
 - [ ] T5.3 (FE) Problem tree-flow SVG with scroll-draw. *(v1 3-step tree-flow built in How it works; expanded 5-branch problem tree pending Phase 5.)*
 - [ ] T5.4 (FE) How-it-works sticky stepper; Features bento; Live Simulator Preview.
 - [ ] T5.5 (FE) Comparison (verified-only), Security, Pricing (audience toggle), FAQ, Final CTA + waitlist. *(v1 FAQ + final CTA built; waitlist/pricing/comparison/security pending Phase 5.)*
@@ -64,7 +64,7 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 - [ ] T6.6 (DC) Update PPT/opening slide to the final palette; screenshots from the real app.
 
 ## Phase 7 — Demo readiness (last 3 days)
-- [ ] Before Phase 7: remove phase/task IDs and internal notes from user-facing copy
+- [x] Before Phase 7: remove phase/task IDs and internal notes from user-facing copy *(Done in PROMPT 10: verified 0 user-facing matches in `apps/web/app` and `apps/web/components`.)*
 - [ ] T7.1 Warm-up checklist (backend ping, caches preloaded, demo account verified).
 - [ ] T7.2 3 full rehearsals of the 4-minute demo; record a backup video.
 - [ ] T7.3 Freeze features; fix only bugs.
