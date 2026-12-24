@@ -8,6 +8,7 @@ INIT_SQL = SUPABASE_DIR / "migrations" / "001_init.sql"
 POLICIES_MIGRATION_SQL = SUPABASE_DIR / "migrations" / "002_policies.sql"
 POLICIES_MIRROR_SQL = SUPABASE_DIR / "policies.sql"
 LEGAL_CONDITIONS_MIGRATION_SQL = SUPABASE_DIR / "migrations" / "004_legal_conditions.sql"
+SUPPLIERS_SHORTLIST_MIGRATION_SQL = SUPABASE_DIR / "migrations" / "005_suppliers_shortlist.sql"
 SEED_SQL = SUPABASE_DIR / "seed.sql"
 CONFIG_TOML = SUPABASE_DIR / "config.toml"
 
@@ -205,6 +206,7 @@ def test_seed_scaffold_contains_no_fabricated_data_or_secrets() -> None:
         POLICIES_MIGRATION_SQL,
         POLICIES_MIRROR_SQL,
         LEGAL_CONDITIONS_MIGRATION_SQL,
+        SUPPLIERS_SHORTLIST_MIGRATION_SQL,
         SEED_SQL,
     ]:
         text = path.read_text(encoding="utf-8")
@@ -224,3 +226,20 @@ def test_legal_conditions_migration_enables_owner_rls_and_trigger() -> None:
     assert "grant select, insert, update, delete on table public.legal_conditions to authenticated;" in cleaned
     assert "i.id = legal_conditions.idea_id and i.user_id = auth.uid()" in cleaned
     assert "legal_conditions_set_updated_at" in cleaned
+
+
+def test_suppliers_shortlist_migration_extends_schema_and_enables_rls() -> None:
+    sql = SUPPLIERS_SHORTLIST_MIGRATION_SQL.read_text(encoding="utf-8")
+    depth, in_quote = _balanced_parens_and_quotes(sql)
+    assert depth == 0
+    assert in_quote is False
+    cleaned = _strip_sql_comments(sql).lower()
+    assert "begin;" in cleaned and "commit;" in cleaned
+    assert "add column if not exists product text" in cleaned
+    assert "add column if not exists price_range text" in cleaned
+    assert "add column if not exists website text" in cleaned
+    assert "create table if not exists public.supplier_shortlist" in cleaned
+    assert "alter table public.supplier_shortlist enable row level security;" in cleaned
+    assert "revoke all on table public.supplier_shortlist from anon, authenticated;" in cleaned
+    assert "grant select, insert, update, delete on table public.supplier_shortlist to authenticated;" in cleaned
+    assert "i.id = supplier_shortlist.idea_id and i.user_id = auth.uid()" in cleaned
