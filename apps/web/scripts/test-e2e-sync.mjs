@@ -448,6 +448,35 @@ try {
   }
   assert(demoWrites.length === 0, `Demo suppliers wrote to Supabase: ${demoWrites.join(", ")}`);
   console.log("[E2E] /demo/suppliers disclaimer + empty state + filters + 0 DB writes: PASS");
+
+  // Demo radar check: comparability note, honest empty state, zero Supabase writes & no paid calls
+  await dp.setViewportSize({ width: 1440, height: 900 });
+  await dp.goto(`${WEB_URL}/demo/radar`, { waitUntil: "networkidle" });
+  const demoRadarNote = await dp.getByTestId("radar-comparability-note").textContent();
+  assert(
+    demoRadarNote?.includes("comparable only within this category"),
+    "Demo radar page missing comparability note",
+  );
+  await dp.getByTestId("radar-empty-state").waitFor({ state: "visible", timeout: 10000 });
+  await runAxe(dp, "/demo/radar");
+  if (CAPTURE) {
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "radar-v1-1440-demo.png"),
+      fullPage: true,
+    });
+    await dp.setViewportSize({ width: 360, height: 800 });
+    await dp.waitForTimeout(200);
+    const demoRadarOverflow = await dp.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!demoRadarOverflow, "Horizontal overflow on /demo/radar at 360px");
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "radar-v1-360-demo.png"),
+      fullPage: true,
+    });
+  }
+  assert(demoWrites.length === 0, `Demo radar wrote to Supabase: ${demoWrites.join(", ")}`);
+  console.log("[E2E] /demo/radar comparability note + empty state + 0 DB writes: PASS");
   await demoCtx.close();
 
   // Open idea overview & Finance module (signed-in save -> reload -> isolate)
@@ -656,6 +685,34 @@ try {
     await pA.setViewportSize({ width: 1440, height: 900 });
   }
   console.log("[E2E] /app/ideas/[id]/suppliers disclaimer + empty state + 360px: PASS");
+
+  // Signed-in Radar page: comparability note, empty state, axe, 360px overflow
+  await pA.goto(`${ideaUrl}/radar`, { waitUntil: "networkidle" });
+  const appRadarNote = await pA.getByTestId("radar-comparability-note").textContent();
+  assert(
+    appRadarNote?.includes("comparable only within this category"),
+    "App radar page missing comparability note",
+  );
+  await pA.getByTestId("radar-empty-state").waitFor({ state: "visible", timeout: 10000 });
+  await runAxe(pA, "/app/ideas/[id]/radar");
+  if (CAPTURE) {
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "radar-v1-1440-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 360, height: 800 });
+    await pA.waitForTimeout(200);
+    const appRadarOverflow = await pA.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!appRadarOverflow, "Horizontal overflow on /app/ideas/[id]/radar at 360px");
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "radar-v1-360-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 1440, height: 900 });
+  }
+  console.log("[E2E] /app/ideas/[id]/radar comparability note + empty state + 360px: PASS");
 
   // Mobile 360px screenshots of /app and idea overview
   if (CAPTURE) {

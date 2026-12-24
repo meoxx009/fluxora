@@ -32,10 +32,10 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 - [ ] T3.2 (BE) `/legal` endpoint + Legal page UI (timeline, progress persistence). *(`LegalChecklist` UI, `/demo/legal`, `/app/ideas/[id]/legal` + `loading.tsx`, `004_legal_conditions.sql` migration, owner-only RLS for `legal_conditions`/`legal_progress`, and E2E/axe checks verified; stays unchecked until real rules are imported into `public.legal_rules`.)*
 - [ ] T3.3 (DC) `suppliers.json`: 15–20 real suppliers with source links. *(Header-only `data/suppliers.template.csv` and validating importer `apps/api/scripts/import_suppliers.py` ready; stays unchecked until team-curated `data/suppliers.csv` is supplied and imported.)*
 - [ ] T3.4 (BE) `/suppliers` + Suppliers page UI with filters. *(`SupplierShortlist` UI, `/demo/suppliers`, `/app/ideas/[id]/suppliers` + `loading.tsx`, `005_suppliers_shortlist.sql` migration, owner-only RLS for `supplier_shortlist`, and E2E/axe checks verified; stays unchecked until real suppliers are imported into `public.suppliers`.)*
-- [ ] T3.5 (DC) `niches.json` taxonomy (≥ 3 categories × ≥ 6 niches, keywords, min budget).
-- [ ] T3.6 (BE) Services: trends (pytrends + cache + fallback), places (Overpass + fallback), scoring + tests.
-- [ ] T3.7 (BE) `/radar` SSE endpoint + cache table + `demo_cache.json`.
-- [ ] T3.8 (FE) Radar page: progressive loader, result cards, gauge, signal bars, provenance tags.
+- [ ] T3.5 (DC) `niches.json` taxonomy (≥ 3 categories × ≥ 6 niches, keywords, min budget). *(Empty `apps/api/data/niches.json`, `niches.template.json`, and `validate_niches.py` ready; max 5/category enforced for shared-scale Trends. Stays unchecked until team-curated niches are added.)*
+- [ ] T3.6 (BE) Services: trends (pytrends + cache + fallback), places (Overpass + fallback), scoring + tests. *(Per PROMPT 8B: SerpApi-only shared-scale Trends + 7-day cache + unavailable fallbacks — LIVE 1-call `perfume,attar` shared-scale test PASSED 2026-12-24; Competition gap, Price headroom, Social buzz kept as unavailable stubs with drop-in interface; keyword-matched supplier availability; fair common-signals ranking. Stays unchecked until real `niches.json` is added.)*
+- [ ] T3.7 (BE) `/radar` SSE endpoint + cache table + `demo_cache.json`. *(`POST /api/v1/radar` w/ JWT, 6/min rate limit, owner check, `radar_results` save, and cache-only `GET /api/v1/radar/cached` built; stays unchecked until live SerpApi + niches verified.)*
+- [ ] T3.8 (FE) Radar page: progressive loader, result cards, gauge, signal bars, provenance tags. *(`RadarWorkspace`, `/demo/radar`, `/app/ideas/[id]/radar` + `loading.tsx`, E2E/axe 0 violations, 360px/1440px verified; stays unchecked until real niches & live SerpApi call verified.)*
 
 ## Phase 4 — Blueprint & AI (Day 12–15)
 - [ ] T4.1 (BE) PDF template (HTML→PDF) using saved results; disclaimers; sources section.
