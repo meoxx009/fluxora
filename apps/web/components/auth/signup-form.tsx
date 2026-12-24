@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Eye, EyeOff, Mail } from "lucide-react";
 import { z } from "zod";
 
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import {
   Banner,
   Button,
@@ -15,6 +16,7 @@ import {
   CardHeader,
   Input,
 } from "@/components/ui";
+import { useAuthCooldown } from "@/hooks/use-auth-cooldown";
 import {
   logAuthEvent,
   mapAuthError,
@@ -39,6 +41,11 @@ const SignupSchema = z.object({
 
 export function SignupForm() {
   const router = useRouter();
+  const inFlightRef = React.useRef(false);
+  const resendInFlightRef = React.useRef(false);
+  const signupCooldown = useAuthCooldown("fluxora:auth_cd:signup");
+  const resendCooldown = useAuthCooldown("fluxora:auth_cd:resend");
+
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -60,8 +67,25 @@ export function SignupForm() {
   const [resendMessage, setResendMessage] = React.useState<string | null>(null);
   const [resendError, setResendError] = React.useState<string | null>(null);
 
+  // Enforce mandatory 18+ and Privacy/Terms checkboxes BEFORE starting Google signup.
+  function validateConsentsForGoogle(): boolean {
+    setMappedError(null);
+    const nextErrors: typeof fieldErrors = {};
+    if (!ageConfirmed) {
+      nextErrors.ageConfirmed =
+        "You must confirm that you are 18 years of age or older to create an account.";
+    }
+    if (!consent) {
+      nextErrors.consent = "Please accept the Privacy Policy and Terms to continue.";
+    }
+    setFieldErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlightRef.current || loading || signupCooldown.isCoolingDown) return;
+
     setMappedError(null);
     setFieldErrors({});
     setResendMessage(null);
@@ -93,6 +117,7 @@ export function SignupForm() {
       return;
     }
 
+    inFlightRef.current = true;
     setLoading(true);
     try {
       const supabase = createSupabaseBrowserClient();
@@ -113,6 +138,9 @@ export function SignupForm() {
       if (error) {
         const mapped = mapAuthError(error, "signup");
         logAuthEvent("signup", { category: mapped.category, status: error.status });
+        if (mapped.retryAfterSeconds) {
+          signupCooldown.startCooldown(mapped.retryAfterSeconds);
+        }
         setMappedError(mapped);
         return;
       }
@@ -133,16 +161,7 @@ export function SignupForm() {
       // MODE A: Confirm Email OFF -> immediate real authenticated session + auto redirect!
       if (data.session && data.user) {
         logAuthEvent("signup", { hasUser: true, hasSession: true });
-        const { error: consentError } = await recordConsent(
-          supabase,
-          data.user.id,
-          CURRENT_POLICY_VERSION,
-        );
-        if (consentError) {
-          router.replace("/app");
-          router.refresh();
-          return;
-        }
+        await recordConsent(supabase, data.user.id, CURRENT_POLICY_VERSION);
         router.replace("/app");
         router.refresh();
         return;
@@ -157,12 +176,16 @@ export function SignupForm() {
       logAuthEvent("signup", { category: mapped.category });
       setMappedError(mapped);
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   }
 
   async function handleResendConfirmation() {
-    if (!pendingEmail) return;
+    if (!pendingEmail || resendInFlightRef.current || resending || resendCooldown.isCoolingDown) {
+      return;
+    }
+    resendInFlightRef.current = true;
     setResending(true);
     setResendMessage(null);
     setResendError(null);
@@ -177,13 +200,17 @@ export function SignupForm() {
       if (error) {
         const mapped = mapAuthError(error, "resend");
         logAuthEvent("resend_confirmation", { category: mapped.category, status: error.status });
+        if (mapped.retryAfterSeconds) {
+          resendCooldown.startCooldown(mapped.retryAfterSeconds);
+        }
         setResendError(mapped.message);
         return;
       }
       setResendMessage("Confirmation email sent again. Check your inbox and spam folder.");
     } catch {
-      setResendError("Could not resend the confirmation email right now. Please try again.");
+      setResendError("Unable to connect. Check your internet connection and try again.");
     } finally {
+      resendInFlightRef.current = false;
       setResending(false);
     }
   }
@@ -213,10 +240,13 @@ export function SignupForm() {
               variant="primary"
               loading={resending}
               loadingLabel="Sending…"
+              disabled={resendCooldown.isCoolingDown}
               onClick={handleResendConfirmation}
             >
               <Mail className="size-4" strokeWidth={1.6} aria-hidden="true" />
-              Resend confirmation email
+              {resendCooldown.isCoolingDown
+                ? `Resend in ${resendCooldown.remainingSeconds}s`
+                : "Resend confirmation email"}
             </Button>
             <Button
               type="button"
@@ -256,30 +286,50 @@ export function SignupForm() {
           Designed with privacy principles: consent, minimal data, and delete option.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-          {mappedError && (
-            <Banner variant="danger" title={mappedError.title}>
-              <div className="flex flex-col gap-2">
-                <p>{mappedError.message}</p>
-                {(mappedError.suggestLogin || mappedError.suggestForgotPassword) && (
-                  <div className="flex flex-wrap gap-3 text-xs font-medium">
-                    {mappedError.suggestLogin && (
-                      <Link href="/login" className="underline underline-offset-4">
-                        Go to log in
-                      </Link>
-                    )}
-                    {mappedError.suggestForgotPassword && (
-                      <Link href="/forgot-password" className="underline underline-offset-4">
-                        Forgot password?
-                      </Link>
-                    )}
-                  </div>
-                )}
-              </div>
-            </Banner>
-          )}
+      <CardContent className="flex flex-col gap-4">
+        {mappedError && (
+          <Banner variant="danger" title={mappedError.title}>
+            <div className="flex flex-col gap-2">
+              <p>{mappedError.message}</p>
+              {signupCooldown.isCoolingDown && (
+                <p className="type-numeric text-xs">
+                  Retry available in {signupCooldown.remainingSeconds}s.
+                </p>
+              )}
+              {(mappedError.suggestLogin || mappedError.suggestForgotPassword) && (
+                <div className="flex flex-wrap gap-3 text-xs font-medium">
+                  {mappedError.suggestLogin && (
+                    <Link href="/login" className="underline underline-offset-4">
+                      Go to log in
+                    </Link>
+                  )}
+                  {mappedError.suggestForgotPassword && (
+                    <Link href="/forgot-password" className="underline underline-offset-4">
+                      Forgot password?
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
+          </Banner>
+        )}
 
+        {/* Google OAuth option (enforces 18+ and privacy consent checkboxes first) */}
+        <GoogleAuthButton
+          mode="signup"
+          nextPath="/app"
+          disabled={loading}
+          beforeStart={validateConsentsForGoogle}
+          onError={(err) => setMappedError(err)}
+        />
+
+        <div className="relative flex items-center gap-3 py-1" aria-hidden="true">
+          <span className="h-px flex-1 bg-ice" />
+          <span className="type-label text-[10px] text-ink-muted">OR</span>
+          <span className="h-px flex-1 bg-ice" />
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
           <Input
             label="Full name"
             autoComplete="name"
@@ -334,7 +384,12 @@ export function SignupForm() {
                 id="signup-age-confirm"
                 type="checkbox"
                 checked={ageConfirmed}
-                onChange={(e) => setAgeConfirmed(e.target.checked)}
+                onChange={(e) => {
+                  setAgeConfirmed(e.target.checked);
+                  if (e.target.checked) {
+                    setFieldErrors((prev) => ({ ...prev, ageConfirmed: undefined }));
+                  }
+                }}
                 required
                 aria-required="true"
                 aria-invalid={fieldErrors.ageConfirmed ? true : undefined}
@@ -362,7 +417,12 @@ export function SignupForm() {
               <input
                 type="checkbox"
                 checked={consent}
-                onChange={(e) => setConsent(e.target.checked)}
+                onChange={(e) => {
+                  setConsent(e.target.checked);
+                  if (e.target.checked) {
+                    setFieldErrors((prev) => ({ ...prev, consent: undefined }));
+                  }
+                }}
                 required
                 aria-required="true"
                 aria-invalid={fieldErrors.consent ? true : undefined}
@@ -386,9 +446,12 @@ export function SignupForm() {
             size="lg"
             loading={loading}
             loadingLabel="Creating account…"
+            disabled={signupCooldown.isCoolingDown}
             className="mt-1 w-full"
           >
-            Create account
+            {signupCooldown.isCoolingDown
+              ? `Try again in ${signupCooldown.remainingSeconds}s`
+              : "Create account"}
           </Button>
 
           <p className="type-small text-center text-ink-muted">

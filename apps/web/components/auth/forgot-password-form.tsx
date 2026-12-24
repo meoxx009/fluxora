@@ -14,6 +14,7 @@ import {
   CardHeader,
   Input,
 } from "@/components/ui";
+import { useAuthCooldown } from "@/hooks/use-auth-cooldown";
 import { mapAuthError, normalizeEmail } from "@/lib/auth-errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -22,6 +23,9 @@ const ForgotSchema = z.object({
 });
 
 export function ForgotPasswordForm() {
+  const inFlightRef = React.useRef(false);
+  const cooldown = useAuthCooldown("fluxora:auth_cd:reset");
+
   const [email, setEmail] = React.useState("");
   const [fieldError, setFieldError] = React.useState<string | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
@@ -30,6 +34,8 @@ export function ForgotPasswordForm() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlightRef.current || loading || cooldown.isCoolingDown) return;
+
     setFieldError(null);
     setSubmitError(null);
 
@@ -40,6 +46,7 @@ export function ForgotPasswordForm() {
       return;
     }
 
+    inFlightRef.current = true;
     setLoading(true);
     try {
       const supabase = createSupabaseBrowserClient();
@@ -48,13 +55,18 @@ export function ForgotPasswordForm() {
         redirectTo,
       });
       if (error) {
-        setSubmitError(mapAuthError(error, "reset").message);
+        const mapped = mapAuthError(error, "reset");
+        if (mapped.retryAfterSeconds) {
+          cooldown.startCooldown(mapped.retryAfterSeconds);
+        }
+        setSubmitError(mapped.message);
         return;
       }
       setSent(true);
     } catch {
       setSubmitError(mapAuthError({ message: "Failed to fetch" }, "reset").message);
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   }
@@ -92,7 +104,18 @@ export function ForgotPasswordForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-          {submitError && <Banner variant="danger">{submitError}</Banner>}
+          {submitError && (
+            <Banner variant="danger">
+              <div className="flex flex-col gap-1">
+                <p>{submitError}</p>
+                {cooldown.isCoolingDown && (
+                  <p className="type-numeric text-xs">
+                    Retry available in {cooldown.remainingSeconds}s.
+                  </p>
+                )}
+              </div>
+            </Banner>
+          )}
 
           <Input
             label="Email address"
@@ -111,9 +134,12 @@ export function ForgotPasswordForm() {
             size="lg"
             loading={loading}
             loadingLabel="Sending link…"
+            disabled={cooldown.isCoolingDown}
             className="w-full"
           >
-            Send reset link
+            {cooldown.isCoolingDown
+              ? `Try again in ${cooldown.remainingSeconds}s`
+              : "Send reset link"}
           </Button>
 
           <p className="type-small text-center text-ink-muted">

@@ -1,0 +1,73 @@
+# FLUXORA Authentication & OAuth Guide
+
+This guide documents the **actual implemented authentication flow** (`apps/web`), rate-limit handling, and the **remaining external Dashboard setup** required for Google OAuth and custom SMTP.
+
+## 1. Current Status (Honest)
+
+| Item | Status |
+|---|---|
+| Supabase project ref parity (local web, local API, Vercel prod) | **Verified** (`skunnsphwhvxsolmohft`) |
+| Email/Password Signup, Login, Sign out, Forgot/Reset Password | **Implemented & verified** |
+| PKCE + `token_hash` `/auth/callback` route with open-redirect guard | **Implemented & verified** |
+| In-flight double-submit guards + rate-limit error separation | **Implemented & verified** |
+| `GoogleAuthButton` + OAuth PKCE client flow (18+ & consent gated) | **Code complete — Dashboard config pending** |
+| Hosted Google OAuth provider (`google_enabled`) | **Pending owner setup (`false`)** |
+| Hosted Confirm Email (`mailer_autoconfirm`) | **Currently `false` (verification required)** |
+| Custom SMTP provider (Resend / Brevo) | **Pending owner setup (uses built-in SMTP)** |
+
+## 2. Why `"Too many attempts"` Occurs
+
+Audit of all auth call sites (`apps/web`) confirmed there are **zero** `useEffect`-driven auth calls and **zero** automatic retry loops. The `429` error comes directly from Supabase Auth:
+
+- Supabase's built-in email provider enforces a strict **project-wide email send limit** (~2 confirmation/recovery emails per hour) when `mailer_autoconfirm` is `false`.
+- Individual forms now use synchronous `inFlightRef` guards so one click sends at most **one** request.
+- Error mapping (`apps/web/lib/auth-errors.ts`) separates:
+  - `over_email_send_rate_limit` → *"Confirmation email limit reached. Please try again later or contact support."*
+  - `over_request_rate_limit` / `over_sms_send_rate_limit` → *"Too many attempts. Please try again after the indicated cooldown."*
+  - `email_not_confirmed` → *"Please verify your email before continuing."* (+ inline Resend button)
+  - `invalid_credentials` → *"Email or password is incorrect."* (+ Forgot password link)
+  - `provider_disabled` → *"Google sign-in is not enabled on this Supabase project yet..."*
+  - `network_error` → *"Unable to connect. Check your internet connection and try again."*
+- `useAuthCooldown` shows a live countdown **only** when the server returns a real `Retry-After` header (never fabricates a reset time).
+
+## 3. Manual Setup: Google Cloud OAuth
+
+1. Open **Google Cloud Console** → create/select your project.
+2. Configure the **OAuth consent screen** (External or Internal, app name `FLUXORA`).
+3. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**.
+4. Application type: **Web application**.
+5. **Authorized JavaScript origins:**
+   - `https://fluxora-web-three.vercel.app`
+   - `http://localhost:3000`
+6. **Authorized redirect URI (exact Supabase callback):**
+   - `https://skunnsphwhvxsolmohft.supabase.co/auth/v1/callback`
+7. Copy the generated **Client ID** and **Client Secret**. Never commit or place the Client Secret in `apps/web`.
+
+## 4. Manual Setup: Supabase Dashboard
+
+### A. Enable Google Provider
+**Authentication → Sign In / Providers → Google**
+- Enable **Google**
+- Paste **Client ID** and **Client Secret**
+- Save
+
+### B. Configure URL Configuration
+**Authentication → URL Configuration**
+- **Site URL:** `https://fluxora-web-three.vercel.app`
+- **Redirect URLs:**
+  - `https://fluxora-web-three.vercel.app/auth/callback`
+  - `http://localhost:3000/auth/callback`
+
+### C. Custom SMTP (recommended if keeping Confirm Email ON)
+**Project Settings → Authentication → SMTP Settings**
+- Configure Resend or Brevo (free tier) to lift Supabase's built-in email send limit for signup confirmation, password reset, and resend links.
+- Never store SMTP credentials in frontend code.
+
+### D. Confirm Email (Optional MVP decision)
+- **Keep ON (current):** New email signups show verification pending with **Resend confirmation email** and auto-activate via `/auth/callback`.
+- **Turn OFF (only with owner approval):** `signUp()` returns a live session and automatically redirects straight into `/app` with zero code changes needed.
+
+## 5. Consent & Age Attestation
+
+- **Email Signup:** Both checkboxes (*"I confirm that I am 18 years of age or older."* and Privacy/Terms acceptance) are unchecked by default and required before submission.
+- **Google Signup:** Both checkboxes are validated **before** `signInWithOAuth` begins. Upon returning from Google, first-time OAuth users remain behind the server-side `ConsentGate` until they explicitly save their consent row in `public.consents`. Existing Google users with an accepted consent row enter `/app` directly.

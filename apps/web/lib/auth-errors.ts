@@ -5,6 +5,10 @@ export type AuthErrorCategory =
   | "weak_password"
   | "email_address_invalid"
   | "over_request_rate_limit"
+  | "over_email_send_rate_limit"
+  | "over_sms_send_rate_limit"
+  | "provider_disabled"
+  | "access_denied"
   | "otp_expired"
   | "session_missing"
   | "network_error"
@@ -17,6 +21,9 @@ export interface MappedAuthError {
   canResendVerification?: boolean;
   suggestLogin?: boolean;
   suggestForgotPassword?: boolean;
+  isRateLimit?: boolean;
+  isEmailRateLimit?: boolean;
+  retryAfterSeconds?: number;
 }
 
 interface SupabaseLikeError {
@@ -30,17 +37,97 @@ export function normalizeEmail(raw: string): string {
 }
 
 /**
+ * Safely parse a Retry-After header value (delta-seconds or HTTP-date).
+ * Returns null when absent/invalid so UI never fabricates a reset time.
+ */
+export function parseRetryAfterSeconds(rawHeader: string | null | undefined): number | null {
+  if (!rawHeader) return null;
+  const trimmed = rawHeader.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) {
+    const secs = Number.parseInt(trimmed, 10);
+    return Number.isFinite(secs) && secs > 0 ? Math.min(secs, 3600) : null;
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    const delta = Math.ceil((dateMs - Date.now()) / 1000);
+    return delta > 0 ? Math.min(delta, 3600) : null;
+  }
+  return null;
+}
+
+/**
  * Centralized Supabase Auth error mapper.
- * Produces clear, user-safe guidance without leaking sensitive account existence details
- * or mapping every failure to "Invalid login credentials."
+ * Separates email-send limits from general IP/request limits and never exposes raw server objects.
  */
 export function mapAuthError(
   error: SupabaseLikeError | null | undefined,
-  operation: "signup" | "login" | "resend" | "reset" | "update_password" | "callback",
+  operation: "signup" | "login" | "oauth" | "resend" | "reset" | "update_password" | "callback",
+  retryAfterSeconds?: number | null,
 ): MappedAuthError {
   const code = (error?.code ?? "").toLowerCase();
   const msg = (error?.message ?? "").toLowerCase();
   const status = error?.status;
+  const safeRetry =
+    typeof retryAfterSeconds === "number" && retryAfterSeconds > 0 ? retryAfterSeconds : undefined;
+
+  if (
+    code === "over_email_send_rate_limit" ||
+    msg.includes("email rate limit") ||
+    msg.includes("over email send")
+  ) {
+    return {
+      category: "over_email_send_rate_limit",
+      title: "Confirmation email limit reached",
+      message: "Confirmation email limit reached. Please try again later or contact support.",
+      isRateLimit: true,
+      isEmailRateLimit: true,
+      retryAfterSeconds: safeRetry,
+    };
+  }
+
+  if (code === "over_sms_send_rate_limit" || msg.includes("sms rate limit")) {
+    return {
+      category: "over_sms_send_rate_limit",
+      title: "Too many attempts",
+      message: "Too many attempts. Please try again after the indicated cooldown.",
+      isRateLimit: true,
+      retryAfterSeconds: safeRetry,
+    };
+  }
+
+  if (code === "over_request_rate_limit" || status === 429 || msg.includes("rate limit")) {
+    return {
+      category: "over_request_rate_limit",
+      title: "Too many attempts",
+      message: safeRetry
+        ? "Too many attempts. Please try again after the indicated cooldown."
+        : "Too many attempts. Please wait before trying again.",
+      isRateLimit: true,
+      retryAfterSeconds: safeRetry,
+    };
+  }
+
+  if (
+    code === "provider_disabled" ||
+    msg.includes("provider is not enabled") ||
+    msg.includes("unsupported provider")
+  ) {
+    return {
+      category: "provider_disabled",
+      title: "Google sign-in not enabled",
+      message:
+        "Google sign-in is not enabled on this Supabase project yet. Enable the Google provider in Supabase Dashboard or continue with email.",
+    };
+  }
+
+  if (code === "access_denied" || msg.includes("access_denied") || msg.includes("user cancelled")) {
+    return {
+      category: "access_denied",
+      title: "Sign-in cancelled",
+      message: "Google sign-in was cancelled before finishing. You can try again anytime.",
+    };
+  }
 
   if (
     code === "email_not_confirmed" ||
@@ -50,8 +137,7 @@ export function mapAuthError(
     return {
       category: "email_not_confirmed",
       title: "Email not verified yet",
-      message:
-        "Your account was created, but your email still needs verification. Check your inbox (and spam folder) or resend the confirmation link below.",
+      message: "Please verify your email before continuing.",
       canResendVerification: true,
     };
   }
@@ -64,8 +150,7 @@ export function mapAuthError(
     return {
       category: "invalid_credentials",
       title: "Sign in failed",
-      message:
-        "Email or password is incorrect. If you just signed up, verify your email first or reset your password.",
+      message: "Email or password is incorrect.",
       suggestForgotPassword: true,
     };
   }
@@ -107,20 +192,6 @@ export function mapAuthError(
     };
   }
 
-  if (
-    code === "over_request_rate_limit" ||
-    code === "over_email_send_rate_limit" ||
-    status === 429 ||
-    msg.includes("rate limit")
-  ) {
-    return {
-      category: "over_request_rate_limit",
-      title: "Too many attempts",
-      message:
-        "Email or sign-in rate limit reached. Please wait a couple of minutes before trying again.",
-    };
-  }
-
   if (code === "otp_expired" || msg.includes("expired") || msg.includes("invalid token")) {
     return {
       category: "otp_expired",
@@ -148,7 +219,7 @@ export function mapAuthError(
     return {
       category: "network_error",
       title: "Connection issue",
-      message: "Could not reach the authentication service. Check your connection and retry.",
+      message: "Unable to connect. Check your internet connection and try again.",
     };
   }
 
@@ -161,7 +232,7 @@ export function mapAuthError(
 }
 
 /**
- * Safe dev-only diagnostic logger for auth operations.
+ * Safe dev-only diagnostic logger for auth errors.
  * NEVER logs passwords, access/refresh tokens, keys, or raw Authorization headers.
  */
 export function logAuthEvent(

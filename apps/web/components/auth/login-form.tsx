@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Mail } from "lucide-react";
 import { z } from "zod";
 
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import {
   Banner,
   Button,
@@ -15,6 +16,7 @@ import {
   CardHeader,
   Input,
 } from "@/components/ui";
+import { useAuthCooldown } from "@/hooks/use-auth-cooldown";
 import {
   logAuthEvent,
   mapAuthError,
@@ -37,6 +39,11 @@ export function LoginForm({
   initialErrorCode?: string;
 }) {
   const router = useRouter();
+  const inFlightRef = React.useRef(false);
+  const resendInFlightRef = React.useRef(false);
+  const loginCooldown = useAuthCooldown("fluxora:auth_cd:login");
+  const resendCooldown = useAuthCooldown("fluxora:auth_cd:resend");
+
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
@@ -50,6 +57,8 @@ export function LoginForm({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlightRef.current || loading || loginCooldown.isCoolingDown) return;
+
     setMappedError(null);
     setResendMessage(null);
     setFieldErrors({});
@@ -68,6 +77,7 @@ export function LoginForm({
       return;
     }
 
+    inFlightRef.current = true;
     setLoading(true);
     try {
       const supabase = createSupabaseBrowserClient();
@@ -79,6 +89,9 @@ export function LoginForm({
       if (error) {
         const mapped = mapAuthError(error, "login");
         logAuthEvent("login", { category: mapped.category, status: error.status });
+        if (mapped.retryAfterSeconds) {
+          loginCooldown.startCooldown(mapped.retryAfterSeconds);
+        }
         setMappedError(mapped);
         return;
       }
@@ -99,16 +112,19 @@ export function LoginForm({
       logAuthEvent("login", { category: mapped.category });
       setMappedError(mapped);
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   }
 
   async function handleResendVerification() {
+    if (resendInFlightRef.current || resending || resendCooldown.isCoolingDown) return;
     const normalizedEmail = normalizeEmail(email);
     if (!normalizedEmail) {
       setFieldErrors({ email: "Enter your email address above first." });
       return;
     }
+    resendInFlightRef.current = true;
     setResending(true);
     setResendMessage(null);
     try {
@@ -119,13 +135,18 @@ export function LoginForm({
         options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/app` },
       });
       if (error) {
-        setMappedError(mapAuthError(error, "resend"));
+        const mapped = mapAuthError(error, "resend");
+        if (mapped.retryAfterSeconds) {
+          resendCooldown.startCooldown(mapped.retryAfterSeconds);
+        }
+        setMappedError(mapped);
         return;
       }
       setResendMessage("Confirmation email sent again. Check your inbox and spam folder.");
     } catch {
       setMappedError(mapAuthError({ message: "Failed to fetch" }, "resend"));
     } finally {
+      resendInFlightRef.current = false;
       setResending(false);
     }
   }
@@ -137,36 +158,59 @@ export function LoginForm({
         <h1 className="type-h2 text-ink">Log in to FLUXORA</h1>
         <CardDescription>Access your saved D2C ideas and workspace.</CardDescription>
       </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-          {mappedError && (
-            <Banner variant="danger" title={mappedError.title}>
-              <div className="flex flex-col gap-2">
-                <p>{mappedError.message}</p>
-                <div className="flex flex-wrap items-center gap-3 text-xs font-medium">
-                  {mappedError.canResendVerification && (
-                    <button
-                      type="button"
-                      disabled={resending}
-                      onClick={handleResendVerification}
-                      className="inline-flex cursor-pointer items-center gap-1 underline underline-offset-4 disabled:opacity-50"
-                    >
-                      <Mail className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
-                      {resending ? "Sending…" : "Resend verification email"}
-                    </button>
-                  )}
-                  {mappedError.suggestForgotPassword && (
-                    <Link href="/forgot-password" className="underline underline-offset-4">
-                      Forgot password?
-                    </Link>
-                  )}
-                </div>
+      <CardContent className="flex flex-col gap-4">
+        {mappedError && (
+          <Banner variant="danger" title={mappedError.title}>
+            <div className="flex flex-col gap-2">
+              <p>{mappedError.message}</p>
+              {loginCooldown.isCoolingDown && (
+                <p className="type-numeric text-xs">
+                  Retry available in {loginCooldown.remainingSeconds}s.
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-3 text-xs font-medium">
+                {mappedError.canResendVerification && (
+                  <button
+                    type="button"
+                    disabled={resending || resendCooldown.isCoolingDown}
+                    onClick={handleResendVerification}
+                    className="inline-flex cursor-pointer items-center gap-1 underline underline-offset-4 disabled:opacity-50"
+                  >
+                    <Mail className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+                    {resending
+                      ? "Sending…"
+                      : resendCooldown.isCoolingDown
+                        ? `Resend in ${resendCooldown.remainingSeconds}s`
+                        : "Resend verification email"}
+                  </button>
+                )}
+                {mappedError.suggestForgotPassword && (
+                  <Link href="/forgot-password" className="underline underline-offset-4">
+                    Forgot password?
+                  </Link>
+                )}
               </div>
-            </Banner>
-          )}
+            </div>
+          </Banner>
+        )}
 
-          {resendMessage && <Banner variant="info">{resendMessage}</Banner>}
+        {resendMessage && <Banner variant="info">{resendMessage}</Banner>}
 
+        {/* Google OAuth option above email/password login */}
+        <GoogleAuthButton
+          mode="login"
+          nextPath={nextPath}
+          disabled={loading}
+          onError={(err) => setMappedError(err)}
+        />
+
+        <div className="relative flex items-center gap-3 py-1" aria-hidden="true">
+          <span className="h-px flex-1 bg-ice" />
+          <span className="type-label text-[10px] text-ink-muted">OR</span>
+          <span className="h-px flex-1 bg-ice" />
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
           <Input
             label="Email address"
             type="email"
@@ -219,9 +263,12 @@ export function LoginForm({
             size="lg"
             loading={loading}
             loadingLabel="Logging in…"
+            disabled={loginCooldown.isCoolingDown}
             className="mt-1 w-full"
           >
-            Log in
+            {loginCooldown.isCoolingDown
+              ? `Try again in ${loginCooldown.remainingSeconds}s`
+              : "Log in"}
           </Button>
 
           <p className="type-small text-center text-ink-muted">
