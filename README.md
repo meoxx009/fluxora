@@ -29,7 +29,8 @@
   <img src="https://img.shields.io/badge/ReportLab-5.2_(₹_font)-A28089?style=flat-square" alt="ReportLab 5.2" />
 </p>
 
-> **Honesty notice:** FLUXORA is a hackathon prototype by **Team Byte Brains**. It is not yet deployed to a public URL. All financial outputs are **estimates from user-editable assumptions**, never guaranteed profits. Legal rules are **guidance, not legal advice**. Supplier listings are **curated from public sources, not a quality guarantee**.
+> **Live deployment:** Frontend at **https://fluxora-web-three.vercel.app/** (`apps/web`, Next.js) · API health at **https://fluxora-omega-ebon.vercel.app/health** (`apps/api`, FastAPI).  
+> **Honesty notice:** All financial outputs are **estimates from user-editable assumptions**, never guaranteed profits. Legal rules are **guidance, not legal advice**. Supplier listings are **curated from public sources, not a quality guarantee**.
 
 <p align="center">
   <img src="docs/assets/readme/divider-flow.svg" alt="" width="100%" />
@@ -330,17 +331,12 @@ fluxora/
 
 Ping `GET /health` to wake the API · verify your demo account · confirm caches are loaded · run `test:shell` & `test:e2e`.
 
-## Team Byte Brains
+## Contributors
 
-| Member | Role |
-| :--- | :--- |
-| **Abhinav Shukla** | Team Lead |
-| **Kartik Tiwari** | Member |
-| **Ankit Kumar Gupta** | Member |
-| **Sujay Pratap Singh** | Member |
+Built for India's first-time D2C founders.
 
-*Status: Hackathon prototype. Not production-ready. Estimates are not guarantees.*
+*Estimates are not guarantees. Legal information is guidance, not legal advice.*
 
 <p align="center">
-  <img src="docs/assets/readme/footer-wave.svg" alt="FLUXORA — Team Byte Brains" width="100%" />
+  <img src="docs/assets/readme/footer-wave.svg" alt="FLUXORA — Simulate before you invest." width="100%" />
 </p>

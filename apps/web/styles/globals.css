@@ -250,31 +250,31 @@
   }
 }
 
-/* Custom cursor hiding rule — active ONLY after custom cursor confirms mouse tracking */
+/* Custom cursor hiding rule — active ONLY after CustomCursor sets data-custom-cursor-ready="true" */
 @media (hover: hover) and (pointer: fine) {
-  html.fluxora-cursor-active,
-  html.fluxora-cursor-active body,
-  html.fluxora-cursor-active a,
-  html.fluxora-cursor-active button,
-  html.fluxora-cursor-active [role="button"],
-  html.fluxora-cursor-active [data-cursor-label] {
+  html[data-custom-cursor-ready="true"],
+  html[data-custom-cursor-ready="true"] body,
+  html[data-custom-cursor-ready="true"] a,
+  html[data-custom-cursor-ready="true"] button,
+  html[data-custom-cursor-ready="true"] [role="button"],
+  html[data-custom-cursor-ready="true"] [data-cursor-label] {
     cursor: none !important;
   }
 
-  html.fluxora-cursor-active input,
-  html.fluxora-cursor-active textarea,
-  html.fluxora-cursor-active select,
-  html.fluxora-cursor-active [contenteditable="true"],
-  html.fluxora-cursor-active input[type="range"] {
+  html[data-custom-cursor-ready="true"] input,
+  html[data-custom-cursor-ready="true"] textarea,
+  html[data-custom-cursor-ready="true"] select,
+  html[data-custom-cursor-ready="true"] [contenteditable="true"],
+  html[data-custom-cursor-ready="true"] input[type="range"] {
     cursor: auto !important;
   }
 
-  html.fluxora-cursor-active input[type="text"],
-  html.fluxora-cursor-active input[type="email"],
-  html.fluxora-cursor-active input[type="password"],
-  html.fluxora-cursor-active input[type="search"],
-  html.fluxora-cursor-active input[type="number"],
-  html.fluxora-cursor-active textarea {
+  html[data-custom-cursor-ready="true"] input[type="text"],
+  html[data-custom-cursor-ready="true"] input[type="email"],
+  html[data-custom-cursor-ready="true"] input[type="password"],
+  html[data-custom-cursor-ready="true"] input[type="search"],
+  html[data-custom-cursor-ready="true"] input[type="number"],
+  html[data-custom-cursor-ready="true"] textarea {
     cursor: text !important;
   }
 }
