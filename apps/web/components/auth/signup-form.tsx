@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Eye, EyeOff } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Mail } from "lucide-react";
 import { z } from "zod";
 
 import {
@@ -15,6 +15,12 @@ import {
   CardHeader,
   Input,
 } from "@/components/ui";
+import {
+  logAuthEvent,
+  mapAuthError,
+  normalizeEmail,
+  type MappedAuthError,
+} from "@/lib/auth-errors";
 import { CURRENT_POLICY_VERSION } from "@/lib/auth-helpers";
 import { recordConsent } from "@/lib/consent";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -46,16 +52,29 @@ export function SignupForm() {
     ageConfirmed?: string;
     consent?: string;
   }>({});
-  const [formError, setFormError] = React.useState<string | null>(null);
+  const [mappedError, setMappedError] = React.useState<MappedAuthError | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [verificationSent, setVerificationSent] = React.useState(false);
+  const [pendingEmail, setPendingEmail] = React.useState("");
+  const [resending, setResending] = React.useState(false);
+  const [resendMessage, setResendMessage] = React.useState<string | null>(null);
+  const [resendError, setResendError] = React.useState<string | null>(null);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setFormError(null);
+    setMappedError(null);
     setFieldErrors({});
+    setResendMessage(null);
+    setResendError(null);
 
-    const parsed = SignupSchema.safeParse({ fullName, email, password, ageConfirmed, consent });
+    const normalizedEmail = normalizeEmail(email);
+    const parsed = SignupSchema.safeParse({
+      fullName,
+      email: normalizedEmail,
+      password,
+      ageConfirmed,
+      consent,
+    });
     if (!parsed.success) {
       const nextErrors: typeof fieldErrors = {};
       for (const issue of parsed.error.issues) {
@@ -92,18 +111,36 @@ export function SignupForm() {
       });
 
       if (error) {
-        setFormError(error.message);
+        const mapped = mapAuthError(error, "signup");
+        logAuthEvent("signup", { category: mapped.category, status: error.status });
+        setMappedError(mapped);
         return;
       }
 
+      // Supabase returns empty identities[] for already-registered emails when enumeration protection is ON.
+      const isDuplicateMasked =
+        data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0;
+      if (isDuplicateMasked) {
+        logAuthEvent("signup", {
+          category: "user_already_exists",
+          hasUser: true,
+          hasSession: false,
+        });
+        setMappedError(mapAuthError({ code: "user_already_exists" }, "signup"));
+        return;
+      }
+
+      // MODE A: Confirm Email OFF -> immediate real authenticated session + auto redirect!
       if (data.session && data.user) {
+        logAuthEvent("signup", { hasUser: true, hasSession: true });
         const { error: consentError } = await recordConsent(
           supabase,
           data.user.id,
           CURRENT_POLICY_VERSION,
         );
         if (consentError) {
-          setFormError("Account created, but consent could not be saved. Log in to accept.");
+          router.replace("/app");
+          router.refresh();
           return;
         }
         router.replace("/app");
@@ -111,11 +148,43 @@ export function SignupForm() {
         return;
       }
 
+      // MODE B: Confirm Email ON -> honest verification-pending screen with Resend option.
+      logAuthEvent("signup", { hasUser: Boolean(data.user), hasSession: false });
+      setPendingEmail(parsed.data.email);
       setVerificationSent(true);
     } catch {
-      setFormError("Unable to create your account right now. Please try again.");
+      const mapped = mapAuthError({ message: "Failed to fetch" }, "signup");
+      logAuthEvent("signup", { category: mapped.category });
+      setMappedError(mapped);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResendConfirmation() {
+    if (!pendingEmail) return;
+    setResending(true);
+    setResendMessage(null);
+    setResendError(null);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const callbackUrl = `${window.location.origin}/auth/callback?next=/app`;
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: pendingEmail,
+        options: { emailRedirectTo: callbackUrl },
+      });
+      if (error) {
+        const mapped = mapAuthError(error, "resend");
+        logAuthEvent("resend_confirmation", { category: mapped.category, status: error.status });
+        setResendError(mapped.message);
+        return;
+      }
+      setResendMessage("Confirmation email sent again. Check your inbox and spam folder.");
+    } catch {
+      setResendError("Could not resend the confirmation email right now. Please try again.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -123,22 +192,56 @@ export function SignupForm() {
     return (
       <Card className="rounded-xl border-ice shadow-md">
         <CardHeader className="items-start gap-3">
-          <span className="inline-flex size-11 items-center justify-center rounded-full bg-powder text-ink">
-            <CheckCircle2 className="size-5" strokeWidth={1.5} aria-hidden="true" />
+          <span className="inline-flex size-11 items-center justify-center rounded-full bg-powder text-obsidian">
+            <CheckCircle2 className="size-5" strokeWidth={1.6} aria-hidden="true" />
           </span>
-          <h1 className="type-h2 text-ink">Check your email</h1>
+          <h1 className="type-h2 text-obsidian">Verify your email to continue</h1>
           <CardDescription>
-            We sent a verification link to your inbox. Once confirmed, your consent (
-            {CURRENT_POLICY_VERSION}) and profile are saved automatically.
+            Your account was created for <strong className="text-obsidian">{pendingEmail}</strong>,
+            and email confirmation is currently required before logging in. Open the link we sent to
+            activate your session automatically (policy {CURRENT_POLICY_VERSION} will be saved on
+            confirmation).
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button asChild variant="primary">
-            <Link href="/login">Go to log in</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/demo">Explore demo meanwhile</Link>
-          </Button>
+        <CardContent className="flex flex-col gap-4">
+          {resendMessage && <Banner variant="info">{resendMessage}</Banner>}
+          {resendError && <Banner variant="danger">{resendError}</Banner>}
+
+          <div className="flex flex-wrap gap-3">
+            <Button
+              type="button"
+              variant="primary"
+              loading={resending}
+              loadingLabel="Sending…"
+              onClick={handleResendConfirmation}
+            >
+              <Mail className="size-4" strokeWidth={1.6} aria-hidden="true" />
+              Resend confirmation email
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setVerificationSent(false);
+                setResendMessage(null);
+                setResendError(null);
+              }}
+            >
+              Change email
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-ice pt-3 text-sm">
+            <Link href="/login" className="font-medium text-obsidian underline underline-offset-4">
+              Go to log in
+            </Link>
+            <Link
+              href="/demo"
+              className="text-ink-muted underline underline-offset-4 hover:text-ink"
+            >
+              Explore demo meanwhile
+            </Link>
+          </div>
         </CardContent>
       </Card>
     );
@@ -155,9 +258,25 @@ export function SignupForm() {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-          {formError && (
-            <Banner variant="danger" title="Sign up failed">
-              {formError}
+          {mappedError && (
+            <Banner variant="danger" title={mappedError.title}>
+              <div className="flex flex-col gap-2">
+                <p>{mappedError.message}</p>
+                {(mappedError.suggestLogin || mappedError.suggestForgotPassword) && (
+                  <div className="flex flex-wrap gap-3 text-xs font-medium">
+                    {mappedError.suggestLogin && (
+                      <Link href="/login" className="underline underline-offset-4">
+                        Go to log in
+                      </Link>
+                    )}
+                    {mappedError.suggestForgotPassword && (
+                      <Link href="/forgot-password" className="underline underline-offset-4">
+                        Forgot password?
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </div>
             </Banner>
           )}
 

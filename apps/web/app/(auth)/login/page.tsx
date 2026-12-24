@@ -6,12 +6,12 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const params = await searchParams;
   return (
     <AuthShell>
-      <LoginForm nextPath={params.next} />
+      <LoginForm nextPath={params.next} initialErrorCode={params.error} />
     </AuthShell>
   );
 }

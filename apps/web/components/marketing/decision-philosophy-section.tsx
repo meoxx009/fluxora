@@ -11,9 +11,28 @@ export function DecisionPhilosophySection() {
   return (
     <section
       aria-labelledby="philosophy-heading"
-      className="border-t border-ice bg-canvas py-16 md:py-24"
+      className="relative overflow-clip border-t border-ice bg-canvas py-16 md:py-24"
     >
-      <div className="container-marketing flex flex-col gap-10">
+      {/* Subtle circular background motif echoing the hero orbital rings */}
+      <svg
+        viewBox="0 0 360 360"
+        fill="none"
+        aria-hidden="true"
+        className="animate-orbit-slow pointer-events-none absolute -top-24 -right-24 h-72 w-72 text-ice opacity-60"
+        style={{ animationDuration: "46s" }}
+      >
+        <circle
+          cx="180"
+          cy="180"
+          r="168"
+          stroke="currentColor"
+          strokeWidth="1"
+          strokeDasharray="5 9"
+        />
+        <circle cx="180" cy="180" r="120" stroke="currentColor" strokeWidth="1" />
+      </svg>
+
+      <div className="container-marketing relative z-10 flex flex-col gap-10">
         <Reveal className="flex max-w-2xl flex-col gap-2.5">
           <p className="type-label text-ink-muted">The mindset</p>
           <h2 id="philosophy-heading" className="type-h2 text-obsidian">

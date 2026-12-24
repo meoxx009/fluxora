@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import type { EmailOtpType } from "@supabase/supabase-js";
 
+import { mapAuthError } from "@/lib/auth-errors";
 import { CURRENT_POLICY_VERSION, safeInternalRedirect } from "@/lib/auth-helpers";
 import { recordConsent } from "@/lib/consent";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -7,16 +9,26 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");
+  const tokenHash = searchParams.get("token_hash");
+  const type = searchParams.get("type") as EmailOtpType | null;
   const next = safeInternalRedirect(searchParams.get("next"), "/app");
 
-  if (!code) {
-    return NextResponse.redirect(`${origin}/login?error=missing_code`);
-  }
-
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) {
-    return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
+
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      const mapped = mapAuthError(error, "callback");
+      return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(mapped.category)}`);
+    }
+  } else if (tokenHash && type) {
+    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+    if (error) {
+      const mapped = mapAuthError(error, "callback");
+      return NextResponse.redirect(`${origin}/login?error=${encodeURIComponent(mapped.category)}`);
+    }
+  } else {
+    return NextResponse.redirect(`${origin}/login?error=missing_code`);
   }
 
   const {

@@ -147,44 +147,62 @@ export function HeroSection() {
           {/* Concentric orbital rings behind the card */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 z-0 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 sm:h-[440px] sm:w-[440px] lg:left-[56%]"
+            className="pointer-events-none absolute top-1/2 left-1/2 z-0 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 sm:h-[460px] sm:w-[460px] lg:left-[56%]"
           >
+            {/* Outer solid orbit (34s clockwise) with obsidian + subtle lime orbital markers */}
             <svg
-              viewBox="0 0 440 440"
+              viewBox="0 0 460 460"
               fill="none"
               className={cn("animate-orbit h-full w-full text-powder", pauseClass)}
+              style={{ animationDuration: "34s" }}
             >
               <circle
-                cx="220"
-                cy="220"
-                r="210"
+                cx="230"
+                cy="230"
+                r="220"
                 stroke="currentColor"
-                strokeWidth="1"
-                opacity="0.55"
+                strokeWidth="1.1"
+                opacity="0.6"
               />
-              <circle cx="220" cy="10" r="4.5" className="fill-obsidian" />
+              <circle cx="230" cy="10" r="4.5" className="fill-obsidian" />
+              <circle
+                cx="450"
+                cy="230"
+                r="3.5"
+                className="fill-lime stroke-obsidian/60"
+                strokeWidth="1"
+              />
             </svg>
+            {/* Middle dashed orbit (26s counter-clockwise) */}
             <svg
-              viewBox="0 0 440 440"
+              viewBox="0 0 460 460"
               fill="none"
               className={cn(
                 "animate-orbit-slow absolute inset-0 h-full w-full text-ice",
                 pauseClass,
               )}
+              style={{ animationDuration: "26s" }}
             >
               <circle
-                cx="220"
-                cy="220"
-                r="168"
+                cx="230"
+                cy="230"
+                r="174"
                 stroke="currentColor"
-                strokeWidth="1.2"
+                strokeWidth="1.25"
                 strokeDasharray="6 10"
               />
-              <circle cx="388" cy="220" r="3.5" className="fill-powder" />
+              <circle cx="404" cy="230" r="3.5" className="fill-powder" />
             </svg>
-            <div className={cn("animate-hero-float h-full w-full", pauseClass)}>
-              <svg viewBox="0 0 440 440" fill="none" className="absolute inset-0 h-full w-full">
-                <circle cx="220" cy="220" r="126" className="stroke-taupe/35" strokeWidth="1" />
+            {/* Inner orbit (40s slow clockwise + subtle float, properly overlaid with absolute inset-0) */}
+            <div className={cn("animate-hero-float absolute inset-0 h-full w-full", pauseClass)}>
+              <svg
+                viewBox="0 0 460 460"
+                fill="none"
+                className={cn("animate-orbit h-full w-full", pauseClass)}
+                style={{ animationDuration: "40s" }}
+              >
+                <circle cx="230" cy="230" r="128" className="stroke-taupe/35" strokeWidth="1" />
+                <circle cx="230" cy="358" r="2.75" className="fill-taupe/70" />
               </svg>
             </div>
           </div>

@@ -1,5 +1,11 @@
 export function safeInternalRedirect(target: string | null | undefined, fallback = "/app"): string {
-  if (!target || !target.startsWith("/") || target.startsWith("//")) {
+  if (
+    !target ||
+    !target.startsWith("/") ||
+    target.startsWith("//") ||
+    target.startsWith("/\\") ||
+    target.includes("://")
+  ) {
     return fallback;
   }
   return target;

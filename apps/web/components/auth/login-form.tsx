@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Mail } from "lucide-react";
 import { z } from "zod";
 
 import {
@@ -15,6 +15,12 @@ import {
   CardHeader,
   Input,
 } from "@/components/ui";
+import {
+  logAuthEvent,
+  mapAuthError,
+  normalizeEmail,
+  type MappedAuthError,
+} from "@/lib/auth-errors";
 import { safeInternalRedirect } from "@/lib/auth-helpers";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -23,21 +29,33 @@ const LoginSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters."),
 });
 
-export function LoginForm({ nextPath }: { nextPath?: string }) {
+export function LoginForm({
+  nextPath,
+  initialErrorCode,
+}: {
+  nextPath?: string;
+  initialErrorCode?: string;
+}) {
   const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
   const [fieldErrors, setFieldErrors] = React.useState<{ email?: string; password?: string }>({});
-  const [formError, setFormError] = React.useState<string | null>(null);
+  const [mappedError, setMappedError] = React.useState<MappedAuthError | null>(() =>
+    initialErrorCode ? mapAuthError({ code: initialErrorCode }, "callback") : null,
+  );
   const [loading, setLoading] = React.useState(false);
+  const [resending, setResending] = React.useState(false);
+  const [resendMessage, setResendMessage] = React.useState<string | null>(null);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setFormError(null);
+    setMappedError(null);
+    setResendMessage(null);
     setFieldErrors({});
 
-    const parsed = LoginSchema.safeParse({ email, password });
+    const normalizedEmail = normalizeEmail(email);
+    const parsed = LoginSchema.safeParse({ email: normalizedEmail, password });
     if (!parsed.success) {
       const nextErrors: { email?: string; password?: string } = {};
       for (const issue of parsed.error.issues) {
@@ -53,23 +71,62 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
     setLoading(true);
     try {
       const supabase = createSupabaseBrowserClient();
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: parsed.data.email,
         password: parsed.data.password,
       });
 
       if (error) {
-        setFormError(error.message);
+        const mapped = mapAuthError(error, "login");
+        logAuthEvent("login", { category: mapped.category, status: error.status });
+        setMappedError(mapped);
         return;
       }
 
+      if (!data.session) {
+        const mapped = mapAuthError({ code: "session_missing" }, "login");
+        logAuthEvent("login", { category: mapped.category, hasSession: false });
+        setMappedError(mapped);
+        return;
+      }
+
+      logAuthEvent("login", { hasUser: Boolean(data.user), hasSession: true });
       const target = safeInternalRedirect(nextPath, "/app");
       router.replace(target);
       router.refresh();
     } catch {
-      setFormError("Unable to sign in right now. Please try again.");
+      const mapped = mapAuthError({ message: "Failed to fetch" }, "login");
+      logAuthEvent("login", { category: mapped.category });
+      setMappedError(mapped);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    const normalizedEmail = normalizeEmail(email);
+    if (!normalizedEmail) {
+      setFieldErrors({ email: "Enter your email address above first." });
+      return;
+    }
+    setResending(true);
+    setResendMessage(null);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: normalizedEmail,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/app` },
+      });
+      if (error) {
+        setMappedError(mapAuthError(error, "resend"));
+        return;
+      }
+      setResendMessage("Confirmation email sent again. Check your inbox and spam folder.");
+    } catch {
+      setMappedError(mapAuthError({ message: "Failed to fetch" }, "resend"));
+    } finally {
+      setResending(false);
     }
   }
 
@@ -82,11 +139,33 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-          {formError && (
-            <Banner variant="danger" title="Sign in failed">
-              {formError}
+          {mappedError && (
+            <Banner variant="danger" title={mappedError.title}>
+              <div className="flex flex-col gap-2">
+                <p>{mappedError.message}</p>
+                <div className="flex flex-wrap items-center gap-3 text-xs font-medium">
+                  {mappedError.canResendVerification && (
+                    <button
+                      type="button"
+                      disabled={resending}
+                      onClick={handleResendVerification}
+                      className="inline-flex cursor-pointer items-center gap-1 underline underline-offset-4 disabled:opacity-50"
+                    >
+                      <Mail className="size-3.5" strokeWidth={1.6} aria-hidden="true" />
+                      {resending ? "Sending…" : "Resend verification email"}
+                    </button>
+                  )}
+                  {mappedError.suggestForgotPassword && (
+                    <Link href="/forgot-password" className="underline underline-offset-4">
+                      Forgot password?
+                    </Link>
+                  )}
+                </div>
+              </div>
             </Banner>
           )}
+
+          {resendMessage && <Banner variant="info">{resendMessage}</Banner>}
 
           <Input
             label="Email address"
@@ -125,13 +204,22 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
             </button>
           </div>
 
+          <div className="flex justify-end">
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-ink-muted underline underline-offset-4 hover:text-obsidian"
+            >
+              Forgot password?
+            </Link>
+          </div>
+
           <Button
             type="submit"
             variant="primary"
             size="lg"
             loading={loading}
             loadingLabel="Logging in…"
-            className="mt-2 w-full"
+            className="mt-1 w-full"
           >
             Log in
           </Button>
