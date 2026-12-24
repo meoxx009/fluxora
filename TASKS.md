@@ -38,10 +38,10 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 - [ ] T3.8 (FE) Radar page: progressive loader, result cards, gauge, signal bars, provenance tags. *(`RadarWorkspace`, `/demo/radar`, `/app/ideas/[id]/radar` + `loading.tsx`, E2E/axe 0 violations, 360px/1440px verified; stays unchecked until real niches & live SerpApi call verified.)*
 
 ## Phase 4 — Blueprint & AI (Day 12–15)
-- [ ] T4.1 (BE) PDF template (HTML→PDF) using saved results; disclaimers; sources section.
-- [ ] T4.2 (FE) Blueprint preview page + confirmation dialog + download.
-- [ ] T4.3 (BE) `/ai/explain` (Gemini, cached, rate limited, template fallback).
-- [ ] T4.4 (FE) "Explain this" buttons on Radar/Simulator results.
+- [ ] T4.1 (BE) PDF template (HTML→PDF) using saved results; disclaimers; sources section. *(ReportLab + bundled `NotoSans` TTF for `₹` U+20B9, owner-only `POST /api/v1/blueprint/pdf` w/ `confirmed: true`, `pypdf` round-trip verified; stays unchecked until verified with real `legal_rules`/`suppliers`/`niches` data.)*
+- [ ] T4.2 (FE) Blueprint preview page + confirmation dialog + download. *(`BlueprintWorkspace`, `/demo/blueprint`, `/app/ideas/[id]/blueprint` + `loading.tsx`, Radix confirm dialog, E2E/axe 0 violations, 360px/1440px verified; stays unchecked until PDF with real module data is verified.)*
+- [ ] T4.3 (BE) `/ai/explain` (Gemini, cached, rate limited, template fallback). *(`POST /api/v1/blueprint/explain` w/ `GEMINI_MODEL` from env, 10/min rate limit, `<data>` prompt-injection isolation, strict numeric grounding validator rejecting unverified numbers, template fallback, live `gemini-helium` call verified; stays unchecked until full real-data Blueprint PDF is verified.)*
+- [ ] T4.4 (FE) "Explain this" buttons on Radar/Simulator results. *(Blueprint "Generate summary" button wired; Radar/Simulator buttons pending.)*
 
 ## Phase 5 — Landing & marketing (Day 14–19)
 *(Landing v1 pulled forward in Prompt 2A: sticky nav, hero + static Simulator preview, problem, 3-step tree-flow How it works, 6 modules, honesty strip, FAQ, final CTA, footer with Team Byte Brains; specimen moved to dev-only `/dev/specimen`; minimal `/demo` placeholder added. Remaining for Phase 5 polish: full interactive Live Simulator Preview wired to Phase 1 engine, Comparison table, Security dark section, Who it's for cards, Pricing toggle, waitlist form, `/pricing` `/security` `/faq` `/about` `/contact` `/privacy` `/terms` `/disclaimer` pages, SEO metadata/OG/sitemap/robots.)*

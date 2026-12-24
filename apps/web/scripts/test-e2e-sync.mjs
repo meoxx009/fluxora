@@ -477,6 +477,30 @@ try {
   }
   assert(demoWrites.length === 0, `Demo radar wrote to Supabase: ${demoWrites.join(", ")}`);
   console.log("[E2E] /demo/radar comparability note + empty state + 0 DB writes: PASS");
+
+  // Demo blueprint check: preview + Not done yet + zero Supabase writes
+  await dp.setViewportSize({ width: 1440, height: 900 });
+  await dp.goto(`${WEB_URL}/demo/blueprint`, { waitUntil: "networkidle" });
+  await dp.getByText("Not done yet").first().waitFor({ state: "visible", timeout: 10000 });
+  await runAxe(dp, "/demo/blueprint");
+  if (CAPTURE) {
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "blueprint-v1-1440-demo.png"),
+      fullPage: true,
+    });
+    await dp.setViewportSize({ width: 360, height: 800 });
+    await dp.waitForTimeout(200);
+    const demoBpOverflow = await dp.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!demoBpOverflow, "Horizontal overflow on /demo/blueprint at 360px");
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "blueprint-v1-360-demo.png"),
+      fullPage: true,
+    });
+  }
+  assert(demoWrites.length === 0, `Demo blueprint wrote to Supabase: ${demoWrites.join(", ")}`);
+  console.log("[E2E] /demo/blueprint preview + 0 DB writes + 360px: PASS");
   await demoCtx.close();
 
   // Open idea overview & Finance module (signed-in save -> reload -> isolate)
@@ -713,6 +737,40 @@ try {
     await pA.setViewportSize({ width: 1440, height: 900 });
   }
   console.log("[E2E] /app/ideas/[id]/radar comparability note + empty state + 360px: PASS");
+
+  // Signed-in Blueprint preview: real saved Finance + Sim numbers, confirmation dialog, axe, 360px
+  await pA.goto(`${ideaUrl}/blueprint`, { waitUntil: "networkidle" });
+  await pA
+    .getByText("2,00,000")
+    .first()
+    .waitFor({ state: "visible", timeout: 10000 })
+    .catch(() => {});
+  await pA.getByText(profitAfterReload).first().waitFor({ state: "visible", timeout: 10000 });
+  await pA.getByText(savedP50).first().waitFor({ state: "visible", timeout: 10000 });
+  await pA.getByTestId("blueprint-export-btn").click();
+  await pA
+    .getByTestId("blueprint-confirm-export-btn")
+    .waitFor({ state: "visible", timeout: 10000 });
+  await pA.getByRole("button", { name: "Cancel" }).click();
+  await runAxe(pA, "/app/ideas/[id]/blueprint");
+  if (CAPTURE) {
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "blueprint-v1-1440-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 360, height: 800 });
+    await pA.waitForTimeout(200);
+    const appBpOverflow = await pA.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!appBpOverflow, "Horizontal overflow on /app/ideas/[id]/blueprint at 360px");
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "blueprint-v1-360-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 1440, height: 900 });
+  }
+  console.log("[E2E] /app/ideas/[id]/blueprint preview + confirm dialog + 360px: PASS");
 
   // Mobile 360px screenshots of /app and idea overview
   if (CAPTURE) {
