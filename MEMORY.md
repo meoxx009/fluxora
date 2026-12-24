@@ -35,6 +35,7 @@
 | D25 | Built `apps/web/lib/finance.ts` (T1.1, pure functions, `computeProfit` exported for `simulator.ts`) + empty `apps/web/tests/fixtures/excel-expected.json` + skipped comparison test. T1.1 stays `[ ]` until human-supplied Excel golden cases pass. | Keeps formula single-source and honest (no AI-generated Excel expected values) |
 | D26 | Built Finance Planner UI (`T1.4`) using `finance.ts` + `finance-form.ts` only (no formulas in components, no new chart dependency — token-styled SVG `FinanceProfitChart`). Uses existing `finance_inputs` table & RLS (no migration needed). Demo `/demo/finance` performs zero DB writes. | Clean separation of math from UI, honest loss rendering, zero bundle bloat |
 | D27 | Built `apps/web/lib/simulator.ts` (`T1.2`), `workers/sim.worker.ts`, and `hooks/use-simulation.ts` (`T1.3`): calls `finance.ts` `computeProfit` & `computeBreakEvenOrders` directly (zero formula duplication), Mulberry32 seed 42, closed-form triangular quantile (sampling + tornado P10/P90), Excel `PERCENTILE.INC`, strict bounds-mismatch validation (never silently mutates bounds), Decision 26 `run`/`result`/`error` protocol + 150 ms debounce. Measured 1.20 ms for 5,000 runs + tornado. | Single source of truth, reproducible, instant UX (< 100 ms target) |
+| D28 | Built Decision Simulator UI (`T1.5`) across `/demo/simulator` (0 DB writes) and `/app/ideas/[id]/simulator` (saves inputs, seed, and results to `public.simulations`, no migration needed). Extracted pure `handleSimWorkerMessage` into `apps/web/lib/sim-worker-handler.ts` so `workers/sim.worker.ts` stays export-free with unconditional top-level `self.addEventListener("message", ...)` (prevents Next.js 16.5.3 Turbopack tree-shaking the worker listener in prod builds). Wrapped chart `<table className="sr-only">` nodes in `<div className="sr-only">` to stop 360px horizontal `scrollWidth` overflow. | Keeps worker functional in prod builds, preserves screen-reader data tables without breaking mobile layout |
 
 ## Glossary
 - **Opportunity Score**: 0–100 weighted signal score. **Confidence**: Low/Med/High based on signal count/agreement.
@@ -62,6 +63,8 @@
 - Next.js 16.5.3 warns `middleware.ts` is deprecated in favor of `proxy.ts` (kept `middleware.ts` per `ARCHITECTURE.md` §11).
 - `GEMINI_MODEL` is never hardcoded; live smoke succeeded using the value in `apps/api/.env` (`gemini-helium`, 1673 ms).
 - Exclude `.env*` files from every `grep` / `Select-String` command (`RULES.md` #34); only `pnpm env:check` may inspect them.
+- **Turbopack Web Worker entry:** In Next.js 16.5.3 production builds, a worker entry file (`workers/sim.worker.ts`) that both exports a named function and guards `self.addEventListener` behind `typeof window === "undefined"` gets its listener tree-shaken out. Keep worker entrypoints export-free with unconditional top-level `self.addEventListener`, and put pure message logic in `lib/sim-worker-handler.ts`.
+- **`sr-only` tables on 360px:** `<table className="sr-only">` inside flex layouts expands `document.documentElement.scrollWidth` (seen as `449px` vs `360px`). Always wrap it in `<div className="sr-only"><table>...</table></div>`.
 
 ## Fallback plans
 - If no one is comfortable with Python → move Radar into Next.js route handlers (keep same API contract).
@@ -79,4 +82,4 @@ Event name/theme/judges? · Domain name? · Logo? · Which 3 states for legal ru
 - **CI:** Green on `7e689eb` — [Actions run 51428334254](https://github.com/meoxx009/fluxora/actions/runs/51428334254) (`API (pytest)` 14s ✓, `Web (format, lint, typecheck, build)` 44s ✓). Note: GitHub runners warn Node 20 is deprecated in `checkout@v4`, `setup-node@v4`, `setup-python@v5`, `pnpm/action-setup@v4` (non-blocking; bump action majors later).
 
 ## Status
-Current phase: 0 COMPLETE + Stage 2/3 auth/API/Gemini sync live (T0.1–T0.6 + T2.6 done; partial T2.2/T2.3/T2.5 & Landing v1 live) · Last updated: 2026-12-24 · Blockers: Phase 1 logic (`finance.ts`, `simulator.ts`, Web Worker) blocked on resolving `docs/formulas-spec.md` ambiguities + creating `docs/formulas-reference.xlsx`
+Current phase: 1 (`T1.2`–`T1.5` complete; `T1.1` awaiting human-filled `apps/web/tests/fixtures/excel-expected.json`; `T1.6` pending) · Last updated: 2026-12-24 · Blockers: `T1.1` checkbox gated on human-supplied Excel golden cases

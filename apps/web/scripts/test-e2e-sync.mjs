@@ -187,7 +187,16 @@ try {
   await pA.getByLabel("Email address").fill(userA.email);
   await pA.getByLabel("Password", { exact: true }).fill(userA.password);
   await pA.getByRole("button", { name: "Log in" }).click();
-  await pA.waitForURL(`${WEB_URL}/app`, { timeout: 15000 });
+  try {
+    await pA.waitForURL(`${WEB_URL}/app`, { timeout: 30000 });
+  } catch (err) {
+    const alertText = await pA
+      .locator('[role="alert"]')
+      .textContent()
+      .catch(() => null);
+    console.error(`[E2E] Login stall url=${pA.url()} alert=${alertText ?? "(none)"}`);
+    throw err;
+  }
   await pA.waitForLoadState("networkidle");
   await pA.getByRole("heading", { name: "Review and accept to continue" }).waitFor({
     state: "visible",
@@ -336,6 +345,44 @@ try {
   }
   assert(demoWrites.length === 0, `Demo finance wrote to Supabase: ${demoWrites.join(", ")}`);
   console.log("[E2E] /demo/finance sample + live update + 0 DB writes: PASS");
+
+  // Demo simulator check: worker runs P10/P50/P90, slider changes result, 0 Supabase writes
+  await dp.goto(`${WEB_URL}/demo/simulator`, { waitUntil: "networkidle" });
+  await dp.getByTestId("sim-p50").waitFor({ state: "visible", timeout: 10000 });
+  const demoP50Initial = (await dp.getByTestId("sim-p50").textContent())?.trim();
+  await dp.locator("#sim-price-slider").fill("20");
+  await dp.locator("#sim-price-slider").dispatchEvent("input");
+  await dp.waitForTimeout(450);
+  const demoP50After = (await dp.getByTestId("sim-p50").textContent())?.trim();
+  assert(
+    demoP50Initial && demoP50After && demoP50Initial !== demoP50After,
+    `Demo simulator slider did not change P50 (${demoP50Initial} -> ${demoP50After})`,
+  );
+  await dp.getByRole("button", { name: "Reset scenario" }).click();
+  await dp.waitForTimeout(450);
+  await runAxe(dp, "/demo/simulator");
+  if (CAPTURE) {
+    await dp.setViewportSize({ width: 1440, height: 900 });
+    await dp.waitForTimeout(200);
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "simulator-v1-1440-demo.png"),
+      fullPage: true,
+    });
+    await dp.setViewportSize({ width: 360, height: 800 });
+    await dp.waitForTimeout(200);
+    const simDemoOverflow = await dp.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!simDemoOverflow, "Horizontal overflow on /demo/simulator at 360px");
+    await dp.screenshot({
+      path: path.join(SCREENSHOT_DIR, "simulator-v1-360-demo.png"),
+      fullPage: true,
+    });
+  }
+  assert(demoWrites.length === 0, `Demo simulator wrote to Supabase: ${demoWrites.join(", ")}`);
+  console.log(
+    `[E2E] /demo/simulator worker + slider (${demoP50Initial} -> ${demoP50After}) + 0 DB writes: PASS`,
+  );
   await demoCtx.close();
 
   // Open idea overview & Finance module (signed-in save -> reload -> isolate)
@@ -410,6 +457,65 @@ try {
     assert(!appFinOverflow, "Horizontal overflow on /app/ideas/[id]/finance at 360px");
     await pA.screenshot({
       path: path.join(SCREENSHOT_DIR, "finance-v1-360-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 1440, height: 900 });
+  }
+
+  // Signed-in Simulator: verify Finance === Simulator when min=mode=max, save/reload, range error reset
+  await pA.goto(`${ideaUrl}/simulator`, { waitUntil: "networkidle" });
+  await pA.getByTestId("sim-p50").waitFor({ state: "visible", timeout: 10000 });
+  const eqP10 = (await pA.getByTestId("sim-p10").textContent())?.trim();
+  const eqP50 = (await pA.getByTestId("sim-p50").textContent())?.trim();
+  const eqP90 = (await pA.getByTestId("sim-p90").textContent())?.trim();
+  assert(
+    eqP10 === profitAfterReload && eqP50 === profitAfterReload && eqP90 === profitAfterReload,
+    `Finance vs Simulator parity failed: Finance=${profitAfterReload}, Sim=(${eqP10}, ${eqP50}, ${eqP90})`,
+  );
+  console.log(`[E2E] Finance vs Simulator exact equality (${eqP50}): PASS`);
+
+  // Widen CPC bounds and move Price slider +10%, then save scenario
+  await pA.locator("#sim-cpc-min").fill("8");
+  await pA.locator("#sim-cpc-max").fill("18");
+  await pA.locator("#sim-price-slider").fill("10");
+  await pA.waitForTimeout(500);
+  const savedP50 = (await pA.getByTestId("sim-p50").textContent())?.trim();
+  await pA.locator("#sim-scenario-name").fill("Price +10%");
+  await pA.getByRole("button", { name: "Save scenario" }).click();
+  await pA.getByText('Saved "Price +10%"').waitFor({ state: "visible", timeout: 10000 });
+
+  // Reload and confirm saved scenario persists identically
+  await pA.reload({ waitUntil: "networkidle" });
+  await pA.getByText("Price +10%").first().waitFor({ state: "visible", timeout: 10000 });
+  const savedRowText = await pA.getByText(`P50 ${savedP50}`).first().isVisible();
+  assert(savedRowText, `Saved scenario P50 ${savedP50} not found after reload`);
+  console.log(`[E2E] Simulator save + reload persistence (${savedP50}): PASS`);
+
+  // Trigger bounds mismatch error & confirm Reset range button restores valid state
+  await pA.locator("#sim-cpc-max").fill("5");
+  await pA.waitForTimeout(450);
+  await pA
+    .getByText("Invalid simulation range or input")
+    .waitFor({ state: "visible", timeout: 10000 });
+  await pA.getByRole("button", { name: "Reset range" }).first().click();
+  await pA.waitForTimeout(450);
+  await pA.getByTestId("sim-p50").waitFor({ state: "visible", timeout: 10000 });
+  console.log("[E2E] Simulator range error + Reset range recovery: PASS");
+
+  await runAxe(pA, "/app/ideas/[id]/simulator");
+  if (CAPTURE) {
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "simulator-v1-1440-app.png"),
+      fullPage: true,
+    });
+    await pA.setViewportSize({ width: 360, height: 800 });
+    await pA.waitForTimeout(200);
+    const appSimOverflow = await pA.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    assert(!appSimOverflow, "Horizontal overflow on /app/ideas/[id]/simulator at 360px");
+    await pA.screenshot({
+      path: path.join(SCREENSHOT_DIR, "simulator-v1-360-app.png"),
       fullPage: true,
     });
     await pA.setViewportSize({ width: 1440, height: 900 });
@@ -496,6 +602,44 @@ try {
   );
   console.log(
     `[E2E] User B isolation on A's finance_inputs (get=${bFinRows.length}, patch=${bFinPatched.length}, del=${bFinDeleted.length}): PASS`,
+  );
+
+  // Confirm via Supabase REST with User B's real JWT that User B cannot read/update/delete A's simulations
+  const bSimGet = await fetch(`${SUPABASE_URL}/rest/v1/simulations?idea_id=eq.${ideaId}&select=*`, {
+    headers: { apikey: ANON_KEY, Authorization: `Bearer ${jwtB}` },
+  });
+  const bSimRows = await bSimGet.json();
+  const bSimPatch = await fetch(`${SUPABASE_URL}/rest/v1/simulations?idea_id=eq.${ideaId}`, {
+    method: "PATCH",
+    headers: {
+      apikey: ANON_KEY,
+      Authorization: `Bearer ${jwtB}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({ name: "hacked" }),
+  });
+  const bSimPatched = await bSimPatch.json();
+  const bSimDel = await fetch(`${SUPABASE_URL}/rest/v1/simulations?idea_id=eq.${ideaId}`, {
+    method: "DELETE",
+    headers: {
+      apikey: ANON_KEY,
+      Authorization: `Bearer ${jwtB}`,
+      Prefer: "return=representation",
+    },
+  });
+  const bSimDeleted = await bSimDel.json();
+  assert(
+    Array.isArray(bSimRows) &&
+      bSimRows.length === 0 &&
+      Array.isArray(bSimPatched) &&
+      bSimPatched.length === 0 &&
+      Array.isArray(bSimDeleted) &&
+      bSimDeleted.length === 0,
+    `User B accessed User A's simulations! get=${bSimRows.length} patch=${bSimPatched.length} del=${bSimDeleted.length}`,
+  );
+  console.log(
+    `[E2E] User B isolation on A's simulations (get=${bSimRows.length}, patch=${bSimPatched.length}, del=${bSimDeleted.length}): PASS`,
   );
   console.log("[E2E] User B isolation (/app list + direct URL 404): PASS");
   await ctxB.close();

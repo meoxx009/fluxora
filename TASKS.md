@@ -15,7 +15,7 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 - [x] T1.2 (SIM) `simulator.ts` (triangular sampling, seeded PRNG, percentiles, P(profit>0), tornado) + tests. *(9 unit tests passing; calls `finance.ts` `computeProfit`/`computeBreakEvenOrders` directly with zero duplication; 5,000 runs + tornado in 1.20 ms.)*
 - [x] T1.3 (SIM) `sim.worker.ts` + hook `useSimulation`; perf test (< 100ms). *(Decision 26 `run`/`result`/`error` protocol, latest-id-wins, 150 ms slider debounce; 5,000 runs measured at 1.20 ms.)*
 - [x] T1.4 (SIM) Finance page UI with live results panel. *(`FinancePlanner`, `FinanceProfitChart`, `/demo/finance`, `/app/ideas/[id]/finance` + `loading.tsx`, save/reload persistence, User B RLS isolation E2E, axe 0 violations, 360px/1440px verified.)*
-- [ ] T1.5 (SIM) Simulator page UI: controls, range bar, histogram, KPIs, tornado, scenario compare/save.
+- [x] T1.5 (SIM) Simulator page UI: controls, range bar, histogram, KPIs, tornado, scenario compare/save. *(`SimulatorWorkspace`, `useSimulation` Web Worker, range bar, distribution histogram, tornado chart, `/demo/simulator`, `/app/ideas/[id]/simulator` + `loading.tsx`, slider + bounds-error/`Reset range`, `Finance === Simulator` exact parity, save/reload persistence, User B RLS isolation on `simulations`, axe 0 violations, 360px/1440px verified.)*
 - [ ] T1.6 (DC) Build `formulas-reference.xlsx` with 3 worked examples (perfume, apparel, food).
 
 ## Phase 2 — Auth, shell, demo (Day 5–8)
