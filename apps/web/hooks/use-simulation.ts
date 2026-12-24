@@ -7,7 +7,7 @@ import type {
   SimWorkerErrorMessage,
   SimWorkerResponseMessage,
   SimWorkerRunMessage,
-} from "@/workers/sim.worker";
+} from "@/lib/sim-worker-handler";
 
 export interface UseSimulationState {
   stats: SimulatorOutputs | null;

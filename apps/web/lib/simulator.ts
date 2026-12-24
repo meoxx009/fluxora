@@ -16,7 +16,16 @@ import {
 
 export const DEFAULT_SIMULATION_SEED = 42;
 export const DEFAULT_SIMULATION_RUNS = 5000;
+export const DEFAULT_HISTOGRAM_BINS = 14;
 export const SLIDER_DEBOUNCE_MS = 150;
+
+export interface HistogramBin {
+  start: number;
+  end: number;
+  midpoint: number;
+  count: number;
+  isPositive: boolean;
+}
 
 export interface MinMaxBounds {
   min: number;
@@ -73,6 +82,7 @@ export interface SimulatorOutputs {
   viabilityStatus: ViabilityStatus;
   viabilityMessage: string | null;
   tornado: TornadoEntry[];
+  histogram: HistogramBin[];
   seed: number;
   runs: number;
   warnings: string[];
@@ -443,6 +453,42 @@ export function runSimulation(inputs: SimulatorInputs): SimulatorResult {
   const p90Profit = percentileInc(profits, 0.9);
   const probProfitPositive = positiveCount / runs;
 
+  // Build equal-width profit histogram bins directly inside simulator.ts (zero math in UI).
+  const minProfit = profits[0] ?? 0;
+  const maxProfit = profits[runs - 1] ?? minProfit;
+  const histogram: HistogramBin[] = [];
+  if (Math.abs(maxProfit - minProfit) < 1e-6) {
+    histogram.push({
+      start: minProfit,
+      end: maxProfit,
+      midpoint: minProfit,
+      count: runs,
+      isPositive: minProfit > 0,
+    });
+  } else {
+    const binCount = DEFAULT_HISTOGRAM_BINS;
+    const width = (maxProfit - minProfit) / binCount;
+    const counts = new Int32Array(binCount);
+    for (let i = 0; i < runs; i += 1) {
+      const val = profits[i] ?? minProfit;
+      const rawIdx = Math.floor((val - minProfit) / width);
+      const idx = rawIdx >= binCount ? binCount - 1 : rawIdx < 0 ? 0 : rawIdx;
+      counts[idx] = (counts[idx] ?? 0) + 1;
+    }
+    for (let b = 0; b < binCount; b += 1) {
+      const start = minProfit + b * width;
+      const end = b === binCount - 1 ? maxProfit : start + width;
+      const midpoint = (start + end) / 2;
+      histogram.push({
+        start,
+        end,
+        midpoint,
+        count: counts[b] ?? 0,
+        isPositive: midpoint > 0,
+      });
+    }
+  }
+
   // Decisions 18 & 21: reuse finance.ts directly at scenario P, C, F, A and returnRate mode.
   const unit = computeUnitEconomics({
     sellingPriceP: inputs.sellingPriceP,
@@ -577,6 +623,7 @@ export function runSimulation(inputs: SimulatorInputs): SimulatorResult {
       viabilityStatus: unit.viabilityStatus,
       viabilityMessage: unit.viabilityMessage,
       tornado: tornadoEntries,
+      histogram,
       seed,
       runs,
       warnings,

@@ -9,7 +9,7 @@ import {
   triangularQuantile,
   type SimulatorInputs,
 } from "./simulator";
-import { handleSimWorkerMessage } from "../workers/sim.worker";
+import { handleSimWorkerMessage } from "./sim-worker-handler";
 
 const BASE_SIM_INPUTS: SimulatorInputs = {
   baselinePriceP0: 999,
@@ -46,6 +46,9 @@ describe("simulator.ts & worker (Decisions 1–27)", () => {
     expect(a.value.probProfitPositive).toBeLessThanOrEqual(1);
     expect(a.value.seed).toBe(42);
     expect(a.value.runs).toBe(5000);
+    const totalBinCount = a.value.histogram.reduce((acc, bin) => acc + bin.count, 0);
+    expect(totalBinCount).toBe(5000);
+    expect(a.value.histogram.length).toBeGreaterThan(1);
   });
 
   it("matches finance.ts exactly when min = mode = max (Decision 27)", () => {
