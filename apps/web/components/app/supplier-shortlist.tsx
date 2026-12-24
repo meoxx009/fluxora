@@ -322,7 +322,7 @@ export function SupplierShortlist({
                   type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search supplier name, product, or city"
+                  placeholder="Name, product, or city"
                   className="pl-9"
                 />
               </div>

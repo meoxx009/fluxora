@@ -55,8 +55,8 @@ export default async function IdeaOverviewPage({ params }: { params: Promise<{ i
             <p className="type-label text-powder">Next step</p>
             <CardTitle className="font-display text-2xl text-linen">Open Finance Planner</CardTitle>
             <CardDescription className="text-linen/80">
-              Interactive margin, break-even, and payback calculations arrive next in Phase 1 (T1.1
-              &amp; T1.4).
+              Start by reviewing your unit economics, monthly profit or loss, break-even orders, and
+              payback period.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -73,7 +73,7 @@ export default async function IdeaOverviewPage({ params }: { params: Promise<{ i
           <CardHeader>
             <CardTitle className="font-display text-xl">Six-step launch checklist</CardTitle>
             <CardDescription>
-              Every module starts as &ldquo;Not started&rdquo; until Phase 1–4 logic is added.
+              Step through all six modules to evaluate your idea before investing.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -99,7 +99,7 @@ export default async function IdeaOverviewPage({ params }: { params: Promise<{ i
                       </span>
                       <span className="inline-flex items-center gap-1 pl-8.5 text-xs text-ink-muted">
                         <CircleDashed className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                        Not started
+                        Open module
                       </span>
                     </Link>
                   </li>

@@ -29,8 +29,8 @@ export function WorkspaceOverview({ basePath }: { basePath: string }) {
         <p className="type-label text-ink-muted">Overview · Guest workspace</p>
         <h1 className="type-h1 text-ink">{DEMO_IDEA.name}</h1>
         <p className="type-body max-w-2xl text-ink-muted">
-          Sample business inputs loaded offline. Walk through each module to preview the decision
-          flow — calculations arrive in Phase 1.
+          Sample business inputs loaded offline. Open each module to explore how FLUXORA evaluates
+          your D2C idea before investing.
         </p>
       </div>
 
@@ -41,8 +41,8 @@ export function WorkspaceOverview({ basePath }: { basePath: string }) {
             <p className="type-label text-powder">Next step</p>
             <CardTitle className="font-display text-2xl text-linen">Open Finance Planner</CardTitle>
             <CardDescription className="text-linen/80">
-              Review the unit economics module placeholder. Interactive margin, break-even, and
-              payback calculations are next in Phase 1 (T1.1 &amp; T1.4).
+              Test your contribution margin, monthly profit or loss, break-even orders, and payback
+              period directly in your browser.
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-2">
@@ -59,7 +59,7 @@ export function WorkspaceOverview({ basePath }: { basePath: string }) {
           <CardHeader>
             <CardTitle className="font-display text-xl">Six-step launch checklist</CardTitle>
             <CardDescription>
-              Every module starts as &ldquo;Not started&rdquo; in this UI-only preview.
+              Explore all six modules with the offline Jaipur perfume example.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -85,7 +85,7 @@ export function WorkspaceOverview({ basePath }: { basePath: string }) {
                       </span>
                       <span className="inline-flex items-center gap-1 pl-8.5 text-xs text-ink-muted">
                         <CircleDashed className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                        Not started
+                        Explore
                       </span>
                     </Link>
                   </li>
@@ -102,8 +102,8 @@ export function WorkspaceOverview({ basePath }: { basePath: string }) {
           <div>
             <CardTitle className="font-display text-xl">Sample idea inputs</CardTitle>
             <CardDescription>
-              Editable assumptions &amp; sample profile only. Profit, break-even, and P10/P50/P90
-              outputs are not calculated yet.
+              Editable assumptions &amp; sample profile used by Finance Planner and Decision
+              Simulator.
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">

@@ -22,13 +22,9 @@ export const NAV_LINKS: readonly NavLinkItem[] = [
   { label: "FAQ", href: "#faq" },
 ];
 
-export const HERO_SAMPLE = {
+export const HERO_META = {
   ideaLabel: "Perfume brand · Jaipur",
   budgetInr: 200000,
-  worstP10: -15000,
-  likelyP50: 35000,
-  bestP90: 60000,
-  breakEvenUnits: 420,
 } as const;
 
 export interface ProblemPoint {
@@ -162,7 +158,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: "guarantee",
     question: "Does FLUXORA guarantee profit or business success?",
     answer:
-      "No. Every financial output is an estimate or range based on editable assumptions. Worse/Best values represent the 10th and 90th percentiles, not absolute extremes.",
+      "No. Every financial output is an estimate or range based on editable assumptions. Worst/Best values represent the 10th and 90th percentiles, not absolute extremes.",
   },
   {
     id: "provenance",

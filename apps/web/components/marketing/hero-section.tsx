@@ -5,9 +5,44 @@ import { ArrowDown, ArrowRight } from "lucide-react";
 
 import { CountUp, Reveal, Stagger, StaggerItem } from "@/components/motion";
 import { Button, Card, CardContent, CardHeader, ProvenanceBadge } from "@/components/ui";
-import { HERO_SAMPLE } from "@/content/landing";
+import { HERO_META } from "@/content/landing";
+import { DEMO_NUMERIC_INPUTS } from "@/content/demo";
+import { calculateFinance, formatInr } from "@/lib/finance";
+import { getDemoFinanceInputs } from "@/lib/finance-form";
+import { DEFAULT_SIMULATION_RUNS, runSimulation } from "@/lib/simulator";
+import {
+  ZERO_SCENARIO_OVERRIDES,
+  buildSimulatorInputs,
+  getDemoBoundsState,
+} from "@/lib/simulator-form";
 
 const INR_FORMATTER = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+
+const DEMO_FINANCE_INPUTS = getDemoFinanceInputs();
+const DEMO_FINANCE_RESULT = calculateFinance(DEMO_FINANCE_INPUTS);
+const DEMO_SIM_INPUTS = buildSimulatorInputs(
+  DEMO_FINANCE_INPUTS,
+  getDemoBoundsState(),
+  ZERO_SCENARIO_OVERRIDES,
+  DEMO_NUMERIC_INPUTS.seed,
+  DEFAULT_SIMULATION_RUNS,
+);
+const DEMO_SIM_RESULT = runSimulation(DEMO_SIM_INPUTS);
+
+const HERO_COMPUTED = {
+  ideaLabel: HERO_META.ideaLabel,
+  budgetInr: HERO_META.budgetInr,
+  worstP10: DEMO_SIM_RESULT.ok ? Math.round(DEMO_SIM_RESULT.value.p10Profit) : 0,
+  likelyP50: DEMO_SIM_RESULT.ok ? Math.round(DEMO_SIM_RESULT.value.p50Profit) : 0,
+  bestP90: DEMO_SIM_RESULT.ok ? Math.round(DEMO_SIM_RESULT.value.p90Profit) : 0,
+  breakEvenOrders: DEMO_FINANCE_RESULT.ok ? (DEMO_FINANCE_RESULT.value.breakEvenOrders ?? 0) : 0,
+};
+
+const RANGE_SPAN = Math.max(1, HERO_COMPUTED.bestP90 - HERO_COMPUTED.worstP10);
+const P50_PCT = Math.min(
+  100,
+  Math.max(0, ((HERO_COMPUTED.likelyP50 - HERO_COMPUTED.worstP10) / RANGE_SPAN) * 100),
+);
 
 export function HeroSection() {
   return (
@@ -102,7 +137,7 @@ export function HeroSection() {
             <Card className="rounded-xl border-card-border bg-surface shadow-lg">
               <CardHeader className="gap-3 border-b border-ice pb-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="type-label text-ink-muted">{HERO_SAMPLE.ideaLabel}</span>
+                  <span className="type-label text-ink-muted">{HERO_COMPUTED.ideaLabel}</span>
                   <ProvenanceBadge provenance="sample" />
                 </div>
                 <div className="flex items-baseline justify-between gap-3">
@@ -110,11 +145,13 @@ export function HeroSection() {
                     Monthly profit range
                   </p>
                   <span className="type-small type-numeric text-ink-muted">
-                    Budget ₹{INR_FORMATTER.format(HERO_SAMPLE.budgetInr)}
+                    Budget ₹{INR_FORMATTER.format(HERO_COMPUTED.budgetInr)}
                   </span>
                 </div>
                 <p className="text-xs text-ink-muted">
-                  Static preview example — not a live simulation.
+                  Computed from sample Jaipur perfume assumptions (
+                  {DEMO_NUMERIC_INPUTS.runs.toLocaleString("en-IN")} runs, seed{" "}
+                  {DEMO_NUMERIC_INPUTS.seed}).
                 </p>
               </CardHeader>
 
@@ -124,13 +161,14 @@ export function HeroSection() {
                   <div
                     className="relative flex h-4 w-full items-center overflow-hidden rounded-full border border-ice bg-linen"
                     role="img"
-                    aria-label="Sample profit range bar from negative 15,000 rupees worst P10 to 60,000 rupees best P90, with 35,000 rupees likely P50"
+                    aria-label={`Sample profit range bar from ${formatInr(HERO_COMPUTED.worstP10)} worst P10 to ${formatInr(HERO_COMPUTED.bestP90)} best P90, with ${formatInr(HERO_COMPUTED.likelyP50)} likely P50`}
                   >
-                    <div className="h-full w-2/3 bg-taupe/70" />
-                    <div className="h-full w-1/3 bg-powder" />
+                    <div className="h-full bg-taupe/70" style={{ width: `${P50_PCT}%` }} />
+                    <div className="h-full bg-powder" style={{ width: `${100 - P50_PCT}%` }} />
                     <span
                       aria-hidden="true"
-                      className="absolute top-1/2 left-[66.67%] h-5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink"
+                      className="absolute top-1/2 h-5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink"
+                      style={{ left: `${P50_PCT}%` }}
                     />
                   </div>
 
@@ -138,7 +176,7 @@ export function HeroSection() {
                     <div className="flex flex-col gap-0.5 rounded-md border border-ice bg-linen/70 p-2 sm:p-2.5">
                       <span className="type-label text-ink-muted">Worst* P10</span>
                       <CountUp
-                        value={HERO_SAMPLE.worstP10}
+                        value={HERO_COMPUTED.worstP10}
                         prefix="₹"
                         format="inr"
                         className="type-numeric text-xs whitespace-nowrap text-ink sm:text-base"
@@ -147,7 +185,7 @@ export function HeroSection() {
                     <div className="flex flex-col gap-0.5 rounded-md border border-ink bg-ink p-2 text-linen sm:p-2.5">
                       <span className="type-label text-linen/80">Likely P50</span>
                       <CountUp
-                        value={HERO_SAMPLE.likelyP50}
+                        value={HERO_COMPUTED.likelyP50}
                         prefix="₹"
                         format="inr"
                         className="type-numeric text-xs whitespace-nowrap text-linen sm:text-base"
@@ -156,7 +194,7 @@ export function HeroSection() {
                     <div className="flex flex-col gap-0.5 rounded-md border border-powder bg-powder/35 p-2 sm:p-2.5">
                       <span className="type-label text-ink">Best* P90</span>
                       <CountUp
-                        value={HERO_SAMPLE.bestP90}
+                        value={HERO_COMPUTED.bestP90}
                         prefix="₹"
                         format="inr"
                         className="type-numeric text-xs whitespace-nowrap text-ink sm:text-base"
@@ -169,12 +207,12 @@ export function HeroSection() {
                 <div className="flex items-center justify-between gap-4 rounded-lg border border-card-border bg-cotton/70 px-4 py-3">
                   <div>
                     <p className="type-label text-ink-muted">Estimated break-even</p>
-                    <p className="text-xs text-ink-muted">Before profit turns positive</p>
+                    <p className="text-xs text-ink-muted">Orders before returns</p>
                   </div>
                   <div className="shrink-0 text-right">
                     <CountUp
-                      value={HERO_SAMPLE.breakEvenUnits}
-                      suffix=" units"
+                      value={HERO_COMPUTED.breakEvenOrders}
+                      suffix=" orders"
                       className="type-numeric text-lg whitespace-nowrap text-ink sm:text-xl"
                     />
                   </div>
