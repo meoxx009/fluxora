@@ -358,6 +358,17 @@ def test_rls_isolation_jwks_and_jwt_verification() -> None:
             )
             assert res_lp_b.status_code in {200, 201}
 
+            res_lc_b = client.post(
+                f"{base}/rest/v1/legal_conditions",
+                headers=_headers(anon, jwt_b, prefer="return=representation"),
+                json={
+                    "idea_id": idea_b_id,
+                    "user_id": uid_b,
+                    "answers": {"sells_online": "yes"},
+                },
+            )
+            assert res_lc_b.status_code in {200, 201}
+
             res_bp_b = client.post(
                 f"{base}/rest/v1/blueprints",
                 headers=_headers(anon, jwt_b, prefer="return=representation"),
@@ -366,7 +377,7 @@ def test_rls_isolation_jwks_and_jwt_verification() -> None:
             assert res_bp_b.status_code in {200, 201}
             bp_b_id = res_bp_b.json()[0]["id"]
 
-            # 1.4 Test A cannot SELECT/UPDATE/DELETE B's rows on all 8 user-owned tables
+            # 1.4 Test A cannot SELECT/UPDATE/DELETE B's rows on all 9 user-owned tables
             table_checks: list[tuple[str, str, dict[str, Any]]] = [
                 ("profiles", f"user_id=eq.{uid_b}", {"full_name": "hacked"}),
                 ("consents", f"id=eq.{consent_b_id}", {"policy_version": "hacked"}),
@@ -375,6 +386,7 @@ def test_rls_isolation_jwks_and_jwt_verification() -> None:
                 ("finance_inputs", f"idea_id=eq.{idea_b_id}", {"inputs": {"hacked": True}}),
                 ("simulations", f"id=eq.{sim_b_id}", {"name": "hacked"}),
                 ("legal_progress", f"idea_id=eq.{idea_b_id}", {"done": False}),
+                ("legal_conditions", f"idea_id=eq.{idea_b_id}", {"answers": {"sells_online": "no"}}),
                 ("blueprints", f"id=eq.{bp_b_id}", {"snapshot": {"hacked": True}}),
             ]
 
@@ -484,3 +496,9 @@ def test_rls_isolation_jwks_and_jwt_verification() -> None:
                     f"{base}/auth/v1/admin/users/{uid}",
                     headers=_headers(svc, svc),
                 )
+            leftover = client.get(
+                f"{base}/rest/v1/legal_rules?id=eq.{temp_rule_id}&select=id",
+                headers=_headers(svc, svc),
+            )
+            if leftover.status_code == 200:
+                print(f"[CLEANUP] temp legal_rule rows remaining={len(leftover.json())}")

@@ -7,6 +7,7 @@ SUPABASE_DIR = REPO_ROOT / "supabase"
 INIT_SQL = SUPABASE_DIR / "migrations" / "001_init.sql"
 POLICIES_MIGRATION_SQL = SUPABASE_DIR / "migrations" / "002_policies.sql"
 POLICIES_MIRROR_SQL = SUPABASE_DIR / "policies.sql"
+LEGAL_CONDITIONS_MIGRATION_SQL = SUPABASE_DIR / "migrations" / "004_legal_conditions.sql"
 SEED_SQL = SUPABASE_DIR / "seed.sql"
 CONFIG_TOML = SUPABASE_DIR / "config.toml"
 
@@ -198,6 +199,28 @@ def test_policies_mirror_matches_migration() -> None:
 def test_seed_scaffold_contains_no_fabricated_data_or_secrets() -> None:
     cleaned = _strip_sql_comments(SEED_SQL.read_text(encoding="utf-8")).lower()
     assert "insert into" not in cleaned
-    for path in [CONFIG_TOML, INIT_SQL, POLICIES_MIGRATION_SQL, POLICIES_MIRROR_SQL, SEED_SQL]:
+    for path in [
+        CONFIG_TOML,
+        INIT_SQL,
+        POLICIES_MIGRATION_SQL,
+        POLICIES_MIRROR_SQL,
+        LEGAL_CONDITIONS_MIGRATION_SQL,
+        SEED_SQL,
+    ]:
         text = path.read_text(encoding="utf-8")
         assert not re.search(r"sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|eyJ[A-Za-z0-9_-]{20,}", text)
+
+
+def test_legal_conditions_migration_enables_owner_rls_and_trigger() -> None:
+    sql = LEGAL_CONDITIONS_MIGRATION_SQL.read_text(encoding="utf-8")
+    depth, in_quote = _balanced_parens_and_quotes(sql)
+    assert depth == 0
+    assert in_quote is False
+    cleaned = _strip_sql_comments(sql).lower()
+    assert "begin;" in cleaned and "commit;" in cleaned
+    assert "create table if not exists public.legal_conditions" in cleaned
+    assert "alter table public.legal_conditions enable row level security;" in cleaned
+    assert "revoke all on table public.legal_conditions from anon, authenticated;" in cleaned
+    assert "grant select, insert, update, delete on table public.legal_conditions to authenticated;" in cleaned
+    assert "i.id = legal_conditions.idea_id and i.user_id = auth.uid()" in cleaned
+    assert "legal_conditions_set_updated_at" in cleaned
