@@ -1,0 +1,194 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="FLUXORA — Simulate before you invest. Decision brain for India's first-time D2C founders.">
+  <title>FLUXORA — Simulate before you invest.</title>
+  <defs>
+    <pattern id="f-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#DDE3E8" stroke-width="0.8" stroke-opacity="0.65"/>
+    </pattern>
+    <radialGradient id="f-glow-powder" cx="78%" cy="46%" r="36%">
+      <stop offset="0%" stop-color="#A8C9C8" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#FAF8F3" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="f-glow-warm" cx="18%" cy="84%" r="32%">
+      <stop offset="0%" stop-color="#F2ECDF" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#FAF8F3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="f-curve-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#A8C9C8" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#A8C9C8" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="f-curve-loss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#A28089" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#A28089" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="f-border-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#222222" stop-opacity="0.14"/>
+      <stop offset="50%" stop-color="#A8C9C8" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#222222" stop-opacity="0.14"/>
+    </linearGradient>
+    <clipPath id="f-canvas-clip">
+      <rect x="2" y="2" width="1196" height="356" rx="22"/>
+    </clipPath>
+    <clipPath id="f-loss-clip">
+      <rect x="0" y="0" width="144" height="170"/>
+    </clipPath>
+    <clipPath id="f-profit-clip">
+      <rect x="144" y="0" width="210" height="170"/>
+    </clipPath>
+    <style>
+      .t-display { font-family: 'Sora', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #222222; }
+      .t-body { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; fill: #5C5A54; }
+      .t-mono { font-family: 'Space Grotesk', ui-monospace, 'SFMono-Regular', Menlo, monospace; }
+      @keyframes rise {
+        0% { opacity: 0; transform: translateY(10px); }
+        100% { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes breath {
+        0%, 100% { transform: scaleY(1); }
+        50% { transform: scaleY(1.06); }
+      }
+      @keyframes floatDot {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-5px); }
+      }
+      .r1 { animation: rise 0.65s cubic-bezier(0.22,1,0.36,1) both; }
+      .r2 { animation: rise 0.75s 0.12s cubic-bezier(0.22,1,0.36,1) both; }
+      .r3 { animation: rise 0.75s 0.24s cubic-bezier(0.22,1,0.36,1) both; }
+      .r4 { animation: rise 0.75s 0.36s cubic-bezier(0.22,1,0.36,1) both; }
+      .curve-breath { transform-box: fill-box; transform-origin: bottom center; animation: breath 5.4s ease-in-out infinite; }
+      .float-slow { animation: floatDot 6s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .r1, .r2, .r3, .r4, .curve-breath, .float-slow { animation: none !important; opacity: 1 !important; transform: none !important; }
+      }
+    </style>
+  </defs>
+
+  <!-- Solid ivory canvas for both GitHub light & dark mode -->
+  <rect x="1" y="1" width="1198" height="358" rx="23" fill="#FAF8F3" stroke="url(#f-border-grad)" stroke-width="2"/>
+
+  <g clip-path="url(#f-canvas-clip)">
+    <!-- Ambient grid & glows -->
+    <rect x="0" y="0" width="1200" height="360" fill="url(#f-grid)"/>
+    <rect x="0" y="0" width="1200" height="360" fill="url(#f-glow-powder)"/>
+    <rect x="0" y="0" width="1200" height="360" fill="url(#f-glow-warm)"/>
+
+    <!-- Ambient brand orbit rings (right background motif) -->
+    <g transform="translate(946 182)">
+      <circle r="245" fill="none" stroke="#DDE3E8" stroke-width="1.2" stroke-dasharray="6 10">
+        <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="90s" repeatCount="indefinite"/>
+      </circle>
+      <circle r="196" fill="none" stroke="#A8C9C8" stroke-width="1.1" stroke-opacity="0.7" stroke-dasharray="14 8">
+        <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="65s" repeatCount="indefinite"/>
+      </circle>
+      <circle r="142" fill="none" stroke="#A28089" stroke-width="0.9" stroke-opacity="0.45"/>
+      <circle cx="196" cy="0" r="4.5" fill="#222222">
+        <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="22s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="-142" cy="0" r="3.5" fill="#A8C9C8" stroke="#222222" stroke-width="1">
+        <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="18s" repeatCount="indefinite"/>
+      </circle>
+    </g>
+
+    <!-- Top-left Brand Mark + Wordmark (outer static translate, inner CSS anim) -->
+    <g transform="translate(64 46)">
+      <g class="r1">
+        <circle cx="16" cy="16" r="14" fill="none" stroke="#222222" stroke-width="2"/>
+        <circle cx="16" cy="16" r="8.5" fill="none" stroke="#A8C9C8" stroke-width="2"/>
+        <circle cx="16" cy="16" r="3.5" fill="#222222"/>
+        <text x="42" y="22" class="t-display" font-size="18" font-weight="700" letter-spacing="2.4">FLUXORA</text>
+
+        <rect x="174" y="2" width="292" height="28" rx="14" fill="#F2ECDF" stroke="#222222" stroke-opacity="0.14"/>
+        <circle cx="192" cy="16" r="4" fill="#4F7F6D">
+          <animate attributeName="opacity" values="1;0.35;1" dur="2.6s" repeatCount="indefinite"/>
+        </circle>
+        <text x="205" y="20.5" class="t-mono" font-size="11" font-weight="600" letter-spacing="0.8" fill="#222222">INDIA D2C FOUNDERS · ₹50K–₹5L</text>
+      </g>
+    </g>
+
+    <!-- Main Headline -->
+    <g class="r2">
+      <text x="64" y="148" class="t-display" font-size="56" font-weight="700" letter-spacing="-1.6">Simulate before</text>
+      <text x="64" y="210" class="t-display" font-size="56" font-weight="700" letter-spacing="-1.6">you <tspan fill="#222222">invest</tspan><tspan fill="#4F7F6D">.</tspan></text>
+      <rect x="176" y="219" width="166" height="6" rx="3" fill="#A8C9C8">
+        <animate attributeName="width" values="0;166" dur="0.9s" fill="freeze" calcMode="spline" keySplines="0.22 1 0.36 1"/>
+      </rect>
+    </g>
+
+    <!-- Subhead -->
+    <g class="r3">
+      <text x="64" y="256" class="t-body" font-size="17" font-weight="400">An honest decision brain for exploring D2C niches, testing profit</text>
+      <text x="64" y="280" class="t-body" font-size="17" font-weight="400">under uncertainty, and preparing legal &amp; supplier steps first.</text>
+    </g>
+
+    <!-- Crisp Pill Badges (outer static translate, inner CSS anim) -->
+    <g transform="translate(64 302)">
+      <g class="r4">
+        <rect x="0" y="0" width="152" height="30" rx="15" fill="#A8C9C8"/>
+        <circle cx="17" cy="15" r="3.5" fill="#222222"/>
+        <text x="29" y="19.5" class="t-mono" font-size="11.5" font-weight="600" fill="#222222">Browser Engine</text>
+
+        <rect x="164" y="0" width="136" height="30" rx="15" fill="#222222"/>
+        <circle cx="181" cy="15" r="3.5" fill="#A8C9C8"/>
+        <text x="193" y="19.5" class="t-mono" font-size="11.5" font-weight="600" fill="#FAF8F3">RLS Secured</text>
+
+        <rect x="312" y="0" width="168" height="30" rx="15" fill="#FFFFFF" stroke="#222222" stroke-opacity="0.16"/>
+        <circle cx="329" cy="15" r="3.5" fill="#A28089"/>
+        <text x="341" y="19.5" class="t-mono" font-size="11.5" font-weight="600" fill="#222222">Team Byte Brains</text>
+
+        <rect x="492" y="0" width="144" height="30" rx="15" fill="#F2ECDF" stroke="#222222" stroke-opacity="0.14"/>
+        <text x="564" y="19.5" text-anchor="middle" class="t-mono" font-size="11" font-weight="600" fill="#222222">No Fake Claims</text>
+      </g>
+    </g>
+
+    <!-- Right Editorial Mini-Card (outer static translate, inner float anim!) -->
+    <g transform="translate(756 54)">
+      <g class="float-slow">
+        <rect x="4" y="8" width="380" height="252" rx="20" fill="#222222" fill-opacity="0.06"/>
+        <rect x="0" y="0" width="380" height="252" rx="20" fill="#FFFFFF" stroke="#222222" stroke-opacity="0.13" stroke-width="1.2"/>
+
+        <!-- Card header -->
+        <text x="24" y="31" class="t-mono" font-size="10.5" font-weight="600" letter-spacing="1" fill="#5C5A54">DECISION SIMULATOR · CONCEPT</text>
+        <rect x="252" y="16" width="104" height="22" rx="11" fill="#F2ECDF" stroke="#A28089" stroke-width="0.9"/>
+        <text x="304" y="31" text-anchor="middle" class="t-mono" font-size="9.5" font-weight="600" letter-spacing="0.6" fill="#222222">ILLUSTRATIVE</text>
+
+        <!-- Animated distribution curve -->
+        <g transform="translate(14 54)">
+          <line x1="12" y1="30" x2="340" y2="30" stroke="#DDE3E8" stroke-width="0.8" stroke-dasharray="3 4"/>
+          <line x1="12" y1="76" x2="340" y2="76" stroke="#DDE3E8" stroke-width="0.8" stroke-dasharray="3 4"/>
+          <line x1="12" y1="122" x2="340" y2="122" stroke="#222222" stroke-opacity="0.2" stroke-width="1"/>
+
+          <g class="curve-breath">
+            <path d="M 16 122 C 48 121, 70 100, 96 66 C 118 37, 134 24, 152 24 C 174 24, 198 52, 232 82 C 266 112, 300 120, 338 122 Z" fill="url(#f-curve-loss)" clip-path="url(#f-loss-clip)"/>
+            <path d="M 16 122 C 48 121, 70 100, 96 66 C 118 37, 134 24, 152 24 C 174 24, 198 52, 232 82 C 266 112, 300 120, 338 122 Z" fill="url(#f-curve-fill)" clip-path="url(#f-profit-clip)"/>
+            <path d="M 16 122 C 48 121, 70 100, 96 66 C 118 37, 134 24, 152 24 C 174 24, 198 52, 232 82 C 266 112, 300 120, 338 122" fill="none" stroke="#222222" stroke-width="2.2" stroke-linecap="round"/>
+          </g>
+
+          <line x1="144" y1="10" x2="144" y2="128" stroke="#222222" stroke-width="1.3" stroke-dasharray="4 3"/>
+          <rect x="122" y="-7" width="44" height="17" rx="8.5" fill="#222222"/>
+          <text x="144" y="5" text-anchor="middle" class="t-mono" font-size="9" font-weight="600" fill="#FAF8F3">₹0</text>
+
+          <circle cx="88" cy="76" r="4.5" fill="#A28089" stroke="#FFFFFF" stroke-width="1.5"/>
+          <circle cx="156" cy="24" r="5" fill="#222222" stroke="#FFFFFF" stroke-width="1.5">
+            <animate attributeName="r" values="5;6.8;5" dur="3.2s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="240" cy="88" r="4.5" fill="#A8C9C8" stroke="#222222" stroke-width="1.3"/>
+        </g>
+
+        <!-- Bottom P10 / P50 / P90 mini pills -->
+        <g transform="translate(24 186)">
+          <rect x="0" y="0" width="104" height="44" rx="10" fill="#FAF8F3" stroke="#222222" stroke-opacity="0.12"/>
+          <rect x="0" y="0" width="4" height="44" rx="2" fill="#A28089"/>
+          <text x="14" y="18" class="t-mono" font-size="9.5" font-weight="600" fill="#5C5A54">WORST* P10</text>
+          <text x="14" y="34" class="t-display" font-size="13" font-weight="700" fill="#222222">Downside</text>
+
+          <rect x="114" y="0" width="104" height="44" rx="10" fill="#222222"/>
+          <text x="128" y="18" class="t-mono" font-size="9.5" font-weight="600" fill="#A8C9C8">LIKELY P50</text>
+          <text x="128" y="34" class="t-display" font-size="13" font-weight="700" fill="#FAF8F3">Median</text>
+
+          <rect x="228" y="0" width="104" height="44" rx="10" fill="#A8C9C8"/>
+          <text x="242" y="18" class="t-mono" font-size="9.5" font-weight="600" fill="#222222">BEST* P90</text>
+          <text x="242" y="34" class="t-display" font-size="13" font-weight="700" fill="#222222">Upside</text>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

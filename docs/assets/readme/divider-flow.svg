@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 28" width="1200" height="28" role="img" aria-label="FLUXORA section divider">
+  <title>Section Divider</title>
+  <defs>
+    <linearGradient id="div-line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#DDE3E8" stop-opacity="0.35"/>
+      <stop offset="28%" stop-color="#A8C9C8" stop-opacity="0.95"/>
+      <stop offset="50%" stop-color="#222222" stop-opacity="0.9"/>
+      <stop offset="72%" stop-color="#A28089" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#DDE3E8" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="div-pulse" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#A8C9C8" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#A8C9C8" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#A8C9C8" stop-opacity="0"/>
+    </linearGradient>
+    <style>
+      @media (prefers-reduced-motion: reduce) {
+        .div-anim { animation: none !important; display: none; }
+      }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1200" height="28" rx="14" fill="#F2ECDF"/>
+  <rect x="36" y="13" width="1128" height="2" rx="1" fill="url(#div-line)"/>
+  <rect class="div-anim" x="36" y="12" width="168" height="4" rx="2" fill="url(#div-pulse)">
+    <animate attributeName="x" values="36;996;36" dur="7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.2 1;0.4 0 0.2 1"/>
+  </rect>
+  <circle cx="600" cy="14" r="5.5" fill="#FAF8F3" stroke="#222222" stroke-width="1.5"/>
+  <circle cx="600" cy="14" r="2.2" fill="#A8C9C8"/>
+</svg>
