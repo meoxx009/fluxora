@@ -199,7 +199,7 @@ Derived directly from [`TASKS.md`](TASKS.md) (no inflated completion bars):
   - `T3.3` / `T3.4` — team-curated `data/suppliers.csv` (`public.suppliers` currently empty).
   - `T3.5`–`T3.8` — team-curated `apps/api/data/niches.json` (currently `{"niches": []}`).
   - `T4.1`–`T4.3` — Blueprint PDF round-trip verified on synthetic test data + live `gemini-helium` call; awaiting PDF run with real populated modules.
-- **Not yet completed / deployed:** Forgot/Reset password & Google OAuth (`T2.1`–`T2.2`), onboarding wizard & full settings/account delete (`T2.4`, `T2.7`), remaining Phase 5 marketing pages, Phase 6 pilots/survey/Lighthouse, and public hosting deployment.
+- **Not yet completed:** Forgot/Reset password & Google OAuth (`T2.1`–`T2.2`), onboarding wizard & full settings/account delete (`T2.4`, `T2.7`), remaining Phase 5 marketing pages, and Phase 6 pilots/survey/Lighthouse. *(Public hosting is live on Vercel: frontend `https://fluxora-web-three.vercel.app/`, API `https://fluxora-omega-ebon.vercel.app/health`.)*
 
 <p align="center">
   <img src="docs/assets/readme/divider-flow.svg" alt="" width="100%" />

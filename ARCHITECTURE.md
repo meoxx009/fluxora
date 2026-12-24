@@ -91,7 +91,9 @@ OpenAPI is exported and TS types generated (`openapi-typescript`) into `packages
 Landing teasers for Phase 2 features always render a "Coming soon" badge, never a working CTA.
 
 ## 10. Deployment
-- Web: Vercel (preview per PR). API: Render/Railway/HF Spaces (free tiers sleep; verify current limits).
+- Current Vercel split deployment (same GitHub repo `meoxx009/fluxora`, branch `main`):
+  - **Web (`apps/web`, Next.js):** Vercel project `fluxora-web` → canonical URL `https://fluxora-web-three.vercel.app/`.
+  - **API (`apps/api`, FastAPI):** Vercel project `fluxora` → canonical URL `https://fluxora-omega-ebon.vercel.app` (`GET /health`). Its auto-generated project-team alias `fluxora-trevors.vercel.app` points to **FastAPI** (no `/` route, SSO-protected) — it is **not** the frontend.
 - Env vars — web: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_FLAGS`.
   api: `SUPABASE_URL`, `SUPABASE_JWT_SECRET` (or JWKS URL), `SUPABASE_SERVICE_ROLE_KEY` (server only),
   `GEMINI_API_KEY`, `GEMINI_MODEL`, `ALLOWED_ORIGINS`, `ENV`.
