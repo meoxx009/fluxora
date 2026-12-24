@@ -16,7 +16,7 @@ export const API_REQUIRED_VARS = [
 
 export const API_JWT_PAIR_VARS = ["SUPABASE_JWT_SECRET", "SUPABASE_JWKS_URL"];
 
-const FORBIDDEN_WEB_NAME = /(SERVICE_ROLE|SECRET|GEMINI)/i;
+const FORBIDDEN_WEB_NAME = /(SERVICE_ROLE|SECRET|GEMINI|SERPAPI)/i;
 const SUPABASE_URL_PATTERN = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i;
 
 /**
@@ -155,6 +155,9 @@ export function evaluateEnvFiles({ webContent, apiContent }) {
     if (!jwtPairSatisfied) {
       errors.push("Missing required API JWT config: set SUPABASE_JWT_SECRET or SUPABASE_JWKS_URL");
     }
+
+    const serpApiSet = (apiValues.get("SERPAPI_KEY") ?? "").length > 0;
+    lines.push(`  SERPAPI_KEY: ${serpApiSet ? "SET" : "EMPTY"} (OPTIONAL)`);
 
     const apiSupaUrl = apiValues.get("SUPABASE_URL") ?? "";
     if (apiSupaUrl.length > 0) {

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "description": "Template for team-curated Opportunity Radar niches. Max 5 niches per category (cosmetics, apparel, food). Copy fields into apps/api/data/niches.json; do not invent numbers.",
+  "required_fields": [
+    "slug",
+    "category",
+    "title",
+    "trends_keyword",
+    "supplier_keywords",
+    "min_viable_budget_inr",
+    "recommended_budget_inr",
+    "rationale",
+    "risks",
+    "validation_steps"
+  ],
+  "categories": ["cosmetics", "apparel", "food"],
+  "max_per_category": 5,
+  "validation_steps_length": 3,
+  "niches": []
+}

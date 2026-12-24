@@ -3,8 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 const WEB_ROOT = path.resolve(process.cwd());
-const FORBIDDEN_PUBLIC_NAME = /^NEXT_PUBLIC_[A-Z0-9_]*(SERVICE_ROLE|SECRET|GEMINI)[A-Z0-9_]*$/;
-const FORBIDDEN_SERVER_SECRET_REF = /\b(SUPABASE_SERVICE_ROLE_KEY|GEMINI_API_KEY)\b/;
+const FORBIDDEN_PUBLIC_NAME =
+  /^NEXT_PUBLIC_[A-Z0-9_]*(SERVICE_ROLE|SECRET|GEMINI|SERPAPI)[A-Z0-9_]*$/;
+const FORBIDDEN_SERVER_SECRET_REF = /\b(SUPABASE_SERVICE_ROLE_KEY|GEMINI_API_KEY|SERPAPI_KEY)\b/;
 const PUBLIC_VAR_MATCH = /\bNEXT_PUBLIC_[A-Z0-9_]+\b/g;
 
 const SCAN_DIRS = ["app", "components", "lib", "hooks"];

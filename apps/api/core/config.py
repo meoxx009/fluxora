@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_model: str | None = None
 
+    # Radar Trends via SerpApi (server-side only; optional — missing key marks signal unavailable)
+    serpapi_key: SecretStr | None = None
+
     @property
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
