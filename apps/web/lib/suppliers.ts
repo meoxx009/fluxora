@@ -1,6 +1,6 @@
 /**
- * Pure Supplier Shortlist helpers (RULES.md #6, #14).
- * Zero ratings, zero "verified" claims, zero fabricated suppliers.
+ * Pure Supplier Shortlist & Directory helpers (RULES.md #6, #14).
+ * Zero ratings, zero "verified quality" claims, zero fabricated suppliers/phones/addresses.
  */
 
 export const SUPPLIER_DISCLAIMER = "Curated from public sources. Not a quality guarantee." as const;
@@ -13,6 +13,26 @@ export const SUPPLIER_CATEGORY_LABELS: Record<SupplierCategory, string> = {
   apparel: "Apparel",
   food: "Food",
 };
+
+export const SUPPLIER_SOURCE_STATUSES = [
+  "Official Website Found",
+  "Public Listing Found",
+  "Contact Information Unavailable",
+  "Recently Checked",
+  "Needs Rechecking",
+] as const;
+export type SupplierSourceStatus = (typeof SUPPLIER_SOURCE_STATUSES)[number];
+
+export type SupplierSortKey = "name_asc" | "name_desc" | "city_asc" | "newest";
+
+export const SUPPLIER_SORT_OPTIONS: ReadonlyArray<{ value: SupplierSortKey; label: string }> = [
+  { value: "name_asc", label: "Name (A–Z)" },
+  { value: "name_desc", label: "Name (Z–A)" },
+  { value: "city_asc", label: "City (A–Z)" },
+  { value: "newest", label: "Recently collected" },
+];
+
+export const MP_CITIES = ["Bhopal", "Rewa", "Sagar", "Jabalpur", "Indore"] as const;
 
 export type MoqFilter = "all" | "listed" | "not_listed" | "lte_100" | "101_500" | "gt_500";
 
@@ -37,6 +57,14 @@ export interface SupplierRow {
   website: string | null;
   source_link: string;
   added_on: string;
+  business_category_id?: string | null;
+  district?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  source_type?: string | null;
+  source_status?: SupplierSourceStatus | null;
+  last_checked_on?: string | null;
+  description?: string | null;
 }
 
 export interface SupplierFilters {
@@ -46,14 +74,31 @@ export interface SupplierFilters {
   moq: MoqFilter;
   search: string;
   shortlistedOnly: boolean;
+  sort?: SupplierSortKey;
 }
 
 /**
- * Blank MOQ or price range ALWAYS displays "Not listed", never 0.
+ * Blank MOQ, price range, phone, or address ALWAYS displays "Not listed", never 0.
  */
 export function formatOptionalSupplierField(value: string | null | undefined): string {
   const cleaned = (value ?? "").trim();
   return cleaned.length > 0 ? cleaned : "Not listed";
+}
+
+/**
+ * Honest source quality status badge — never claims product quality verification.
+ */
+export function deriveSourceStatus(supplier: SupplierRow): SupplierSourceStatus {
+  if (supplier.source_status) {
+    return supplier.source_status;
+  }
+  if (!supplier.phone && !supplier.website && !supplier.address) {
+    return "Contact Information Unavailable";
+  }
+  if (supplier.website) {
+    return "Official Website Found";
+  }
+  return "Public Listing Found";
 }
 
 /**
@@ -96,7 +141,13 @@ export function inferSupplierCategory(businessType: string): SupplierCategory | 
     text.includes("snack") ||
     text.includes("bakery") ||
     text.includes("nutrition") ||
-    text.includes("spice")
+    text.includes("spice") ||
+    text.includes("restaurant") ||
+    text.includes("cafe") ||
+    text.includes("kirana") ||
+    text.includes("tiffin") ||
+    text.includes("mess") ||
+    text.includes("dairy")
   ) {
     return "food";
   }
@@ -140,6 +191,27 @@ export function matchesMoqFilter(moq: string | null | undefined, filter: MoqFilt
   return num > 500;
 }
 
+export function sortSuppliers(
+  suppliers: readonly SupplierRow[],
+  sort: SupplierSortKey = "name_asc",
+): SupplierRow[] {
+  const copy = suppliers.slice();
+  if (sort === "name_desc") {
+    return copy.sort((a, b) => b.name.localeCompare(a.name));
+  }
+  if (sort === "city_asc") {
+    return copy.sort(
+      (a, b) => (a.city ?? "").localeCompare(b.city ?? "") || a.name.localeCompare(b.name),
+    );
+  }
+  if (sort === "newest") {
+    return copy.sort(
+      (a, b) => b.added_on.localeCompare(a.added_on) || a.name.localeCompare(b.name),
+    );
+  }
+  return copy.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function filterSuppliers(
   suppliers: readonly SupplierRow[],
   filters: SupplierFilters,
@@ -149,26 +221,33 @@ export function filterSuppliers(
   const cityLower = filters.city.trim().toLowerCase();
   const query = filters.search.trim().toLowerCase();
 
-  return suppliers
-    .filter((row) => {
-      if (filters.shortlistedOnly && !shortlistedIds.has(row.id)) return false;
-      if (filters.category !== "all" && row.category !== filters.category) return false;
-      if (stateLower !== "all" && (row.state ?? "").trim().toLowerCase() !== stateLower) {
-        return false;
-      }
-      if (cityLower !== "all" && (row.city ?? "").trim().toLowerCase() !== cityLower) {
-        return false;
-      }
-      if (!matchesMoqFilter(row.moq, filters.moq)) return false;
-      if (query) {
-        const haystack = [row.name, row.product, row.city, row.state, row.category]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        if (!haystack.includes(query)) return false;
-      }
-      return true;
-    })
-    .slice()
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const matched = suppliers.filter((row) => {
+    if (filters.shortlistedOnly && !shortlistedIds.has(row.id)) return false;
+    if (filters.category !== "all" && row.category !== filters.category) return false;
+    if (stateLower !== "all" && (row.state ?? "").trim().toLowerCase() !== stateLower) {
+      return false;
+    }
+    if (cityLower !== "all" && (row.city ?? "").trim().toLowerCase() !== cityLower) {
+      return false;
+    }
+    if (!matchesMoqFilter(row.moq, filters.moq)) return false;
+    if (query) {
+      const haystack = [
+        row.name,
+        row.product,
+        row.city,
+        row.district,
+        row.state,
+        row.category,
+        row.description,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
+
+  return sortSuppliers(matched, filters.sort ?? "name_asc");
 }

@@ -18,9 +18,12 @@ import {
 import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import {
   MOQ_FILTER_OPTIONS,
+  MP_CITIES,
   SUPPLIER_CATEGORIES,
   SUPPLIER_CATEGORY_LABELS,
   SUPPLIER_DISCLAIMER,
+  SUPPLIER_SORT_OPTIONS,
+  deriveSourceStatus,
   filterSuppliers,
   formatOptionalSupplierField,
   getSupplierCities,
@@ -29,6 +32,7 @@ import {
   type MoqFilter,
   type SupplierCategory,
   type SupplierRow,
+  type SupplierSortKey,
 } from "@/lib/suppliers";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -59,8 +63,10 @@ export function SupplierShortlist({
   const [selectedState, setSelectedState] = React.useState<string>("ALL");
   const [selectedCity, setSelectedCity] = React.useState<string>("ALL");
   const [moqFilter, setMoqFilter] = React.useState<MoqFilter>("all");
+  const [sortBy, setSortBy] = React.useState<SupplierSortKey>("name_asc");
   const [search, setSearch] = React.useState<string>("");
   const [shortlistedOnly, setShortlistedOnly] = React.useState<boolean>(false);
+  const [compareIds, setCompareIds] = React.useState<string[]>([]);
 
   const [shortlistedIds, setShortlistedIds] = React.useState<Set<string>>(
     () => new Set(initialShortlistedIds),
@@ -86,6 +92,7 @@ export function SupplierShortlist({
           moq: moqFilter,
           search,
           shortlistedOnly,
+          sort: sortBy,
         },
         shortlistedIds,
       ),
@@ -97,9 +104,23 @@ export function SupplierShortlist({
       moqFilter,
       search,
       shortlistedOnly,
+      sortBy,
       shortlistedIds,
     ],
   );
+
+  const comparedSuppliers = React.useMemo(
+    () => suppliers.filter((s) => compareIds.includes(s.id)),
+    [suppliers, compareIds],
+  );
+
+  const handleToggleCompare = (supplierId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(supplierId)) return prev.filter((id) => id !== supplierId);
+      if (prev.length >= 3) return [...prev.slice(1), supplierId];
+      return [...prev, supplierId];
+    });
+  };
 
   const handleStateChange = (nextState: string) => {
     setSelectedState(nextState);
@@ -111,8 +132,10 @@ export function SupplierShortlist({
     setSelectedState("ALL");
     setSelectedCity("ALL");
     setMoqFilter("all");
+    setSortBy("name_asc");
     setSearch("");
     setShortlistedOnly(false);
+    setCompareIds([]);
   };
 
   const handleToggleShortlist = async (supplierId: string) => {
@@ -345,9 +368,120 @@ export function SupplierShortlist({
               <Bookmark className="size-4" strokeWidth={1.5} aria-hidden="true" />
               Shortlisted only ({shortlistedIds.size})
             </button>
+
+            <div className="flex flex-col gap-1.5 sm:w-44">
+              <label htmlFor="supplier-sort" className="type-small font-medium text-ink">
+                Sort by
+              </label>
+              <select
+                id="supplier-sort"
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as SupplierSortKey)}
+                className="min-h-11 w-full rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                {SUPPLIER_SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="text-xs text-ink-muted">MP quick filter:</span>
+            {["ALL", ...MP_CITIES].map((cityName) => (
+              <button
+                key={cityName}
+                type="button"
+                onClick={() => setSelectedCity(cityName)}
+                className={cn(
+                  "min-h-8 rounded-full border px-3 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                  selectedCity.toLowerCase() === cityName.toLowerCase()
+                    ? "border-ink bg-ink text-linen"
+                    : "border-ice bg-surface text-ink hover:bg-cotton",
+                )}
+              >
+                {cityName === "ALL" ? "All cities" : cityName}
+              </button>
+            ))}
           </div>
         </CardContent>
       </Card>
+
+      {comparedSuppliers.length > 0 && (
+        <Card data-testid="supplier-compare-panel">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+            <div>
+              <CardTitle className="font-display text-lg text-ink">
+                Compare selected suppliers ({comparedSuppliers.length}/3)
+              </CardTitle>
+              <CardDescription>
+                Side-by-side public source fields only — no ratings or quality guarantees.
+              </CardDescription>
+            </div>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setCompareIds([])}>
+              Clear
+            </Button>
+          </CardHeader>
+          <CardContent className="overflow-x-auto">
+            <table className="w-full min-w-[480px] text-left text-xs">
+              <thead>
+                <tr className="border-b border-ice text-ink-muted">
+                  <th className="py-2 pr-3 font-medium">Field</th>
+                  {comparedSuppliers.map((s) => (
+                    <th key={s.id} className="py-2 pr-3 font-semibold text-ink">
+                      {s.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ice">
+                <tr>
+                  <td className="py-2 pr-3 text-ink-muted">City</td>
+                  {comparedSuppliers.map((s) => (
+                    <td key={s.id} className="py-2 pr-3 text-ink">
+                      {formatOptionalSupplierField(s.city)}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 text-ink-muted">MOQ</td>
+                  {comparedSuppliers.map((s) => (
+                    <td key={s.id} className="type-numeric py-2 pr-3 text-ink">
+                      {formatOptionalSupplierField(s.moq)}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 text-ink-muted">Price range</td>
+                  {comparedSuppliers.map((s) => (
+                    <td key={s.id} className="type-numeric py-2 pr-3 text-ink">
+                      {formatOptionalSupplierField(s.price_range)}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 text-ink-muted">Phone</td>
+                  {comparedSuppliers.map((s) => (
+                    <td key={s.id} className="py-2 pr-3 text-ink">
+                      {formatOptionalSupplierField(s.phone)}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-2 pr-3 text-ink-muted">Source status</td>
+                  {comparedSuppliers.map((s) => (
+                    <td key={s.id} className="py-2 pr-3 text-ink">
+                      {deriveSourceStatus(s)}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
 
       {suppliers.length === 0 ? (
         <Card data-testid="supplier-empty-state">
@@ -377,9 +511,11 @@ export function SupplierShortlist({
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {filtered.map((supplier) => {
             const isShortlisted = shortlistedIds.has(supplier.id);
+            const isCompared = compareIds.includes(supplier.id);
             const isSaving = savingSupplierId === supplier.id;
             const moqText = formatOptionalSupplierField(supplier.moq);
             const priceText = formatOptionalSupplierField(supplier.price_range);
+            const sourceStatus = deriveSourceStatus(supplier);
             const locationParts = [supplier.city, supplier.state].filter(Boolean).join(", ");
 
             return (
@@ -394,6 +530,12 @@ export function SupplierShortlist({
                       <Badge variant="neutral" className="tracking-normal normal-case">
                         {SUPPLIER_CATEGORY_LABELS[supplier.category] ?? supplier.category}
                       </Badge>
+                      <Badge
+                        variant={sourceStatus === "Official Website Found" ? "powder" : "neutral"}
+                        className="tracking-normal normal-case"
+                      >
+                        {sourceStatus}
+                      </Badge>
                       {locationParts && (
                         <span className="text-xs text-ink-muted">{locationParts}</span>
                       )}
@@ -402,31 +544,46 @@ export function SupplierShortlist({
                     <CardDescription>{supplier.product ?? "Product not listed"}</CardDescription>
                   </div>
 
-                  <button
-                    type="button"
-                    aria-pressed={isShortlisted}
-                    disabled={isSaving}
-                    onClick={() => void handleToggleShortlist(supplier.id)}
-                    data-testid={`supplier-shortlist-btn-${supplier.id}`}
-                    className={cn(
-                      "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                      isShortlisted
-                        ? "border-ink bg-ink text-linen"
-                        : "border-ice bg-surface text-ink hover:bg-cotton",
-                    )}
-                  >
-                    {isShortlisted ? (
-                      <>
-                        <BookmarkCheck className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                        Shortlisted
-                      </>
-                    ) : (
-                      <>
-                        <Bookmark className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                        Shortlist
-                      </>
-                    )}
-                  </button>
+                  <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
+                    <button
+                      type="button"
+                      aria-pressed={isCompared}
+                      onClick={() => handleToggleCompare(supplier.id)}
+                      className={cn(
+                        "inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border px-2.5 py-2 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                        isCompared
+                          ? "border-ink bg-cotton text-ink"
+                          : "border-ice bg-surface text-ink hover:bg-cotton",
+                      )}
+                    >
+                      {isCompared ? "Comparing" : "Compare"}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={isShortlisted}
+                      disabled={isSaving}
+                      onClick={() => void handleToggleShortlist(supplier.id)}
+                      data-testid={`supplier-shortlist-btn-${supplier.id}`}
+                      className={cn(
+                        "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                        isShortlisted
+                          ? "border-ink bg-ink text-linen"
+                          : "border-ice bg-surface text-ink hover:bg-cotton",
+                      )}
+                    >
+                      {isShortlisted ? (
+                        <>
+                          <BookmarkCheck className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                          Shortlisted
+                        </>
+                      ) : (
+                        <>
+                          <Bookmark className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                          Shortlist
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </CardHeader>
 
                 <CardContent className="flex flex-col gap-3">
