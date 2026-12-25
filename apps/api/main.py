@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import Settings, get_settings, validate_startup_settings
 from core.errors import register_exception_handlers
+from core.http_client import close_shared_http_client
 from core.resilience import RequestObservabilityMiddleware
 from routers.ai import ai_router, me_router
 from routers.blueprint import blueprint_router
@@ -32,6 +33,7 @@ def create_app(
         if should_enforce:
             validate_startup_settings(app_settings)
         yield
+        close_shared_http_client()
 
     app = FastAPI(
         title="FLUXORA API",
@@ -49,7 +51,7 @@ def create_app(
         allow_origins=app_settings.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "Accept"],
+        allow_headers=["Authorization", "Content-Type", "Accept", "X-Request-ID"],
         expose_headers=["X-Request-ID", "Retry-After", "X-Cache"],
     )
 

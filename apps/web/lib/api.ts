@@ -15,6 +15,7 @@ export class ApiError extends Error {
   readonly status: number | null;
   readonly retryAfterSeconds: number | null;
   readonly retryable: boolean;
+  readonly requestId: string | null;
 
   constructor(params: {
     kind: ApiErrorKind;
@@ -22,12 +23,14 @@ export class ApiError extends Error {
     status?: number | null;
     retryAfterSeconds?: number | null;
     retryable?: boolean;
+    requestId?: string | null;
   }) {
     super(params.message);
     this.name = "ApiError";
     this.kind = params.kind;
     this.status = params.status ?? null;
     this.retryAfterSeconds = params.retryAfterSeconds ?? null;
+    this.requestId = params.requestId ?? null;
     this.retryable =
       params.retryable ??
       (params.kind === "network" ||
@@ -66,18 +69,39 @@ export interface ApiRequestOptions extends RequestInit {
   accessToken?: string | null;
   timeoutMs?: number;
   externalSignal?: AbortSignal;
-  /** Maximum transient retries (network / 502 / 503 / 504 only). Never retries 401/403/404/400/422/429. */
+  /** Maximum transient retries (idempotent methods only unless retryNonIdempotent is true). */
   retries?: number;
   retryDelayMs?: number;
+  /** Explicitly opt in before retrying non-idempotent methods (POST/PUT/PATCH/DELETE). */
+  retryNonIdempotent?: boolean;
 }
 
 const TRANSIENT_HTTP_STATUSES = new Set([502, 503, 504]);
+const IDEMPOTENT_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+function generateRequestId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `fx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function backoffWithJitterMs(baseDelayMs: number, attempt: number): number {
+  const exp = baseDelayMs * 2 ** attempt;
+  const jitter = Math.floor(Math.random() * Math.max(25, Math.round(exp * 0.25)));
+  return Math.min(4000, exp + jitter);
+}
 
 function apiBaseUrl(): string {
   return getPublicEnv().NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
 }
 
-function mapHttpError(status: number, path: string, retryAfterHeader: string | null): ApiError {
+function mapHttpError(
+  status: number,
+  path: string,
+  retryAfterHeader: string | null,
+  requestId: string | null,
+): ApiError {
   const retryAfterParsed = retryAfterHeader ? Number.parseInt(retryAfterHeader, 10) : NaN;
   const retryAfterSeconds =
     Number.isFinite(retryAfterParsed) && retryAfterParsed > 0 ? retryAfterParsed : null;
@@ -87,6 +111,7 @@ function mapHttpError(status: number, path: string, retryAfterHeader: string | n
       kind: "unauthorized",
       status,
       retryable: false,
+      requestId,
       message: "Your session expired or is unauthorized. Please sign in again.",
     });
   }
@@ -95,6 +120,7 @@ function mapHttpError(status: number, path: string, retryAfterHeader: string | n
       kind: "not_found",
       status,
       retryable: false,
+      requestId,
       message: `Requested endpoint (${path}) was not found.`,
     });
   }
@@ -104,6 +130,7 @@ function mapHttpError(status: number, path: string, retryAfterHeader: string | n
       status,
       retryAfterSeconds,
       retryable: true,
+      requestId,
       message: retryAfterSeconds
         ? `Rate limit reached. Please retry in ${retryAfterSeconds}s.`
         : "Rate limit reached. Please wait a moment and retry.",
@@ -114,6 +141,7 @@ function mapHttpError(status: number, path: string, retryAfterHeader: string | n
       kind: "validation",
       status,
       retryable: false,
+      requestId,
       message: "Request data was invalid. Check your inputs and try again.",
     });
   }
@@ -122,6 +150,7 @@ function mapHttpError(status: number, path: string, retryAfterHeader: string | n
       kind: "validation",
       status,
       retryable: false,
+      requestId,
       message: "This record already exists.",
     });
   }
@@ -129,6 +158,7 @@ function mapHttpError(status: number, path: string, retryAfterHeader: string | n
     kind: "server",
     status,
     retryable: true,
+    requestId,
     message: `Backend service error (HTTP ${status}). Please retry in a moment.`,
   });
 }
@@ -175,10 +205,15 @@ export async function apiFetchRaw(
     externalSignal,
     retries = 0,
     retryDelayMs = 350,
+    retryNonIdempotent = false,
     ...fetchOptions
   } = options;
 
-  const maxAttempts = Math.max(1, 1 + Math.min(2, Math.max(0, retries)));
+  const method = (fetchOptions.method ?? "GET").toUpperCase();
+  const safeToRetry = IDEMPOTENT_METHODS.has(method) || retryNonIdempotent;
+  const effectiveRetries = safeToRetry ? Math.min(2, Math.max(0, retries)) : 0;
+  const maxAttempts = 1 + effectiveRetries;
+  const requestId = new Headers(fetchOptions.headers).get("X-Request-ID") ?? generateRequestId();
   let lastError: ApiError | null = null;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -198,6 +233,7 @@ export async function apiFetchRaw(
           kind: "cancelled",
           message: "Request cancelled.",
           retryable: true,
+          requestId,
         });
       }
       externalSignal.addEventListener("abort", onExternalAbort, { once: true });
@@ -205,6 +241,7 @@ export async function apiFetchRaw(
 
     try {
       const headers = new Headers(fetchOptions.headers);
+      headers.set("X-Request-ID", requestId);
       if (accessToken) {
         headers.set("Authorization", `Bearer ${accessToken}`);
       }
@@ -219,8 +256,9 @@ export async function apiFetchRaw(
         cache: "no-store",
       });
 
+      const responseRequestId = res.headers.get("X-Request-ID") ?? requestId;
       if (!res.ok) {
-        throw mapHttpError(res.status, path, res.headers.get("Retry-After"));
+        throw mapHttpError(res.status, path, res.headers.get("Retry-After"), responseRequestId);
       }
 
       return res;
@@ -233,12 +271,14 @@ export async function apiFetchRaw(
           kind: "timeout",
           message: `The server took longer than ${Math.round(timeoutMs / 1000)}s to respond. Please retry.`,
           retryable: true,
+          requestId,
         });
       } else if (externalSignal?.aborted || (err instanceof Error && err.name === "AbortError")) {
         apiErr = new ApiError({
           kind: "cancelled",
           message: "Request cancelled.",
           retryable: true,
+          requestId,
         });
       } else {
         apiErr = new ApiError({
@@ -246,6 +286,7 @@ export async function apiFetchRaw(
           message:
             "Could not reach the FLUXORA API (network, offline, or CORS error). Check your connection and retry.",
           retryable: true,
+          requestId,
         });
       }
 
@@ -254,7 +295,7 @@ export async function apiFetchRaw(
       if (!canRetry) {
         throw apiErr;
       }
-      await sleepAbortable(retryDelayMs * (attempt + 1), externalSignal);
+      await sleepAbortable(backoffWithJitterMs(retryDelayMs, attempt), externalSignal);
     } finally {
       clearTimeout(timeoutId);
       externalSignal?.removeEventListener("abort", onExternalAbort);
