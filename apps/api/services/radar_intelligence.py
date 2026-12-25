@@ -22,7 +22,7 @@ from core.business_foundation import (
     get_category,
     get_city,
 )
-from services.radar_providers import TrendsFetchResult
+from services.radar_providers import CompetitionFetchResult, TrendsFetchResult
 from services.radar_scoring import (
     MIN_SIGNALS_FOR_SCORE,
     MIN_WEIGHT_FOR_SCORE,
@@ -39,10 +39,22 @@ class MarketIntelligenceSignal(BaseModel):
     status: IntelligenceStatus
     score: int | None = None
     source: str
+    geographic_scope: str | None = None
     fetched_at: str | None = None
     note: str
     local_count: int | None = None
     total_matched_count: int | None = None
+    sample_competitors: list[str] = Field(default_factory=list)
+    avg_rating: float | None = None
+
+
+class MarketSizeOverview(BaseModel):
+    status: Literal["unavailable"] = "unavailable"
+    message: str = "Reliable local market-size data unavailable."
+    note: str = (
+        "FLUXORA never invents city-level TAM/SAM/SOM revenue figures or treats national company "
+        "market caps as local store addressable markets."
+    )
 
 
 class MarketIntelligenceResponse(BaseModel):
@@ -59,6 +71,7 @@ class MarketIntelligenceResponse(BaseModel):
     available_signal_count: int
     insufficient_data_reason: str | None = None
     legal_mapping_status: str
+    market_size: MarketSizeOverview = Field(default_factory=MarketSizeOverview)
     radar_keywords: list[str] = Field(default_factory=list)
     supplier_keywords: list[str] = Field(default_factory=list)
     focus_areas: list[str] = Field(default_factory=list)
@@ -77,6 +90,7 @@ def evaluate_market_intelligence(
     suppliers: list[SupplierSummary],
     supplier_cities_by_id: dict[str, str],
     trends_result: TrendsFetchResult,
+    competition_result: CompetitionFetchResult | None = None,
     now: datetime | None = None,
 ) -> MarketIntelligenceResponse:
     """Build honest, transparent market intelligence for one canonical category + MP city."""
@@ -128,21 +142,45 @@ def evaluate_market_intelligence(
             )
         )
 
-    # 2. Local Competition (weight 25) — unavailable (never fabricated)
-    signals.append(
-        MarketIntelligenceSignal(
-            key="competition_gap",
-            label="Local Competition",
-            weight=25,
-            status="unavailable",
-            score=None,
-            source="No compliant live source configured",
-            note=(
-                f"Verified competitor counts for {cat.name} in {city.name} are not connected. "
-                "FLUXORA never invents local competitor counts."
-            ),
+    # 2. Local Competition (weight 25) — real SerpApi Google Maps when cached/live
+    if (
+        competition_result is not None
+        and competition_result.status in {"live", "cached"}
+        and competition_result.score is not None
+    ):
+        signals.append(
+            MarketIntelligenceSignal(
+                key="competition_gap",
+                label="Local Competition",
+                weight=25,
+                status=competition_result.status,  # type: ignore[arg-type]
+                score=competition_result.score,
+                source="SerpApi Google Maps (hl=en, gl=in)",
+                geographic_scope=competition_result.geographic_scope,
+                fetched_at=competition_result.fetched_at,
+                local_count=competition_result.competitor_count,
+                sample_competitors=list(competition_result.sample_names),
+                avg_rating=competition_result.avg_rating,
+                note=competition_result.note,
+            )
         )
-    )
+    else:
+        signals.append(
+            MarketIntelligenceSignal(
+                key="competition_gap",
+                label="Local Competition",
+                weight=25,
+                status="unavailable",
+                score=None,
+                source="SerpApi Google Maps (cached only on GET)",
+                geographic_scope=f"{city.name}, {city.state}",
+                note=(
+                    competition_result.note
+                    if competition_result is not None
+                    else f"No cached competition listings for {cat.name} in {city.name} yet."
+                ),
+            )
+        )
 
     # 3. Budget Suitability (weight 20) — explicit user budget vs canonical presence
     if budget_inr is not None and budget_inr > 0:

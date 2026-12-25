@@ -17,6 +17,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
+import { MarketIntelligencePanel } from "@/components/app/market-intelligence-panel";
 import { StageRadarPanel } from "@/components/app/stage-radar-panel";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { BusinessCategoryId, BusinessStageId, MpCityId } from "@/lib/business-foundation";
@@ -359,6 +360,13 @@ export function RadarWorkspace({
           </div>
         </div>
       )}
+
+      <MarketIntelligencePanel
+        mode={mode}
+        initialCategoryId={initialCategoryId}
+        initialCityId={initialCityId}
+        budgetInr={budgetInr}
+      />
 
       <StageRadarPanel
         mode={mode}

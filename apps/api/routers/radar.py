@@ -10,17 +10,20 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 import httpx
 
 from core.auth import AuthenticatedUser, get_current_user
-from core.business_foundation import BusinessCategoryId, MpCityId, get_category
+from core.business_foundation import BusinessCategoryId, MpCityId, get_category, get_city
 from core.cache import BoundedTTLCache
 from core.config import Settings
 from core.http_client import get_shared_http_client
 from core.rate_limit import SlidingWindowRateLimiter
+from pydantic import BaseModel, Field
 from schemas.radar import RadarCategory, RadarRunRequest, RadarRunResponse
 from scripts.validate_niches import load_and_validate_niches
 from services.radar_intelligence import MarketIntelligenceResponse, evaluate_market_intelligence
 from services.radar_providers import (
     TRENDS_CACHE_TTL_DAYS,
+    build_competition_cache_key,
     build_trends_cache_key,
+    fetch_serpapi_competition_maps,
     fetch_serpapi_trends_shared_scale,
 )
 from services.radar_scoring import (
@@ -107,30 +110,35 @@ def _load_suppliers(client: httpx.Client, base: str, svc: str) -> list[SupplierS
     ]
 
 
-@radar_router.get("/intelligence", response_model=MarketIntelligenceResponse)
-def get_market_intelligence(
-    request: Request,
-    response: Response,
-    category_id: BusinessCategoryId = Query(...),
-    city_id: MpCityId = Query(...),
-    budget_inr: int | None = Query(default=None, gt=0, le=100_000_000),
-) -> MarketIntelligenceResponse:
-    """Category-aware & 5-city honest Market Intelligence (cached, zero paid quota burn)."""
-    cache_key = f"intel:{category_id}:{city_id}:{budget_inr or 'none'}"
-    cached = _intelligence_cache.get(cache_key)
-    if isinstance(cached, MarketIntelligenceResponse):
-        response.headers["X-Cache"] = "HIT"
-        response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=120"
-        return cached
+class IntelligenceRefreshRequest(BaseModel):
+    category_id: BusinessCategoryId
+    city_id: MpCityId
+    budget_inr: int | None = Field(default=None, gt=0, le=100_000_000)
 
-    settings: Settings = request.app.state.settings
+
+def _compute_intelligence_response(
+    *,
+    settings: Settings,
+    category_id: BusinessCategoryId,
+    city_id: MpCityId,
+    budget_inr: int | None,
+    allow_live_fetch: bool,
+) -> MarketIntelligenceResponse:
     cat = get_category(category_id)
+    city = get_city(city_id)
     keywords = list(cat.radar_keywords[:5]) if cat else []
     trends_cache_key = build_trends_cache_key(keywords)
+    comp_cache_key = build_competition_cache_key(category_id, city_id)
+    serpapi_key = (
+        settings.serpapi_key.get_secret_value().strip()
+        if (allow_live_fetch and settings.serpapi_key)
+        else None
+    )
 
     suppliers: list[SupplierSummary] = []
     supplier_cities: dict[str, str] = {}
     cached_trends: dict[str, Any] | None = None
+    cached_comp: dict[str, Any] | None = None
 
     url = (settings.supabase_url or "").strip().rstrip("/")
     svc = (
@@ -159,26 +167,104 @@ def get_market_intelligence(
                     supplier_cities[sid] = str(row.get("city") or "")
             if keywords:
                 cached_trends = _read_cache_entry(client, url, svc, trends_cache_key)
+            cached_comp = _read_cache_entry(client, url, svc, comp_cache_key)
         except httpx.HTTPError:
             pass
 
-    trends_result, _ = fetch_serpapi_trends_shared_scale(
+    trends_result, new_trends_cache = fetch_serpapi_trends_shared_scale(
         keywords,
-        api_key=None,
+        api_key=serpapi_key,
         cached_value=cached_trends,
-        allow_live_fetch=False,
+        allow_live_fetch=allow_live_fetch,
     )
-    payload = evaluate_market_intelligence(
+    comp_result, new_comp_cache = fetch_serpapi_competition_maps(
+        category_id=category_id,
+        category_name=cat.name if cat else category_id,
+        city_id=city_id,
+        city_name=city.name if city else city_id,
+        state=city.state if city else "Madhya Pradesh",
+        api_key=serpapi_key,
+        cached_value=cached_comp,
+        allow_live_fetch=allow_live_fetch,
+    )
+    if url and svc:
+        try:
+            client = get_shared_http_client()
+            if new_trends_cache is not None and keywords:
+                _write_cache_entry(client, url, svc, trends_cache_key, new_trends_cache)
+            if new_comp_cache is not None:
+                _write_cache_entry(client, url, svc, comp_cache_key, new_comp_cache)
+        except httpx.HTTPError:
+            pass
+
+    return evaluate_market_intelligence(
         category_id=category_id,
         city_id=city_id,
         budget_inr=budget_inr,
         suppliers=suppliers,
         supplier_cities_by_id=supplier_cities,
         trends_result=trends_result,
+        competition_result=comp_result,
+    )
+
+
+@radar_router.get("/intelligence", response_model=MarketIntelligenceResponse)
+def get_market_intelligence(
+    request: Request,
+    response: Response,
+    category_id: BusinessCategoryId = Query(...),
+    city_id: MpCityId = Query(...),
+    budget_inr: int | None = Query(default=None, gt=0, le=100_000_000),
+) -> MarketIntelligenceResponse:
+    """Category-aware & 5-city honest Market Intelligence (cached, zero paid quota burn)."""
+    cache_key = f"intel:{category_id}:{city_id}:{budget_inr or 'none'}"
+    cached = _intelligence_cache.get(cache_key)
+    if isinstance(cached, MarketIntelligenceResponse):
+        response.headers["X-Cache"] = "HIT"
+        response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=120"
+        return cached
+
+    settings: Settings = request.app.state.settings
+    payload = _compute_intelligence_response(
+        settings=settings,
+        category_id=category_id,
+        city_id=city_id,
+        budget_inr=budget_inr,
+        allow_live_fetch=False,
     )
     _intelligence_cache.set(cache_key, payload)
     response.headers["X-Cache"] = "MISS"
     response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=120"
+    return payload
+
+
+@radar_router.post("/intelligence/refresh", response_model=MarketIntelligenceResponse)
+def refresh_market_intelligence(
+    body: IntelligenceRefreshRequest,
+    request: Request,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> MarketIntelligenceResponse:
+    """Authenticated live signal refresh (Google Trends + Google Maps, 7-day cached, 6/min)."""
+    allowed, retry_after = _radar_rate_limiter.allow(user.id)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Rate limit exceeded (6 requests/min). Retry after {retry_after}s.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    settings: Settings = request.app.state.settings
+    payload = _compute_intelligence_response(
+        settings=settings,
+        category_id=body.category_id,
+        city_id=body.city_id,
+        budget_inr=body.budget_inr,
+        allow_live_fetch=True,
+    )
+    _intelligence_cache.invalidate_prefix(f"intel:{body.category_id}:{body.city_id}:")
+    _intelligence_cache.set(
+        f"intel:{body.category_id}:{body.city_id}:{body.budget_inr or 'none'}", payload
+    )
     return payload
 
 

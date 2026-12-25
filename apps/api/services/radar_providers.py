@@ -306,3 +306,224 @@ def fetch_serpapi_trends_shared_scale(
         ),
         cache_payload,
     )
+
+
+@dataclass(frozen=True)
+class CompetitionFetchResult:
+    status: str  # "live" | "cached" | "unavailable"
+    fetched_at: str | None
+    stale: bool
+    competitor_count: int | None
+    avg_rating: float | None
+    geographic_scope: str
+    score: int | None
+    sample_names: list[str]
+    note: str
+
+
+def build_competition_cache_key(category_id: str, city_id: str) -> str:
+    """Stable cache key for 7-day cached Google Maps competition lookups."""
+    norm = f"{category_id.strip().lower()}:{city_id.strip().lower()}"
+    digest = hashlib.sha256(norm.encode("utf-8")).hexdigest()[:24]
+    return f"radar:competition:v1:{digest}"
+
+
+def compute_competition_gap_score(deduped_count: int) -> int:
+    """Convert observed local listing count (capped at ~20 per SerpApi page) into 0-100 gap score."""
+    if deduped_count <= 0:
+        return 90
+    if deduped_count <= 3:
+        return 80
+    if deduped_count <= 7:
+        return 68
+    if deduped_count <= 12:
+        return 54
+    if deduped_count <= 17:
+        return 40
+    return 28
+
+
+def parse_serpapi_maps_results(data: dict[str, Any]) -> tuple[int, float | None, list[str]]:
+    """Deduplicate Google Maps local_results by place_id or normalized (title, address)."""
+    raw_list = data.get("local_results")
+    if not isinstance(raw_list, list):
+        return 0, None, []
+
+    seen: set[str] = set()
+    ratings: list[float] = []
+    names: list[str] = []
+
+    for item in raw_list:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()
+        address = str(item.get("address") or "").strip()
+        place_id = str(item.get("place_id") or "").strip()
+        if not title and not place_id:
+            continue
+        dedupe_key = f"pid:{place_id}" if place_id else f"ta:{title.lower()}|{address.lower()}"
+        if dedupe_key in seen:
+            continue
+        seen.add(dedupe_key)
+        if title and len(names) < 5:
+            names.append(title)
+        raw_rating = item.get("rating")
+        if isinstance(raw_rating, (int, float)) and 0 < float(raw_rating) <= 5.0:
+            ratings.append(float(raw_rating))
+
+    avg_rating = round(sum(ratings) / len(ratings), 2) if ratings else None
+    return len(seen), avg_rating, names
+
+
+def fetch_serpapi_competition_maps(
+    *,
+    category_id: str,
+    category_name: str,
+    city_id: str,
+    city_name: str,
+    state: str,
+    api_key: str | None,
+    cached_value: dict[str, Any] | None = None,
+    allow_live_fetch: bool = False,
+    timeout_seconds: float = 10.0,
+    transport: httpx.BaseTransport | None = None,
+    now: datetime | None = None,
+) -> tuple[CompetitionFetchResult, dict[str, Any] | None]:
+    """Fetch local competition via SerpApi Google Maps (hl=en, gl=in), cached for 7 days."""
+    current_time = now or datetime.now(tz=timezone.utc)
+    geo_scope = f"{city_name}, {state}"
+
+    cached_fetched_at: str | None = None
+    cached_count: int | None = None
+    cached_rating: float | None = None
+    cached_names: list[str] = []
+    if isinstance(cached_value, dict):
+        raw_at = cached_value.get("fetched_at")
+        cached_fetched_at = str(raw_at) if raw_at else None
+        if isinstance(cached_value.get("competitor_count"), int):
+            cached_count = int(cached_value["competitor_count"])
+        raw_rt = cached_value.get("avg_rating")
+        if isinstance(raw_rt, (int, float)):
+            cached_rating = float(raw_rt)
+        raw_nm = cached_value.get("sample_names")
+        if isinstance(raw_nm, list):
+            cached_names = [str(n) for n in raw_nm[:5]]
+
+        if cached_count is not None and _is_cache_fresh(cached_fetched_at, current_time):
+            return (
+                CompetitionFetchResult(
+                    status="cached",
+                    fetched_at=cached_fetched_at,
+                    stale=False,
+                    competitor_count=cached_count,
+                    avg_rating=cached_rating,
+                    geographic_scope=geo_scope,
+                    score=compute_competition_gap_score(cached_count),
+                    sample_names=cached_names,
+                    note=(
+                        f"{cached_count} deduplicated listing(s) observed in {geo_scope} "
+                        "(SerpApi Maps page cap ~20; incomplete listing coverage)."
+                    ),
+                ),
+                None,
+            )
+
+    def _stale_or_unavailable(reason: str) -> tuple[CompetitionFetchResult, dict[str, Any] | None]:
+        if cached_count is not None and cached_fetched_at:
+            return (
+                CompetitionFetchResult(
+                    status="cached",
+                    fetched_at=cached_fetched_at,
+                    stale=True,
+                    competitor_count=cached_count,
+                    avg_rating=cached_rating,
+                    geographic_scope=geo_scope,
+                    score=compute_competition_gap_score(cached_count),
+                    sample_names=cached_names,
+                    note=f"{reason} Showing older cached Maps count from {cached_fetched_at[:10]}.",
+                ),
+                None,
+            )
+        return (
+            CompetitionFetchResult(
+                status="unavailable",
+                fetched_at=None,
+                stale=False,
+                competitor_count=None,
+                avg_rating=None,
+                geographic_scope=geo_scope,
+                score=None,
+                sample_names=[],
+                note=reason,
+            ),
+            None,
+        )
+
+    if not allow_live_fetch:
+        return _stale_or_unavailable(
+            f"No cached Google Maps competition listing for {category_name} in {geo_scope} yet."
+        )
+
+    cleaned_key = (api_key or "").strip()
+    if not cleaned_key:
+        return _stale_or_unavailable("SERPAPI_KEY is not configured on the API server.")
+
+    query = f"{category_name} in {city_name}, {state}"
+    try:
+        with httpx.Client(timeout=timeout_seconds, transport=transport) as client:
+            resp = client.get(
+                SERPAPI_SEARCH_URL,
+                params={
+                    "engine": "google_maps",
+                    "q": query,
+                    "hl": "en",
+                    "gl": "in",
+                    "api_key": cleaned_key,
+                },
+            )
+    except httpx.TimeoutException:
+        return _stale_or_unavailable("SerpApi Maps request timed out.")
+    except httpx.HTTPError:
+        return _stale_or_unavailable("SerpApi Maps request failed due to a network error.")
+
+    if resp.status_code == 429:
+        return _stale_or_unavailable("SerpApi quota or rate limit reached (HTTP 429).")
+    if resp.status_code != 200:
+        return _stale_or_unavailable(f"SerpApi Maps returned HTTP {resp.status_code}.")
+
+    try:
+        payload = resp.json()
+    except ValueError:
+        return _stale_or_unavailable("SerpApi Maps returned invalid JSON.")
+
+    if isinstance(payload, dict) and payload.get("error"):
+        return _stale_or_unavailable("SerpApi Maps returned an API error (check quota/key).")
+
+    count, avg_rating, names = parse_serpapi_maps_results(payload)
+    fetched_iso = current_time.replace(microsecond=0).isoformat()
+    cache_payload = {
+        "fetched_at": fetched_iso,
+        "category_id": category_id,
+        "city_id": city_id,
+        "geographic_scope": geo_scope,
+        "competitor_count": count,
+        "avg_rating": avg_rating,
+        "sample_names": names,
+    }
+    return (
+        CompetitionFetchResult(
+            status="live",
+            fetched_at=fetched_iso,
+            stale=False,
+            competitor_count=count,
+            avg_rating=avg_rating,
+            geographic_scope=geo_scope,
+            score=compute_competition_gap_score(count),
+            sample_names=names,
+            note=(
+                f"{count} deduplicated listing(s) observed in {geo_scope} "
+                "(SerpApi Maps page cap ~20; incomplete listing coverage)."
+            ),
+        ),
+        cache_payload,
+    )
