@@ -112,7 +112,7 @@ function mapHttpError(
       status,
       retryable: false,
       requestId,
-      message: "Your session expired or is unauthorized. Please sign in again.",
+      message: "Your session expired. Please sign in again.",
     });
   }
   if (status === 404) {
@@ -283,8 +283,7 @@ export async function apiFetchRaw(
       } else {
         apiErr = new ApiError({
           kind: "network",
-          message:
-            "Could not reach the FLUXORA API (network, offline, or CORS error). Check your connection and retry.",
+          message: "Connection interrupted. Check your internet connection and retry.",
           retryable: true,
           requestId,
         });
