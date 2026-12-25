@@ -23,9 +23,9 @@ export default function HomePage() {
         <HowItWorksSection />
         <HonestyStrip />
         <DecisionPhilosophySection />
-        <ReviewsSection />
         <FaqSection />
         <FinalCtaSection />
+        <ReviewsSection />
       </main>
       <Footer />
     </div>

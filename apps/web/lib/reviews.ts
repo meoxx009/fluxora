@@ -55,6 +55,15 @@ export function sanitizeReviewInput(raw: string): string {
     .trim();
 }
 
+export function truncateReviewExcerpt(raw: string, maxLength = 140): string {
+  const cleaned = sanitizeReviewInput(raw);
+  if (cleaned.length <= maxLength) return cleaned;
+  const sliced = cleaned.slice(0, maxLength);
+  const lastSpace = sliced.lastIndexOf(" ");
+  const boundary = lastSpace > Math.floor(maxLength * 0.6) ? lastSpace : maxLength;
+  return `${sliced.slice(0, boundary).trimEnd()}…`;
+}
+
 export function formatReviewDate(isoDate: string): string {
   const parsed = Date.parse(isoDate);
   if (!Number.isFinite(parsed)) return isoDate;
