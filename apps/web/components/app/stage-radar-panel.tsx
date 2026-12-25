@@ -29,9 +29,13 @@ import { formatInr } from "@/lib/finance";
 import {
   buildOngoingPerformanceSummary,
   buildSignalIntegrityList,
+  buildStageCategorySnapshot,
+  countMatchingSuppliers,
   discoverBusinessIdeas,
   type CommitmentMode,
+  type DiscoveredConcept,
   type RiskTolerance,
+  type SupplierIndexEntry,
 } from "@/lib/stage-radar";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +47,58 @@ export interface StageRadarPanelProps {
   initialCityId?: MpCityId | null;
   initialStage?: BusinessStageId | null;
   budgetInr: number;
+  supplierIndex?: readonly SupplierIndexEntry[];
+}
+
+const BUDGET_STATUS_LABELS: Record<DiscoveredConcept["budgetStatus"], string> = {
+  fits_budget: "Fits budget",
+  stretch: "Stretch fit",
+  above_budget: "Above budget",
+};
+
+function MiniComparisonBars({
+  label,
+  items,
+}: {
+  label: string;
+  items: ReadonlyArray<{ name: string; value: number; tone: "ink" | "powder" | "cotton" }>;
+}) {
+  const maxAbs = Math.max(1, ...items.map((item) => Math.abs(item.value)));
+  return (
+    <div
+      className="flex flex-col gap-2 rounded-lg border border-ice bg-linen/50 p-3"
+      role="img"
+      aria-label={label}
+    >
+      <p className="type-label text-ink-muted">{label}</p>
+      <div className="flex flex-col gap-2">
+        {items.map((item) => {
+          const pct = Math.min(100, Math.max(4, Math.round((Math.abs(item.value) / maxAbs) * 100)));
+          return (
+            <div key={item.name} className="flex flex-col gap-1 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-muted">{item.name}</span>
+                <span className="type-numeric font-semibold text-ink">{formatInr(item.value)}</span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-ice/70">
+                <div
+                  className={cn(
+                    "h-full rounded-full",
+                    item.tone === "ink"
+                      ? "bg-ink"
+                      : item.tone === "powder"
+                        ? "bg-powder"
+                        : "border border-ice bg-cotton",
+                  )}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 export function StageRadarPanel({
@@ -53,6 +109,7 @@ export function StageRadarPanel({
   initialCityId = null,
   initialStage = "idea",
   budgetInr,
+  supplierIndex = [],
 }: StageRadarPanelProps) {
   const [activeTab, setActiveTab] = React.useState<"stage" | "discover">("stage");
   const [stage, setStage] = React.useState<BusinessStageId>(initialStage ?? "idea");
@@ -60,14 +117,26 @@ export function StageRadarPanel({
     initialCategoryId ?? "snacks_cafes",
   );
   const [cityId, setCityId] = React.useState<MpCityId>(initialCityId ?? "bhopal");
+  const [workingBudget, setWorkingBudget] = React.useState(String(budgetInr || 200000));
 
-  // Stage-specific contextual inputs (no separate chatbot)
+  // IDEA stage inputs
   const [offering, setOffering] = React.useState("");
   const [targetCustomers, setTargetCustomers] = React.useState("");
   const [experience, setExperience] = React.useState("");
+  const [mainObjective, setMainObjective] = React.useState("");
+
+  // PLANNING stage inputs
+  const [launchDate, setLaunchDate] = React.useState("");
   const [launchMonths, setLaunchMonths] = React.useState("3");
+  const [expectedMonthlyCost, setExpectedMonthlyCost] = React.useState("");
+  const [supplierNeeds, setSupplierNeeds] = React.useState("");
+
+  // ONGOING stage inputs
   const [ongoingRev, setOngoingRev] = React.useState("");
   const [ongoingExp, setOngoingExp] = React.useState("");
+  const [ongoingOrders, setOngoingOrders] = React.useState("");
+  const [ongoingCustomers, setOngoingCustomers] = React.useState("");
+  const [inventoryNote, setInventoryNote] = React.useState("");
 
   // Explore-from-scratch (`explore_from_scratch`) preferences
   const [discCity, setDiscCity] = React.useState<MpCityId>(initialCityId ?? "bhopal");
@@ -79,6 +148,7 @@ export function StageRadarPanel({
   const [discCommitment, setDiscCommitment] = React.useState<CommitmentMode>("full_time");
   const [discRisk, setDiscRisk] = React.useState<RiskTolerance>("medium");
 
+  const numericBudget = Math.max(0, Number(workingBudget) || 0);
   const category = getCategoryById(categoryId);
   const city = getCityById(cityId);
 
@@ -87,6 +157,24 @@ export function StageRadarPanel({
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   };
+
+  const matchedSupplierCount = React.useMemo(
+    () => countMatchingSuppliers(supplierIndex, categoryId, cityId),
+    [supplierIndex, categoryId, cityId],
+  );
+
+  const stageSnapshot = React.useMemo(
+    () =>
+      buildStageCategorySnapshot({
+        categoryId,
+        cityId,
+        budgetInr: numericBudget,
+        expectedMonthlyCostOverrideInr: expectedMonthlyCost.trim()
+          ? Number(expectedMonthlyCost)
+          : null,
+      }),
+    [categoryId, cityId, numericBudget, expectedMonthlyCost],
+  );
 
   const discovered = React.useMemo(
     () =>
@@ -117,8 +205,9 @@ export function StageRadarPanel({
         stage,
         categoryId,
         cityId,
+        supplierCount: matchedSupplierCount,
       }),
-    [stage, categoryId, cityId],
+    [stage, categoryId, cityId, matchedSupplierCount],
   );
 
   const aiTarget =
@@ -129,28 +218,38 @@ export function StageRadarPanel({
       ? {
           proposed_business: ideaTitle,
           offering: offering || undefined,
-          target_customers: targetCustomers || undefined,
+          target_customers: targetCustomers || stageSnapshot.targetCustomers,
           city_id: cityId,
-          budget_inr: budgetInr,
+          budget_inr: numericBudget,
+          sample_startup_inr: stageSnapshot.startupInvestmentInr,
+          sample_price_inr: stageSnapshot.suggestedSellingPriceInr,
           experience: experience || undefined,
+          objective: mainObjective || undefined,
         }
       : stage === "planning"
         ? {
             proposed_business: ideaTitle,
+            launch_date: launchDate || undefined,
             launch_timeline_months: Number(launchMonths) || 3,
-            investment_readiness: "partial",
-            supplier_needs: (category?.supplier_keywords ?? []).join(", "),
-            expected_monthly_costs_inr: undefined,
+            investment_readiness: stageSnapshot.budgetFit,
+            supplier_needs: supplierNeeds || stageSnapshot.supplierKeywords.join(", "),
+            expected_monthly_costs_inr: stageSnapshot.monthlyCashRequirementInr,
+            sample_startup_inr: stageSnapshot.startupInvestmentInr,
+            break_even_orders: stageSnapshot.breakEvenOrders,
             city_id: cityId,
-            budget_inr: budgetInr,
+            budget_inr: numericBudget,
           }
         : {
             current_monthly_revenue_inr: ongoingSummary.revenue,
             current_monthly_costs_inr: ongoingSummary.expenses,
+            current_monthly_profit_inr: ongoingSummary.profit,
             current_margin_pct:
               ongoingSummary.marginPct !== null
                 ? Number(ongoingSummary.marginPct.toFixed(1))
                 : null,
+            monthly_orders: ongoingOrders.trim() ? Number(ongoingOrders) : undefined,
+            active_customers: ongoingCustomers.trim() ? Number(ongoingCustomers) : undefined,
+            inventory_note: inventoryNote || undefined,
             city_id: cityId,
           };
 
@@ -210,6 +309,7 @@ export function StageRadarPanel({
                     key={s}
                     type="button"
                     onClick={() => setStage(s)}
+                    data-testid={`stage-btn-${s}`}
                     className={cn(
                       "min-h-9 rounded-md border px-3 text-xs font-semibold uppercase",
                       stage === s
@@ -223,8 +323,8 @@ export function StageRadarPanel({
               </div>
             </CardHeader>
 
-            <CardContent className="flex flex-col gap-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <CardContent className="flex flex-col gap-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="flex flex-col gap-1">
                   <label htmlFor="stage-cat" className="type-small font-medium text-ink">
                     Business Category
@@ -233,7 +333,7 @@ export function StageRadarPanel({
                     id="stage-cat"
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value as BusinessCategoryId)}
-                    className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink"
+                    className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   >
                     {BUSINESS_CATEGORIES.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -251,7 +351,7 @@ export function StageRadarPanel({
                     id="stage-city"
                     value={cityId}
                     onChange={(e) => setCityId(e.target.value as MpCityId)}
-                    className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink"
+                    className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   >
                     {SUPPORTED_CITIES.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -260,58 +360,234 @@ export function StageRadarPanel({
                     ))}
                   </select>
                 </div>
+
+                <Input
+                  label="Available budget (₹)"
+                  type="number"
+                  min={0}
+                  step={10000}
+                  value={workingBudget}
+                  onChange={(e) => setWorkingBudget(e.target.value)}
+                />
               </div>
 
               {stage === "idea" && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <Input
-                    label="Proposed offering"
-                    value={offering}
-                    onChange={(e) => setOffering(e.target.value)}
-                    placeholder="e.g. Specialty coffee & snacks"
-                  />
-                  <Input
-                    label="Target customers"
-                    value={targetCustomers}
-                    onChange={(e) => setTargetCustomers(e.target.value)}
-                    placeholder="e.g. College students"
-                  />
-                  <Input
-                    label="Your experience / skills"
-                    value={experience}
-                    onChange={(e) => setExperience(e.target.value)}
-                    placeholder="e.g. First-time founder"
-                  />
+                <div className="flex flex-col gap-4" data-testid="stage-idea-view">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <Input
+                      label="Proposed offering"
+                      value={offering}
+                      onChange={(e) => setOffering(e.target.value)}
+                      placeholder="e.g. Specialty coffee & snacks"
+                    />
+                    <Input
+                      label="Target customers"
+                      value={targetCustomers}
+                      onChange={(e) => setTargetCustomers(e.target.value)}
+                      placeholder="e.g. College students"
+                    />
+                    <Input
+                      label="Your experience / skills"
+                      value={experience}
+                      onChange={(e) => setExperience(e.target.value)}
+                      placeholder="e.g. First-time founder"
+                    />
+                    <Input
+                      label="Main business objective"
+                      value={mainObjective}
+                      onChange={(e) => setMainObjective(e.target.value)}
+                      placeholder="e.g. Side income / test demand"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                    <MiniComparisonBars
+                      label="Budget vs sample setup & monthly cash (Assumption)"
+                      items={[
+                        { name: "Your budget", value: numericBudget, tone: "powder" },
+                        {
+                          name: "Sample startup cost",
+                          value: stageSnapshot.startupInvestmentInr,
+                          tone: "ink",
+                        },
+                        {
+                          name: "Sample monthly cash need",
+                          value: stageSnapshot.monthlyCashRequirementInr,
+                          tone: "cotton",
+                        },
+                      ]}
+                    />
+
+                    <div className="flex flex-col justify-between gap-3 rounded-lg border border-ice bg-linen/50 p-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold text-ink">Idea Summary & Budget Suitability</p>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant="neutral" className="tracking-normal normal-case">
+                            {BUDGET_STATUS_LABELS[stageSnapshot.budgetFit]}
+                          </Badge>
+                          <ProvenanceBadge provenance="assumption" />
+                        </div>
+                      </div>
+                      <p className="text-ink-muted">
+                        <strong>{ideaTitle}</strong> ({stageSnapshot.categoryName} in{" "}
+                        {stageSnapshot.cityName}). Target customers:{" "}
+                        {targetCustomers || stageSnapshot.targetCustomers}
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded-md border border-ice bg-surface p-2">
+                          <p className="text-[11px] text-ink-muted">Sample price assumption</p>
+                          <p className="type-numeric font-semibold text-ink">
+                            {formatInr(stageSnapshot.suggestedSellingPriceInr)}
+                          </p>
+                        </div>
+                        <div className="rounded-md border border-ice bg-surface p-2">
+                          <p className="text-[11px] text-ink-muted">Budget vs setup</p>
+                          <p className="type-numeric font-semibold text-ink">
+                            {stageSnapshot.budgetDeltaInr >= 0 ? "+" : ""}
+                            {formatInr(stageSnapshot.budgetDeltaInr)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 text-xs md:grid-cols-3">
+                    <div className="rounded-lg border border-ice bg-surface p-3">
+                      <p className="font-semibold text-ink">Possible products / services</p>
+                      <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-ink-muted">
+                        {stageSnapshot.possibleOfferings.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="rounded-lg border border-ice bg-surface p-3">
+                      <p className="font-semibold text-ink">Key risks to check early</p>
+                      <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-ink-muted">
+                        {stageSnapshot.risks.map((risk) => (
+                          <li key={risk}>{risk}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="rounded-lg border border-ice bg-surface p-3">
+                      <p className="font-semibold text-ink">Validation & next action</p>
+                      <ol className="mt-1.5 list-decimal space-y-0.5 pl-4 text-ink-muted">
+                        <li>Collect 3 real vendor quotes in {stageSnapshot.cityName}.</li>
+                        <li>Interview 10–15 target buyers before buying stock.</li>
+                        <li>Replace sample assumptions in Finance Planner.</li>
+                      </ol>
+                    </div>
+                  </div>
                 </div>
               )}
 
               {stage === "planning" && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <Input
-                    label="Planned launch timeline (months)"
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={launchMonths}
-                    onChange={(e) => setLaunchMonths(e.target.value)}
-                  />
-                  <div className="rounded-lg border border-ice bg-linen/50 p-3 text-xs text-ink-muted">
-                    <p className="font-semibold text-ink">Key supplier keywords</p>
-                    <p className="mt-1">{(category?.supplier_keywords ?? []).join(", ")}</p>
+                <div className="flex flex-col gap-4" data-testid="stage-planning-view">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <Input
+                      label="Target launch date"
+                      type="date"
+                      value={launchDate}
+                      onChange={(e) => setLaunchDate(e.target.value)}
+                    />
+                    <Input
+                      label="Timeline (months)"
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={launchMonths}
+                      onChange={(e) => setLaunchMonths(e.target.value)}
+                    />
+                    <Input
+                      label="Expected monthly fixed cost (₹)"
+                      type="number"
+                      min={0}
+                      value={expectedMonthlyCost}
+                      onChange={(e) => setExpectedMonthlyCost(e.target.value)}
+                      placeholder={String(stageSnapshot.monthlyFixedCostsInr)}
+                    />
+                    <Input
+                      label="Supplier needs"
+                      value={supplierNeeds}
+                      onChange={(e) => setSupplierNeeds(e.target.value)}
+                      placeholder="e.g. Packaging, bulk stock"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                    <MiniComparisonBars
+                      label="Launch budget & monthly cost breakdown (Assumption)"
+                      items={[
+                        {
+                          name: "Initial setup estimate",
+                          value: stageSnapshot.startupInvestmentInr,
+                          tone: "ink",
+                        },
+                        {
+                          name: "Monthly fixed overhead",
+                          value: stageSnapshot.monthlyFixedCostsInr,
+                          tone: "powder",
+                        },
+                        {
+                          name: "Monthly variable + ads",
+                          value:
+                            stageSnapshot.monthlyVariableCostsInr + stageSnapshot.monthlyAdSpendInr,
+                          tone: "cotton",
+                        },
+                      ]}
+                    />
+
+                    <div className="flex flex-col gap-2 rounded-lg border border-ice bg-linen/50 p-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold text-ink">Launch Readiness Summary</p>
+                        <ProvenanceBadge provenance="assumption" />
+                      </div>
+                      <dl className="grid grid-cols-2 gap-2">
+                        <div className="rounded-md border border-ice bg-surface p-2">
+                          <dt className="text-[11px] text-ink-muted">Suggested price</dt>
+                          <dd className="type-numeric font-semibold text-ink">
+                            {formatInr(stageSnapshot.suggestedSellingPriceInr)}
+                          </dd>
+                        </div>
+                        <div className="rounded-md border border-ice bg-surface p-2">
+                          <dt className="text-[11px] text-ink-muted">Break-even orders/mo</dt>
+                          <dd className="type-numeric font-semibold text-ink">
+                            {stageSnapshot.breakEvenOrders !== null
+                              ? stageSnapshot.breakEvenOrders
+                              : "Not viable"}
+                          </dd>
+                        </div>
+                        <div className="rounded-md border border-ice bg-surface p-2">
+                          <dt className="text-[11px] text-ink-muted">Budget status</dt>
+                          <dd className="font-semibold text-ink">
+                            {BUDGET_STATUS_LABELS[stageSnapshot.budgetFit]}
+                          </dd>
+                        </div>
+                        <div className="rounded-md border border-ice bg-surface p-2">
+                          <dt className="text-[11px] text-ink-muted">Launch window</dt>
+                          <dd className="font-semibold text-ink">
+                            {launchDate || `${Number(launchMonths) || 3} months`}
+                          </dd>
+                        </div>
+                      </dl>
+                      <p className="text-ink-muted">
+                        <strong>Supplier keywords:</strong>{" "}
+                        {supplierNeeds || stageSnapshot.supplierKeywords.join(", ")}
+                      </p>
+                    </div>
                   </div>
                 </div>
               )}
 
               {stage === "ongoing" && (
-                <div className="flex flex-col gap-3">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-4" data-testid="stage-ongoing-view">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                     <Input
                       label="Actual monthly revenue (₹)"
                       type="number"
                       min={0}
                       value={ongoingRev}
                       onChange={(e) => setOngoingRev(e.target.value)}
-                      placeholder="Enter real figure"
+                      placeholder="Real figure"
                     />
                     <Input
                       label="Actual monthly expenses (₹)"
@@ -319,35 +595,115 @@ export function StageRadarPanel({
                       min={0}
                       value={ongoingExp}
                       onChange={(e) => setOngoingExp(e.target.value)}
-                      placeholder="Enter real figure"
+                      placeholder="Real figure"
+                    />
+                    <Input
+                      label="Monthly sales / orders"
+                      type="number"
+                      min={0}
+                      value={ongoingOrders}
+                      onChange={(e) => setOngoingOrders(e.target.value)}
+                      placeholder="Optional"
+                    />
+                    <Input
+                      label="Active customers"
+                      type="number"
+                      min={0}
+                      value={ongoingCustomers}
+                      onChange={(e) => setOngoingCustomers(e.target.value)}
+                      placeholder="Optional"
+                    />
+                    <Input
+                      label="Inventory note"
+                      value={inventoryNote}
+                      onChange={(e) => setInventoryNote(e.target.value)}
+                      placeholder="Optional"
                     />
                   </div>
+
                   {ongoingSummary.missingNote ? (
                     <Banner variant="info" title="Real operating figures needed">
                       <p className="type-small text-ink-muted">{ongoingSummary.missingNote}</p>
                     </Banner>
                   ) : (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div className="rounded-lg border border-ice bg-linen/60 p-3">
-                        <p className="type-label text-ink-muted">Profit / loss</p>
-                        <p className="type-numeric text-lg font-semibold text-ink">
-                          {formatInr(ongoingSummary.profit ?? 0)}
-                        </p>
+                    <div className="flex flex-col gap-3">
+                      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                        <MiniComparisonBars
+                          label="Actual monthly performance (user-entered)"
+                          items={[
+                            {
+                              name: "Monthly revenue",
+                              value: ongoingSummary.revenue ?? 0,
+                              tone: "powder",
+                            },
+                            {
+                              name: "Monthly expenses",
+                              value: ongoingSummary.expenses ?? 0,
+                              tone: "ink",
+                            },
+                            {
+                              name: "Net profit / loss",
+                              value: ongoingSummary.profit ?? 0,
+                              tone: "cotton",
+                            },
+                          ]}
+                        />
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1">
+                          <div className="rounded-lg border border-ice bg-linen/60 p-3">
+                            <p className="type-label text-ink-muted">Profit / loss</p>
+                            <p className="type-numeric text-lg font-semibold text-ink">
+                              {formatInr(ongoingSummary.profit ?? 0)}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-ice bg-linen/60 p-3">
+                            <p className="type-label text-ink-muted">Net margin</p>
+                            <p className="type-numeric text-lg font-semibold text-ink">
+                              {ongoingSummary.marginPct !== null
+                                ? `${ongoingSummary.marginPct.toFixed(1)}%`
+                                : "—"}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-ice bg-linen/60 p-3">
+                            <p className="type-label text-ink-muted">Focus mode</p>
+                            <p className="text-sm font-semibold text-ink">
+                              {ongoingSummary.isLoss ? "Loss recovery" : "Profit & growth"}
+                            </p>
+                          </div>
+                        </div>
                       </div>
-                      <div className="rounded-lg border border-ice bg-linen/60 p-3">
-                        <p className="type-label text-ink-muted">Net margin</p>
-                        <p className="type-numeric text-lg font-semibold text-ink">
-                          {ongoingSummary.marginPct !== null
-                            ? `${ongoingSummary.marginPct.toFixed(1)}%`
-                            : "—"}
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-ice bg-linen/60 p-3">
-                        <p className="type-label text-ink-muted">Focus mode</p>
-                        <p className="text-sm font-semibold text-ink">
-                          {ongoingSummary.isLoss ? "Loss recovery" : "Profit & growth"}
-                        </p>
-                      </div>
+
+                      {ongoingSummary.levers.length > 0 && (
+                        <div className="flex flex-col gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="type-small font-semibold text-ink">
+                              {ongoingSummary.isLoss
+                                ? "Deterministic loss-recovery levers"
+                                : "Deterministic profit & growth levers"}
+                            </p>
+                            <ProvenanceBadge provenance="assumption" />
+                          </div>
+                          <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+                            {ongoingSummary.levers.slice(0, 3).map((lever) => (
+                              <div
+                                key={lever.id}
+                                className="flex flex-col gap-1 rounded-lg border border-ice bg-surface p-3 text-xs"
+                              >
+                                <p className="font-semibold text-ink">{lever.title}</p>
+                                <p className="text-ink-muted">{lever.action}</p>
+                                <p className="type-numeric mt-auto pt-1 font-semibold text-ink">
+                                  Impact: {lever.deltaProfitInr >= 0 ? "+" : ""}
+                                  {formatInr(lever.deltaProfitInr)} / mo
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <p className="text-xs text-ink-muted">
+                        Multi-month revenue and expense trends require saved monthly history —
+                        FLUXORA never fabricates past trends.
+                      </p>
                     </div>
                   )}
                 </div>
@@ -386,7 +742,7 @@ export function StageRadarPanel({
             contextData={stageContextData}
             demoSummaryLines={[
               `Stage: ${stage.toUpperCase()} · ${category?.name ?? ""} · ${city?.name ?? ""}.`,
-              `Stated budget: ${formatInr(budgetInr)}.`,
+              `Stated budget: ${formatInr(numericBudget)}.`,
               "Sourced signals are kept distinct from user assumptions.",
             ]}
           />
@@ -420,7 +776,7 @@ export function StageRadarPanel({
                     id="disc-city"
                     value={discCity}
                     onChange={(e) => setDiscCity(e.target.value as MpCityId)}
-                    className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink"
+                    className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   >
                     {SUPPORTED_CITIES.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -447,7 +803,7 @@ export function StageRadarPanel({
                     id="disc-commit"
                     value={discCommitment}
                     onChange={(e) => setDiscCommitment(e.target.value as CommitmentMode)}
-                    className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink"
+                    className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   >
                     <option value="full_time">Full-time</option>
                     <option value="part_time">Part-time</option>
@@ -462,7 +818,7 @@ export function StageRadarPanel({
                     id="disc-risk"
                     value={discRisk}
                     onChange={(e) => setDiscRisk(e.target.value as RiskTolerance)}
-                    className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink"
+                    className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   >
                     <option value="low">Low risk</option>
                     <option value="medium">Medium risk</option>
@@ -512,6 +868,9 @@ export function StageRadarPanel({
                         Fit {item.fitScore}/100
                       </Badge>
                       <Badge variant="neutral" className="tracking-normal normal-case">
+                        {BUDGET_STATUS_LABELS[item.budgetStatus]}
+                      </Badge>
+                      <Badge variant="neutral" className="tracking-normal normal-case">
                         {item.cityName}, MP
                       </Badge>
                     </div>
@@ -521,35 +880,89 @@ export function StageRadarPanel({
                   <CardDescription>{item.targetCustomers}</CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3 text-xs">
-                  <div className="grid grid-cols-2 gap-2 rounded-lg border border-ice bg-linen/60 p-3">
+                  <div className="grid grid-cols-2 gap-2 rounded-lg border border-ice bg-linen/60 p-3 sm:grid-cols-4">
                     <div>
-                      <p className="text-ink-muted">Sample startup</p>
+                      <p className="text-ink-muted">Sample setup</p>
                       <p className="type-numeric font-semibold text-ink">
                         {formatInr(item.estimatedStartupInr)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-ink-muted">Sample monthly profit</p>
+                      <p className="text-ink-muted">Sample price</p>
+                      <p className="type-numeric font-semibold text-ink">
+                        {formatInr(item.sampleSellingPriceInr)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-ink-muted">Est. revenue</p>
+                      <p className="type-numeric font-semibold text-ink">
+                        {formatInr(item.estimatedMonthlyRevenueInr)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-ink-muted">Est. profit</p>
                       <p className="type-numeric font-semibold text-ink">
                         {formatInr(item.estimatedMonthlyProfitInr)}
                       </p>
                     </div>
                   </div>
+
                   <div>
-                    <p className="font-semibold text-ink">Why it may suit you</p>
-                    <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-muted">
-                      {item.fitReasons.map((r) => (
-                        <li key={r}>{r}</li>
-                      ))}
-                    </ul>
+                    <p className="font-semibold text-ink">Possible products / services</p>
+                    <p className="mt-0.5 text-ink-muted">{item.possibleOfferings.join(" · ")}</p>
                   </div>
-                  <div>
-                    <p className="font-semibold text-ink">First validation steps</p>
-                    <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-muted">
-                      {item.validationTasks.map((t) => (
-                        <li key={t}>{t}</li>
-                      ))}
-                    </ul>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <p className="font-semibold text-ink">Why it may suit you</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-muted">
+                        {item.fitReasons.map((r) => (
+                          <li key={r}>{r}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-ink">Risks to watch</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-muted">
+                        {item.risks.map((risk) => (
+                          <li key={risk}>{risk}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 border-t border-ice pt-2.5 sm:grid-cols-2">
+                    <div>
+                      <p className="font-semibold text-ink">Supplier needs</p>
+                      <p className="mt-0.5 text-ink-muted">{item.supplierKeywords.join(", ")}</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-ink">Legal checklist starters</p>
+                      <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-ink-muted">
+                        {item.legalItems.map((leg) => (
+                          <li key={leg.id}>{leg.title}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 border-t border-ice pt-2.5 sm:grid-cols-2">
+                    <div>
+                      <p className="font-semibold text-ink">First validation tasks</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-muted">
+                        {item.validationTasks.map((t) => (
+                          <li key={t}>{t}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-ink">Recommended next steps</p>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-muted">
+                        {item.nextSteps.map((step) => (
+                          <li key={step}>{step}</li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
                 </CardContent>
               </Card>

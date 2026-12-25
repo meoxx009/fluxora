@@ -19,6 +19,7 @@ import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import { StageRadarPanel } from "@/components/app/stage-radar-panel";
 import { ApiError, apiRequest } from "@/lib/api";
 import type { BusinessCategoryId, BusinessStageId, MpCityId } from "@/lib/business-foundation";
+import type { SupplierIndexEntry } from "@/lib/stage-radar";
 import {
   RADAR_CATEGORIES,
   RADAR_CATEGORY_LABELS,
@@ -42,6 +43,7 @@ export interface RadarWorkspaceProps {
   initialCityId?: MpCityId | null;
   initialStage?: BusinessStageId | null;
   initialResult: RadarRunResponse | null;
+  supplierIndex?: readonly SupplierIndexEntry[];
 }
 
 const INR_FORMATTER = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
@@ -66,6 +68,7 @@ export function RadarWorkspace({
   initialCityId = null,
   initialStage = null,
   initialResult,
+  supplierIndex = [],
 }: RadarWorkspaceProps) {
   const defaultCategory = React.useMemo(() => inferRadarCategory(businessType), [businessType]);
   const [category, setCategory] = React.useState<RadarCategory>(
@@ -338,6 +341,7 @@ export function RadarWorkspace({
         initialCityId={initialCityId}
         initialStage={initialStage}
         budgetInr={budgetInr}
+        supplierIndex={supplierIndex}
       />
 
       <ContextualAiPanel

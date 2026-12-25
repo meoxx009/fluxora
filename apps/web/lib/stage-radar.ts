@@ -339,3 +339,130 @@ export function buildSignalIntegrityList(params: {
     },
   ];
 }
+
+export interface SupplierIndexEntry {
+  city: string;
+  category: string;
+  product: string | null;
+}
+
+/**
+ * Counts public-source supplier rows matching the selected MP city and category/keywords.
+ * Returns 0 when none match — callers must display `"unavailable"`, never a score of 0.
+ */
+export function countMatchingSuppliers(
+  suppliers: readonly SupplierIndexEntry[],
+  categoryId: BusinessCategoryId | null,
+  cityId: MpCityId | null,
+): number {
+  if (suppliers.length === 0 || !categoryId || !cityId) return 0;
+  const cat = getCategoryById(categoryId);
+  const city = getCityById(cityId);
+  if (!cat || !city) return 0;
+
+  const cityNeedle = city.name.toLowerCase();
+  const catIdNeedle = cat.id.toLowerCase();
+  const catNameNeedle = cat.name.toLowerCase();
+  const keywords = cat.supplier_keywords.map((k) => k.toLowerCase()).filter(Boolean);
+
+  return suppliers.filter((row) => {
+    if ((row.city ?? "").trim().toLowerCase() !== cityNeedle) return false;
+    const rowCat = (row.category ?? "").trim().toLowerCase();
+    const rowProd = (row.product ?? "").trim().toLowerCase();
+    if (rowCat === catIdNeedle || rowCat === catNameNeedle) return true;
+    return keywords.some((kw) => rowProd.includes(kw) || rowCat.includes(kw));
+  }).length;
+}
+
+export interface StageCategorySnapshot {
+  categoryId: BusinessCategoryId;
+  categoryName: string;
+  cityName: string;
+  district: string;
+  targetCustomers: string;
+  possibleOfferings: string[];
+  risks: string[];
+  supplierKeywords: string[];
+  legalItems: readonly PlainComplianceItem[];
+  startupInvestmentInr: number;
+  monthlyFixedCostsInr: number;
+  monthlyAdSpendInr: number;
+  monthlyVariableCostsInr: number;
+  monthlyCashRequirementInr: number;
+  suggestedSellingPriceInr: number;
+  estimatedMonthlyOrders: number;
+  breakEvenOrders: number | null;
+  estimatedMonthlyProfitInr: number;
+  paybackMonths: number | null;
+  budgetFit: DiscoveredConcept["budgetStatus"];
+  budgetDeltaInr: number;
+  provenance: "assumption";
+}
+
+/**
+ * Deterministic single-source snapshot from `finance.ts` (via `calculateCategoryMetrics`).
+ * Used for IDEA and PLANNING stage views — never fabricates historical revenue or market demand.
+ */
+export function buildStageCategorySnapshot(params: {
+  categoryId: BusinessCategoryId;
+  cityId: MpCityId;
+  budgetInr: number;
+  expectedMonthlyCostOverrideInr?: number | null;
+}): StageCategorySnapshot {
+  const cat = getCategoryById(params.categoryId) ?? BUSINESS_CATEGORIES[0]!;
+  const city = getCityById(params.cityId);
+  const sampleValues = getDefaultCategoryValues(cat.id);
+  const calc = calculateCategoryMetrics(cat.id, sampleValues);
+
+  const startupInvestmentInr = calc.ok ? Math.round(calc.value.startupInvestment) : 0;
+  const monthlyFixedCostsInr =
+    typeof params.expectedMonthlyCostOverrideInr === "number" &&
+    Number.isFinite(params.expectedMonthlyCostOverrideInr) &&
+    params.expectedMonthlyCostOverrideInr >= 0
+      ? Math.round(params.expectedMonthlyCostOverrideInr)
+      : calc.ok
+        ? Math.round(calc.value.financeInputs.fixedCostsF)
+        : 0;
+  const monthlyAdSpendInr = calc.ok ? Math.round(calc.value.financeInputs.adSpendA) : 0;
+  const monthlyVariableCostsInr = calc.ok ? Math.round(calc.value.variableExpenses) : 0;
+  const monthlyCashRequirementInr =
+    monthlyFixedCostsInr + monthlyAdSpendInr + monthlyVariableCostsInr;
+  const suggestedSellingPriceInr = calc.ok ? Math.round(calc.value.financeInputs.sellingPriceP) : 0;
+  const estimatedMonthlyOrders = calc.ok ? Math.round(calc.value.financeOutputs.orders0) : 0;
+  const breakEvenOrders = calc.ok ? calc.value.breakEvenOrders : null;
+  const estimatedMonthlyProfitInr = calc.ok ? Math.round(calc.value.netProfit) : 0;
+  const paybackMonths = calc.ok ? calc.value.paybackMonths : null;
+
+  const budgetDeltaInr = Math.round(params.budgetInr - startupInvestmentInr);
+  let budgetFit: DiscoveredConcept["budgetStatus"] = "fits_budget";
+  if (params.budgetInr < startupInvestmentInr * 0.7) {
+    budgetFit = "above_budget";
+  } else if (params.budgetInr < startupInvestmentInr) {
+    budgetFit = "stretch";
+  }
+
+  return {
+    categoryId: cat.id,
+    categoryName: cat.name,
+    cityName: city?.name ?? "Selected city",
+    district: city?.district ?? "",
+    targetCustomers: TARGET_CUSTOMER_HINTS[cat.id],
+    possibleOfferings: [...cat.subcategories],
+    risks: [...cat.ai_config.risk_themes],
+    supplierKeywords: [...cat.supplier_keywords],
+    legalItems: (CATEGORY_COMPLIANCE_GUIDES[cat.id] ?? []).slice(0, 4),
+    startupInvestmentInr,
+    monthlyFixedCostsInr,
+    monthlyAdSpendInr,
+    monthlyVariableCostsInr,
+    monthlyCashRequirementInr,
+    suggestedSellingPriceInr,
+    estimatedMonthlyOrders,
+    breakEvenOrders,
+    estimatedMonthlyProfitInr,
+    paybackMonths,
+    budgetFit,
+    budgetDeltaInr,
+    provenance: "assumption",
+  };
+}
