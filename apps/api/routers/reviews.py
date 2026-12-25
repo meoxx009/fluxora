@@ -249,7 +249,7 @@ def submit_review(
     return ReviewSubmissionResponse(
         id=str(created["id"]),
         status="pending",
-        message="Thank you for sharing your experience. Your review has been submitted for moderation.",
+        message="Thank you for your feedback. Your review has been submitted for moderation.",
     )
 
 

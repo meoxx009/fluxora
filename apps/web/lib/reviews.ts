@@ -27,7 +27,7 @@ export interface ReviewSummary {
 }
 
 export const REVIEW_SUBMITTED_MESSAGE =
-  "Thank you for sharing your experience. Your review has been submitted for moderation.";
+  "Thank you for your feedback. Your review has been submitted for moderation.";
 
 export interface ReviewSubmissionPayload {
   full_name: string;

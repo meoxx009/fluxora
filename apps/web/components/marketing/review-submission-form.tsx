@@ -41,7 +41,7 @@ export interface ReviewSubmissionFormProps {
 }
 
 /**
- * Shared moderated review submission form reused by the floating popup and inline ReviewsSection.
+ * Moderated review submission form rendered inside the footer "Show Reviews" modal.
  * Always submits to POST /api/v1/reviews as status='pending' — never auto-publishes.
  */
 export function ReviewSubmissionForm({

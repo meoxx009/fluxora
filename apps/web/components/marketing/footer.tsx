@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { NAV_LINKS } from "@/content/landing";
+import { ShowReviewsTrigger } from "./footer-reviews-modal";
 
 export function Footer() {
   return (
@@ -51,6 +52,7 @@ export function Footer() {
                   {link.label}
                 </a>
               ))}
+              <ShowReviewsTrigger />
             </nav>
           </div>
 

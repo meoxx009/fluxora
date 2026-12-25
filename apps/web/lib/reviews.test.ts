@@ -95,7 +95,7 @@ describe("reviews.ts", () => {
     };
     expect(mergeUniqueReviews([a], [a, b])).toEqual([a, b]);
     expect(REVIEW_SUBMITTED_MESSAGE).toBe(
-      "Thank you for sharing your experience. Your review has been submitted for moderation.",
+      "Thank you for your feedback. Your review has been submitted for moderation.",
     );
   });
 });
