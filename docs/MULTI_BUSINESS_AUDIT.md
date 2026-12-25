@@ -1,8 +1,8 @@
 # FLUXORA Phase 1 — Multi-Business Architecture Audit
 
-**Baseline commit:** `3ccfa9381dcb2df428935a3031e689439928d8ee` (`origin/main`)  
-**Feature branch:** `feat/multi-business-foundation`  
-**Audit date:** 2026-12-25  
+**Baseline commit:** `3ccfa9381dcb2df428935a3031e689439928d8ee` (`origin/main`)
+**Feature branch:** `feat/multi-business-foundation`
+**Audit date:** 2026-12-25
 **Scope:** Read-only architecture audit prior to implementing the 15-category taxonomy, 5-city MP location foundation, 3-stage business lifecycle, and backward-compatible schema migration (`006_multi_business_foundation.sql`).
 
 ---
