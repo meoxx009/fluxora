@@ -4,10 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { motion } from "motion/react";
 import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
-import { useHydratedReducedMotion } from "@/components/motion/use-hydrated-reduced-motion";
+import { PageTransition } from "@/components/motion/page-transition";
 import { Button, DemoModeBanner, ProvenanceBadge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { ProfileMenu } from "./profile-menu";
@@ -80,7 +79,7 @@ function SidebarNav({
             aria-current={isActive ? "page" : undefined}
             onClick={onNavigate}
             className={cn(
-              "type-small flex min-h-11 items-center rounded-xl py-2 font-medium transition-colors duration-150 ease-out motion-reduce:transition-none",
+              "type-small flex min-h-11 items-center rounded-xl py-2 font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
               collapsed ? "justify-center px-2" : "justify-between gap-2 px-3",
               isActive
                 ? "bg-obsidian text-canvas shadow-sm"
@@ -138,7 +137,6 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
-  const prefersReduced = useHydratedReducedMotion();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [collapsed, setCollapsed] = React.useState(false);
 
@@ -328,7 +326,7 @@ export function AppShell({
                   <Link
                     href={href}
                     className={cn(
-                      "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-150 motion-reduce:transition-none",
+                      "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
                       isActive
                         ? "border-obsidian bg-obsidian text-canvas"
                         : "border-transparent text-ink-muted hover:border-ice hover:bg-surface-subtle hover:text-obsidian",
@@ -374,14 +372,7 @@ export function AppShell({
           style={{ paddingBlock: "var(--ws-main-py, 2rem)" }}
         >
           <div className="mx-auto w-full max-w-[1400px]">
-            <motion.div
-              key={pathname}
-              initial={prefersReduced ? false : { opacity: 0.96, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: prefersReduced ? 0 : 0.14, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {children}
-            </motion.div>
+            <PageTransition transitionKey={pathname}>{children}</PageTransition>
           </div>
         </main>
       </div>
@@ -401,7 +392,7 @@ export function AppShell({
               href={href}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors motion-reduce:transition-none",
+                "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-[color,transform] duration-150 ease-out active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100",
                 isActive ? "text-obsidian" : "text-ink-muted",
               )}
             >

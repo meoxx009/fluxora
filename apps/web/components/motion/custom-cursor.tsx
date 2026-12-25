@@ -44,7 +44,8 @@ export function CustomCursor() {
 
     const evaluate = () => {
       setMounted(true);
-      const canEnable = pointerMq.matches && !motionMq.matches;
+      const userReduced = document.documentElement?.dataset.reduceMotion === "true";
+      const canEnable = pointerMq.matches && !motionMq.matches && !userReduced;
       setEnabled(canEnable);
       if (!canEnable) {
         setVisible(false);
@@ -56,11 +57,17 @@ export function CustomCursor() {
     const rafId = window.requestAnimationFrame(evaluate);
     pointerMq.addEventListener?.("change", evaluate);
     motionMq.addEventListener?.("change", evaluate);
+    const observer = new MutationObserver(evaluate);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-reduce-motion"],
+    });
 
     return () => {
       window.cancelAnimationFrame(rafId);
       pointerMq.removeEventListener?.("change", evaluate);
       motionMq.removeEventListener?.("change", evaluate);
+      observer.disconnect();
       document.documentElement.removeAttribute("data-custom-cursor-ready");
     };
   }, []);
