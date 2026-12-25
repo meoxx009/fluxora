@@ -12,8 +12,9 @@ This guide documents the **actual implemented authentication flow** (`apps/web`)
 | In-flight double-submit guards + rate-limit error separation | **Implemented & verified** |
 | `GoogleAuthButton` + OAuth PKCE client flow (18+ & consent gated) | **Code complete — Dashboard config pending** |
 | Hosted Google OAuth provider (`google_enabled`) | **Pending owner setup (`false`)** |
-| Hosted Confirm Email (`mailer_autoconfirm`) | **Currently `false` (verification required)** |
-| Custom SMTP provider (Resend / Brevo) | **Pending owner setup (uses built-in SMTP)** |
+| Hosted Confirm Email (`mailer_autoconfirm`) | **`true` (OFF — updated live in V9 via `supabase config push`)** |
+| Hosted `site_url` & `additional_redirect_urls` | **Updated live** (`https://fluxora-web-three.vercel.app` + `/auth/callback` prod & local) |
+| Custom SMTP provider (Resend / Brevo) | **Pending owner setup (needed only for password-reset emails)** |
 
 ## 2. Why `"Too many attempts"` Occurs
 
@@ -63,9 +64,11 @@ Audit of all auth call sites (`apps/web`) confirmed there are **zero** `useEffec
 - Configure Resend or Brevo (free tier) to lift Supabase's built-in email send limit for signup confirmation, password reset, and resend links.
 - Never store SMTP credentials in frontend code.
 
-### D. Confirm Email (Optional MVP decision)
-- **Keep ON (current):** New email signups show verification pending with **Resend confirmation email** and auto-activate via `/auth/callback`.
-- **Turn OFF (only with owner approval):** `signUp()` returns a live session and automatically redirects straight into `/app` with zero code changes needed.
+### D. Confirm Email (Updated in V9)
+- **Hosted setting is now OFF (`mailer_autoconfirm: true`, `enable_confirmations = false`).**
+- Ordinary Email/Password signup returns a real active session immediately, records policy `v1.0` consent with the real user ID, refreshes SSR cookies, and redirects straight into `/app`.
+- **No `"Verify your email to continue"` screen** is shown during normal signup. If a missing session ever occurs unexpectedly, `SignupForm` shows a configuration error instead of faking authentication.
+- **Legacy unconfirmed accounts** created before V9 can be confirmed manually in Supabase Dashboard → Authentication → Users (existing data is preserved).
 
 ## 5. Consent & Age Attestation (V8 Update)
 

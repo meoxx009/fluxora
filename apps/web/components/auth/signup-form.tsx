@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Eye, EyeOff, Mail } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
@@ -42,9 +42,7 @@ const SignupSchema = z.object({
 export function SignupForm() {
   const router = useRouter();
   const inFlightRef = React.useRef(false);
-  const resendInFlightRef = React.useRef(false);
   const signupCooldown = useAuthCooldown("fluxora:auth_cd:signup");
-  const resendCooldown = useAuthCooldown("fluxora:auth_cd:resend");
 
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -61,11 +59,6 @@ export function SignupForm() {
   }>({});
   const [mappedError, setMappedError] = React.useState<MappedAuthError | null>(null);
   const [loading, setLoading] = React.useState(false);
-  const [verificationSent, setVerificationSent] = React.useState(false);
-  const [pendingEmail, setPendingEmail] = React.useState("");
-  const [resending, setResending] = React.useState(false);
-  const [resendMessage, setResendMessage] = React.useState<string | null>(null);
-  const [resendError, setResendError] = React.useState<string | null>(null);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,8 +66,6 @@ export function SignupForm() {
 
     setMappedError(null);
     setFieldErrors({});
-    setResendMessage(null);
-    setResendError(null);
 
     const normalizedEmail = normalizeEmail(email);
     const parsed = SignupSchema.safeParse({
@@ -106,12 +97,10 @@ export function SignupForm() {
     setLoading(true);
     try {
       const supabase = createSupabaseBrowserClient();
-      const callbackUrl = `${window.location.origin}/auth/callback?next=/app`;
       const { data, error } = await supabase.auth.signUp({
         email: parsed.data.email,
         password: parsed.data.password,
         options: {
-          emailRedirectTo: callbackUrl,
           data: {
             full_name: parsed.data.fullName,
             age_confirmed_18_plus: true,
@@ -143,19 +132,37 @@ export function SignupForm() {
         return;
       }
 
-      // MODE A: Confirm Email OFF -> immediate real authenticated session + auto redirect!
-      if (data.session && data.user) {
-        logAuthEvent("signup", { hasUser: true, hasSession: true });
-        await recordConsent(supabase, data.user.id, CURRENT_POLICY_VERSION);
-        router.replace("/app");
-        router.refresh();
+      // Confirm Email is OFF on hosted Supabase: signup MUST return a real active session.
+      // Never fake login or show a "Verify your email" success screen if session is missing.
+      if (!data.session || !data.user) {
+        logAuthEvent("signup", {
+          category: "session_missing",
+          hasUser: Boolean(data.user),
+          hasSession: false,
+        });
+        setMappedError({
+          category: "session_missing",
+          title: "Session not established",
+          message:
+            "Your account was created, but an automatic session was not returned. Please check Supabase Confirm Email configuration or try logging in.",
+          suggestLogin: true,
+        });
         return;
       }
 
-      // MODE B: Confirm Email ON -> honest verification-pending screen with Resend option.
-      logAuthEvent("signup", { hasUser: Boolean(data.user), hasSession: false });
-      setPendingEmail(parsed.data.email);
-      setVerificationSent(true);
+      // Record accepted consent immediately with the real authenticated user ID.
+      const { error: consentError } = await recordConsent(
+        supabase,
+        data.user.id,
+        CURRENT_POLICY_VERSION,
+      );
+      if (consentError) {
+        logAuthEvent("signup_consent", { category: "unexpected_auth_error", hasUser: true });
+      }
+
+      // Refresh SSR state so middleware and Server Components immediately see the new cookie session.
+      router.refresh();
+      router.replace("/app");
     } catch {
       const mapped = mapAuthError({ message: "Failed to fetch" }, "signup");
       logAuthEvent("signup", { category: mapped.category });
@@ -164,102 +171,6 @@ export function SignupForm() {
       inFlightRef.current = false;
       setLoading(false);
     }
-  }
-
-  async function handleResendConfirmation() {
-    if (!pendingEmail || resendInFlightRef.current || resending || resendCooldown.isCoolingDown) {
-      return;
-    }
-    resendInFlightRef.current = true;
-    setResending(true);
-    setResendMessage(null);
-    setResendError(null);
-    try {
-      const supabase = createSupabaseBrowserClient();
-      const callbackUrl = `${window.location.origin}/auth/callback?next=/app`;
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email: pendingEmail,
-        options: { emailRedirectTo: callbackUrl },
-      });
-      if (error) {
-        const mapped = mapAuthError(error, "resend");
-        logAuthEvent("resend_confirmation", { category: mapped.category, status: error.status });
-        if (mapped.retryAfterSeconds) {
-          resendCooldown.startCooldown(mapped.retryAfterSeconds);
-        }
-        setResendError(mapped.message);
-        return;
-      }
-      setResendMessage("Confirmation email sent again. Check your inbox and spam folder.");
-    } catch {
-      setResendError("Unable to connect. Check your internet connection and try again.");
-    } finally {
-      resendInFlightRef.current = false;
-      setResending(false);
-    }
-  }
-
-  if (verificationSent) {
-    return (
-      <Card className="rounded-xl border-ice shadow-md">
-        <CardHeader className="items-start gap-3">
-          <span className="inline-flex size-11 items-center justify-center rounded-full bg-powder text-obsidian">
-            <CheckCircle2 className="size-5" strokeWidth={1.6} aria-hidden="true" />
-          </span>
-          <h1 className="type-h2 text-obsidian">Verify your email to continue</h1>
-          <CardDescription>
-            Your account was created for <strong className="text-obsidian">{pendingEmail}</strong>,
-            and email confirmation is currently required before logging in. Open the link we sent to
-            activate your session automatically (policy {CURRENT_POLICY_VERSION} will be saved on
-            confirmation).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {resendMessage && <Banner variant="info">{resendMessage}</Banner>}
-          {resendError && <Banner variant="danger">{resendError}</Banner>}
-
-          <div className="flex flex-wrap gap-3">
-            <Button
-              type="button"
-              variant="primary"
-              loading={resending}
-              loadingLabel="Sending…"
-              disabled={resendCooldown.isCoolingDown}
-              onClick={handleResendConfirmation}
-            >
-              <Mail className="size-4" strokeWidth={1.6} aria-hidden="true" />
-              {resendCooldown.isCoolingDown
-                ? `Resend in ${resendCooldown.remainingSeconds}s`
-                : "Resend confirmation email"}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setVerificationSent(false);
-                setResendMessage(null);
-                setResendError(null);
-              }}
-            >
-              Change email
-            </Button>
-          </div>
-
-          <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-ice pt-3 text-sm">
-            <Link href="/login" className="font-medium text-obsidian underline underline-offset-4">
-              Go to log in
-            </Link>
-            <Link
-              href="/demo"
-              className="text-ink-muted underline underline-offset-4 hover:text-ink"
-            >
-              Explore demo meanwhile
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-    );
   }
 
   return (
