@@ -122,3 +122,9 @@ fluxora/
 ├─ docs/ (references/, formulas-reference.xlsx, sources.md)
 └─ AGENTS.md RULES.md MEMORY.md README.md ...
 ```
+
+## 12. Phase 1 Multi-Business Foundation (Feature Branch)
+- Canonical shared contract: `packages/types/business-foundation.json` (loaded and validated identically by `apps/web/lib/business-foundation.ts` via Zod and `apps/api/core/business_foundation.py` via Pydantic v2).
+- Scope: 15 validated business categories, 5 Madhya Pradesh cities (`bhopal`, `rewa`, `sagar`, `jabalpur`, `indore`) with separate `district`, and 3 business lifecycle stages (`idea`, `planning`, `ongoing`) with stage-specific profile schemas.
+- Backward-compatible migration: `supabase/migrations/006_multi_business_foundation.sql` + rollback companion `006_multi_business_foundation.down.sql` (additive columns, CHECK constraints, and composite indexes on `public.ideas`; existing RLS preserved).
+- Detailed audit: `docs/MULTI_BUSINESS_AUDIT.md`.

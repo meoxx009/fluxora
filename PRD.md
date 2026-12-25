@@ -5,6 +5,8 @@ FLUXORA is a decision brain for first-time D2C founders in India: pick the right
 opportunity, test profit and cost scenarios, and understand legal steps BEFORE spending money.
 Tagline: **"Simulate before you invest."**
 
+> **Multi-business expansion (`feat/multi-business-foundation`, Phase 1):** Extends taxonomy foundation to 15 validated business categories, 5 Madhya Pradesh cities (`Bhopal`, `Rewa`, `Sagar`, `Jabalpur`, `Indore` with separate `district`), and 3 lifecycle stages (`IDEA`, `PLANNING`, `ONGOING`) without breaking existing D2C flows. See `packages/types/business-foundation.json` and `docs/MULTI_BUSINESS_AUDIT.md`.
+
 ## 2. Problem
 First-time founders invest without (a) knowing which niche is promising, (b) testing profit
 under changing price/ad/cost, (c) knowing which registrations/licenses apply, and

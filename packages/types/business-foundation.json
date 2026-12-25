@@ -1,0 +1,741 @@
+{
+  "schema_version": "1.0.0",
+  "state_default": "Madhya Pradesh",
+  "categories": [
+    {
+      "id": "food_restaurants",
+      "name": "Food & Restaurants",
+      "description": "Full-service restaurants, casual dining, cloud kitchens, and quick-service eateries.",
+      "subcategories": [
+        "Casual Dining",
+        "Cloud Kitchen",
+        "Quick Service Restaurant (QSR)",
+        "Regional Thali & Dining"
+      ],
+      "supplier_keywords": [
+        "food ingredients",
+        "spices",
+        "cooking oil",
+        "packaging containers",
+        "kitchen equipment"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI",
+        "returnLossL"
+      ],
+      "legal_mapping": {
+        "legacy_category": "food",
+        "status": "mapped_partial",
+        "notes": "Uses existing food category bucket; restaurant-specific state rules require team-verified CSV rows."
+      },
+      "radar_keywords": [
+        "restaurant",
+        "cloud kitchen",
+        "food delivery",
+        "family dining",
+        "fast food"
+      ],
+      "ai_config": {
+        "focus_areas": [
+          "footfall and repeat dining",
+          "food cost percentage",
+          "delivery commission impact"
+        ],
+        "risk_themes": ["spoilage and wastage", "location rent burden", "licensing delays"],
+        "data_caveats": ["Use actual local vendor quotes for rent and raw materials."]
+      }
+    },
+    {
+      "id": "general_kirana",
+      "name": "General & Kirana Stores",
+      "description": "Neighborhood grocery stores, daily essentials marts, and mini-supermarkets.",
+      "subcategories": [
+        "Neighborhood Kirana",
+        "Mini Supermarket",
+        "Organic & Dry Fruits Store",
+        "Household Essentials"
+      ],
+      "supplier_keywords": [
+        "fmcg wholesale",
+        "staples",
+        "packaged food",
+        "personal care wholesale",
+        "billing pos"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": "food",
+        "status": "mapped_partial",
+        "notes": "Packaged food items map partially to food; general retail rules require team-verified CSV rows."
+      },
+      "radar_keywords": [
+        "kirana store",
+        "grocery shop",
+        "supermarket",
+        "daily essentials",
+        "ration store"
+      ],
+      "ai_config": {
+        "focus_areas": ["inventory turnover", "credit sales risk", "gross margin mix"],
+        "risk_themes": ["dead stock", "quick-commerce competition", "thin staple margins"],
+        "data_caveats": ["Local SKU margins vary sharply between staples and FMCG."]
+      }
+    },
+    {
+      "id": "clothing_fashion",
+      "name": "Clothing & Fashion",
+      "description": "Apparel boutiques, ethnic wear, menswear, kidswear, and local fashion retail.",
+      "subcategories": [
+        "Ethnic & Saree Boutique",
+        "Menswear Retail",
+        "Casual & Western Wear",
+        "Kids Apparel"
+      ],
+      "supplier_keywords": [
+        "garment wholesale",
+        "textile",
+        "ethnic wear",
+        "fabric",
+        "apparel packaging"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "returnRate",
+        "returnLossL",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": "apparel",
+        "status": "mapped",
+        "notes": "Maps directly to existing apparel rule bucket once CSV rules are imported."
+      },
+      "radar_keywords": ["clothing store", "boutique", "kurti", "menswear", "saree shop"],
+      "ai_config": {
+        "focus_areas": ["seasonal stock clearance", "size-return rates", "average order value"],
+        "risk_themes": ["unsold seasonal inventory", "high returns", "discount pressure"],
+        "data_caveats": ["Track return loss including reverse logistics and repacking."]
+      }
+    },
+    {
+      "id": "hotels_lodges",
+      "name": "Hotels & Lodges",
+      "description": "Budget hotels, guest houses, homestays, and traveler lodges.",
+      "subcategories": ["Budget Hotel", "Guest House", "Homestay", "Business Lodge"],
+      "supplier_keywords": [
+        "hotel linen",
+        "housekeeping supplies",
+        "toiletries wholesale",
+        "furniture",
+        "booking software"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": null,
+        "status": "pending_rules",
+        "notes": "Requires team-verified hospitality registration and local municipal rules before display."
+      },
+      "radar_keywords": ["budget hotel", "guest house", "lodge", "homestay", "hotel room"],
+      "ai_config": {
+        "focus_areas": ["occupancy seasonality", "OTA commission share", "fixed lease coverage"],
+        "risk_themes": ["low off-season occupancy", "maintenance capex", "high fixed staff cost"],
+        "data_caveats": ["Occupancy rates vary heavily by city tourism and exam/wedding seasons."]
+      }
+    },
+    {
+      "id": "snacks_cafes",
+      "name": "Snacks & Cafes",
+      "description": "Tea shops, specialty cafes, bakeries, juice bars, and fast-snack counters.",
+      "subcategories": [
+        "Tea & Chai Cafe",
+        "Bakery & Desserts",
+        "Coffee Cafe",
+        "Juice & Chaat Counter"
+      ],
+      "supplier_keywords": [
+        "coffee beans",
+        "bakery ingredients",
+        "disposable cups",
+        "snacks wholesale",
+        "cafe equipment"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": "food",
+        "status": "mapped_partial",
+        "notes": "Uses existing food category bucket; local outlet compliance requires verified CSV rules."
+      },
+      "radar_keywords": ["cafe", "chai shop", "bakery", "juice bar", "snacks corner"],
+      "ai_config": {
+        "focus_areas": ["peak-hour throughput", "repeat customer ratio", "ticket size"],
+        "risk_themes": ["short shelf life", "high footfall dependency", "staff churn"],
+        "data_caveats": ["Validate peak-hour sales assumptions with direct local observation."]
+      }
+    },
+    {
+      "id": "mess_tiffin",
+      "name": "Mess & Tiffin Services",
+      "description": "Subscription meal services, student messes, and home-style tiffin delivery.",
+      "subcategories": [
+        "Student Mess",
+        "Corporate Tiffin",
+        "Home-style Subscription",
+        "Diet Meal Box"
+      ],
+      "supplier_keywords": [
+        "grains wholesale",
+        "vegetables bulk",
+        "tiffin boxes",
+        "lpg commercial",
+        "kitchen utensils"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": "food",
+        "status": "mapped_partial",
+        "notes": "Uses existing food category bucket; local mess rules require team-verified CSV rows."
+      },
+      "radar_keywords": [
+        "tiffin service",
+        "student mess",
+        "meal subscription",
+        "homemade food",
+        "lunch box"
+      ],
+      "ai_config": {
+        "focus_areas": [
+          "monthly subscriber retention",
+          "per-meal food cost",
+          "delivery route density"
+        ],
+        "risk_themes": ["seasonal student migration", "ingredient inflation", "delivery delays"],
+        "data_caveats": ["Model exam-break and vacation months separately when planning cash flow."]
+      }
+    },
+    {
+      "id": "beauty_personal_care",
+      "name": "Beauty & Personal Care",
+      "description": "Salons, cosmetics shops, skincare, fragrance, and personal grooming brands.",
+      "subcategories": [
+        "Beauty Salon / Parlour",
+        "Cosmetics Retail",
+        "Perfume & Attar",
+        "Skincare Brand"
+      ],
+      "supplier_keywords": [
+        "cosmetics",
+        "fragrance",
+        "skincare",
+        "salon supplies",
+        "glass bottles"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "returnRate",
+        "returnLossL",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": "cosmetics",
+        "status": "mapped",
+        "notes": "Maps directly to existing cosmetics bucket (includes perfume and skincare)."
+      },
+      "radar_keywords": ["cosmetics", "perfume", "skincare", "beauty parlour", "salon"],
+      "ai_config": {
+        "focus_areas": ["repeat purchase cycle", "brand trust signals", "gross margin headroom"],
+        "risk_themes": ["expiry dates", "regulatory compliance", "high ad acquisition cost"],
+        "data_caveats": ["Confirm formulation and labeling rules with qualified experts."]
+      }
+    },
+    {
+      "id": "electronics_mobile",
+      "name": "Electronics & Mobile",
+      "description": "Mobile shops, accessories retail, laptop repair, and consumer electronics.",
+      "subcategories": [
+        "Mobile Retail",
+        "Accessories & Chargers",
+        "Repair & Service Center",
+        "Home Appliances"
+      ],
+      "supplier_keywords": [
+        "mobile accessories",
+        "tempered glass",
+        "repair parts",
+        "electronics wholesale",
+        "chargers"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "returnRate",
+        "returnLossL",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": null,
+        "status": "pending_rules",
+        "notes": "Requires team-verified electronics retail, warranty, and e-waste rules."
+      },
+      "radar_keywords": [
+        "mobile shop",
+        "phone accessories",
+        "mobile repair",
+        "electronics store",
+        "laptop repair"
+      ],
+      "ai_config": {
+        "focus_areas": [
+          "accessories attach rate",
+          "service vs retail margin",
+          "working capital lock-up"
+        ],
+        "risk_themes": ["price erosion", "warranty claims", "high theft/shrinkage risk"],
+        "data_caveats": [
+          "Device retail margins differ significantly from accessories and repair services."
+        ]
+      }
+    },
+    {
+      "id": "pharmacy_medical",
+      "name": "Pharmacy & Medical Retail",
+      "description": "Retail chemist shops, wellness stores, and surgical/healthcare supply counters.",
+      "subcategories": [
+        "Retail Pharmacy",
+        "Wellness & OTC",
+        "Surgical Supplies",
+        "Ayurvedic Store"
+      ],
+      "supplier_keywords": [
+        "pharmaceutical distributor",
+        "medical supplies",
+        "otc wellness",
+        "cold chain",
+        "ayurvedic"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": null,
+        "status": "pending_rules",
+        "notes": "Strict regulated sector: team-verified drug license and pharmacist rules required before display."
+      },
+      "radar_keywords": [
+        "medical store",
+        "pharmacy",
+        "chemist",
+        "surgical supply",
+        "ayurvedic shop"
+      ],
+      "ai_config": {
+        "focus_areas": [
+          "regulated compliance readiness",
+          "repeat prescription retention",
+          "expiry tracking"
+        ],
+        "risk_themes": ["licensing prerequisites", "medicine expiry loss", "credit cycle"],
+        "data_caveats": ["Never treat AI explanations as licensing or regulatory advice."]
+      }
+    },
+    {
+      "id": "stationery_books",
+      "name": "Stationery & Book Stores",
+      "description": "School/college stationery, bookshops, printing/xerox centers, and office supplies.",
+      "subcategories": [
+        "Book & Exam Store",
+        "School Stationery",
+        "Printing & Xerox",
+        "Office Supplies"
+      ],
+      "supplier_keywords": [
+        "notebooks wholesale",
+        "stationery",
+        "printing paper",
+        "books distributor",
+        "toner"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": null,
+        "status": "pending_rules",
+        "notes": "Requires team-verified general retail and printing service compliance rows."
+      },
+      "radar_keywords": [
+        "stationery shop",
+        "book store",
+        "xerox shop",
+        "office supplies",
+        "exam books"
+      ],
+      "ai_config": {
+        "focus_areas": [
+          "academic calendar seasonality",
+          "institutional bulk orders",
+          "service add-ons"
+        ],
+        "risk_themes": ["off-season dips", "slow-moving book editions", "digital substitution"],
+        "data_caveats": ["Factor school/exam cycles into monthly cash planning."]
+      }
+    },
+    {
+      "id": "dairy_sweets",
+      "name": "Dairy & Sweets",
+      "description": "Milk parlours, paneer/curd outlets, mithai shops, and festive sweet brands.",
+      "subcategories": [
+        "Milk & Dairy Parlour",
+        "Traditional Mithai Shop",
+        "Ice Cream & Kulfi",
+        "Paneer & Ghee Unit"
+      ],
+      "supplier_keywords": [
+        "dairy equipment",
+        "milk supply",
+        "sweet boxes",
+        "sugar wholesale",
+        "cold storage"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": "food",
+        "status": "mapped_partial",
+        "notes": "Uses existing food category bucket; dairy-specific rules require verified CSV entries."
+      },
+      "radar_keywords": ["dairy shop", "sweet shop", "mithai", "milk parlour", "paneer"],
+      "ai_config": {
+        "focus_areas": [
+          "cold-chain reliability",
+          "festive spike capacity",
+          "daily spoilage control"
+        ],
+        "risk_themes": ["perishability", "power outage loss", "raw milk price swings"],
+        "data_caveats": ["Separate regular daily demand from festive bulk orders."]
+      }
+    },
+    {
+      "id": "hardware_building",
+      "name": "Hardware & Building Materials",
+      "description": "Hardware retail, paints, plumbing, electrical fittings, and construction supplies.",
+      "subcategories": [
+        "General Hardware",
+        "Paints & Coatings",
+        "Plumbing & Sanitary",
+        "Electrical Fittings"
+      ],
+      "supplier_keywords": [
+        "hardware wholesale",
+        "paints distributor",
+        "plumbing pipes",
+        "electrical fittings",
+        "fasteners"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": null,
+        "status": "pending_rules",
+        "notes": "Requires team-verified trade and local storage compliance rows."
+      },
+      "radar_keywords": [
+        "hardware shop",
+        "paint store",
+        "plumbing supplies",
+        "building material",
+        "electrical shop"
+      ],
+      "ai_config": {
+        "focus_areas": [
+          "contractor credit terms",
+          "warehouse storage cost",
+          "bulky inventory capital"
+        ],
+        "risk_themes": ["receivables delay", "construction slowdown", "high initial stock"],
+        "data_caveats": [
+          "Working capital needs are often dominated by credit sales and inventory depth."
+        ]
+      }
+    },
+    {
+      "id": "automobile_services",
+      "name": "Automobile Services",
+      "description": "Two-wheeler/four-wheeler workshops, spare parts, detailing, and tyre services.",
+      "subcategories": [
+        "Two-Wheeler Garage",
+        "Car Wash & Detailing",
+        "Spare Parts Retail",
+        "Tyre & Battery Shop"
+      ],
+      "supplier_keywords": [
+        "auto spare parts",
+        "engine oil",
+        "tyres wholesale",
+        "detailing chemicals",
+        "garage tools"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": null,
+        "status": "pending_rules",
+        "notes": "Requires team-verified workshop, waste-oil, and trade rules."
+      },
+      "radar_keywords": ["car wash", "bike repair", "auto parts", "car detailing", "tyre shop"],
+      "ai_config": {
+        "focus_areas": ["bay utilization", "labor vs parts margin", "repeat service reminders"],
+        "risk_themes": [
+          "skilled mechanic retention",
+          "environmental disposal",
+          "equipment downtime"
+        ],
+        "data_caveats": ["Separate service labor revenue from parts resale margins."]
+      }
+    },
+    {
+      "id": "home_furniture",
+      "name": "Home & Furniture",
+      "description": "Furniture showrooms, home decor, furnishings, mattresses, and kitchenware retail.",
+      "subcategories": [
+        "Furniture Showroom",
+        "Home Decor",
+        "Mattress & Bedding",
+        "Kitchenware & Appliances"
+      ],
+      "supplier_keywords": [
+        "furniture wholesale",
+        "plywood",
+        "home decor",
+        "upholstery fabric",
+        "mattress"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "returnRate",
+        "returnLossL",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": null,
+        "status": "pending_rules",
+        "notes": "Requires team-verified retail, showroom, and transport compliance rows."
+      },
+      "radar_keywords": [
+        "furniture shop",
+        "home decor",
+        "mattress store",
+        "sofa",
+        "modular kitchen"
+      ],
+      "ai_config": {
+        "focus_areas": ["showroom rent efficiency", "average ticket size", "delivery damage cost"],
+        "risk_themes": ["slow inventory turn", "transport breakage", "high upfront display stock"],
+        "data_caveats": ["Include assembly and reverse-delivery costs when estimating net margin."]
+      }
+    },
+    {
+      "id": "ecommerce_online",
+      "name": "E-commerce & Online Businesses",
+      "description": "Direct-to-consumer (D2C) stores, marketplace sellers, and online-first brands.",
+      "subcategories": [
+        "D2C Brand Store",
+        "Marketplace Seller",
+        "Social Commerce",
+        "Digital-First Reseller"
+      ],
+      "supplier_keywords": [
+        "packaging boxes",
+        "courier shipping",
+        "private label",
+        "contract manufacturer",
+        "ecommerce fulfillment"
+      ],
+      "financial_input_fields": [
+        "sellingPriceP",
+        "unitCostC",
+        "feePct",
+        "returnRate",
+        "returnLossL",
+        "monthlyFixedCostsF",
+        "monthlyAdSpendA",
+        "initialInvestmentI"
+      ],
+      "legal_mapping": {
+        "legacy_category": null,
+        "status": "pending_rules",
+        "notes": "Maps dynamically to product type (cosmetics, apparel, or food) when selected."
+      },
+      "radar_keywords": [
+        "d2c brand",
+        "online store",
+        "ecommerce",
+        "private label",
+        "marketplace seller"
+      ],
+      "ai_config": {
+        "focus_areas": [
+          "CAC vs contribution margin",
+          "RTO / return loss",
+          "organic vs paid traffic mix"
+        ],
+        "risk_themes": ["ad spend volatility", "high RTO rates", "platform fee hikes"],
+        "data_caveats": [
+          "Google Trends shows relative interest, not guaranteed online order demand."
+        ]
+      }
+    }
+  ],
+  "cities": [
+    {
+      "id": "bhopal",
+      "name": "Bhopal",
+      "district": "Bhopal",
+      "state": "Madhya Pradesh",
+      "country": "India"
+    },
+    {
+      "id": "rewa",
+      "name": "Rewa",
+      "district": "Rewa",
+      "state": "Madhya Pradesh",
+      "country": "India"
+    },
+    {
+      "id": "sagar",
+      "name": "Sagar",
+      "district": "Sagar",
+      "state": "Madhya Pradesh",
+      "country": "India"
+    },
+    {
+      "id": "jabalpur",
+      "name": "Jabalpur",
+      "district": "Jabalpur",
+      "state": "Madhya Pradesh",
+      "country": "India"
+    },
+    {
+      "id": "indore",
+      "name": "Indore",
+      "district": "Indore",
+      "state": "Madhya Pradesh",
+      "country": "India"
+    }
+  ],
+  "stages": [
+    {
+      "id": "idea",
+      "label": "IDEA",
+      "title": "Exploring an idea",
+      "description": "Validate demand, target customers, budget fit, and offering before committing capital.",
+      "required_fields": [
+        "proposed_business",
+        "target_customers",
+        "city_id",
+        "budget_inr",
+        "offering"
+      ]
+    },
+    {
+      "id": "planning",
+      "label": "PLANNING",
+      "title": "Preparing to launch",
+      "description": "Assess investment readiness, launch timeline, supplier requirements, and expected costs.",
+      "required_fields": [
+        "investment_readiness",
+        "launch_timeline_months",
+        "supplier_needs",
+        "expected_monthly_costs_inr"
+      ]
+    },
+    {
+      "id": "ongoing",
+      "label": "ONGOING",
+      "title": "Operating business",
+      "description": "Review current revenue, costs, margins, sales volume, customer base, and operating duration.",
+      "required_fields": [
+        "current_monthly_revenue_inr",
+        "current_monthly_costs_inr",
+        "current_margin_pct",
+        "current_monthly_sales",
+        "active_customers",
+        "business_duration_months"
+      ]
+    }
+  ]
+}

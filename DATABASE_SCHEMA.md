@@ -25,6 +25,17 @@ create table public.ideas (
   city text not null,
   budget_inr integer not null check (budget_inr > 0),
   selected_opportunity jsonb,
+  -- Added in 006_multi_business_foundation.sql (Phase 1 backward-compatible expansion)
+  category_id text check (category_id is null or category_id in (
+    'food_restaurants','general_kirana','clothing_fashion','hotels_lodges','snacks_cafes',
+    'mess_tiffin','beauty_personal_care','electronics_mobile','pharmacy_medical',
+    'stationery_books','dairy_sweets','hardware_building','automobile_services',
+    'home_furniture','ecommerce_online'
+  )),
+  city_id text check (city_id is null or city_id in ('bhopal','rewa','sagar','jabalpur','indore')),
+  district text,
+  business_stage text not null default 'idea' check (business_stage in ('idea','planning','ongoing')),
+  stage_profile jsonb not null default '{}'::jsonb check (jsonb_typeof(stage_profile) = 'object'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
