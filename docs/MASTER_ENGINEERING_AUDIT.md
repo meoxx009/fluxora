@@ -1,63 +1,39 @@
-# FLUXORA — Master Engineering Audit
+# FLUXORA — Master Engineering Audit (Updated)
 
-**Audit Date:** 2026-12-26  
-**Branch:** `main` (`71c5519`, synced with `origin/main`)  
+**Date:** 2026-12-26  
+**Branch:** `main` (`e04cc2d`, synced with `origin/main`)  
 **Production Frontend:** https://fluxora-web-three.vercel.app/  
 **Production Backend:** https://fluxora-omega-ebon.vercel.app/  
 
 ---
 
-## 1. Repository & Git State
-
-- **Local/Remote branches:** `main` (`71c5519`), plus already-merged PR branches (`feat/ai-radar-dashboard-performance`, `fix/idea-category-city-selectors`, `feat/multi-business-foundation`).
-- **Pull requests:** PR #1, PR #2, PR #3 all merged cleanly into `main`. Zero open PRs.
-- **Working tree:** Clean; zero uncommitted edits or secret leaks.
-- **Automated baseline before changes:**
-  - Web: Prettier ✓, ESLint ✓, TypeScript ✓, Env safety ✓, Vitest **23 passed | 1 skipped** (`121 passed | 1 skipped`), Next.js 16.5.3 build ✓ (`28` routes).
-  - API: pytest **105 passed** (`-k "not rls_live"`).
-  - Production Lighthouse/axe: `0` WCAG 2.1 AA violations across 10 routes, `CLS = 0`.
-
----
-
-## 2. Live Production Probe Results (Pre-Fix Baseline)
-
-| Probe | Status | Latency | Observation |
-| --- | --- | ---: | --- |
-| `GET /health` | `200` | `740 ms` | Healthy, `config_loaded: true`, `X-Request-ID` exposed |
-| `OPTIONS /api/v1/ai/explain` (`Access-Control-Request-Headers: ...,x-request-id`) | **`400`** | `388 ms` | **Confirmed CORS bug:** `X-Request-ID` missing from `allow_headers` |
-| `OPTIONS /api/v1/radar` | `200` | `354 ms` | `ACEH=None` on preflight |
-| `GET /api/v1/suppliers?limit=5&offset=0` | `200` | **`1885 ms`** | **Confirmed latency issue:** fresh `httpx.Client` per request |
-| `GET /api/v1/reviews?limit=5&offset=0` | `200` | **`1279 ms`** | **Confirmed latency issue:** fresh `httpx.Client` per request |
-| `POST /api/v1/ai/explain` (unauth) | `404` | `486 ms` | Actual backend AI route is `POST /api/v1/ai/analyze` |
-| `POST /api/v1/radar` (unauth) | `401` | `407 ms` | Correctly protected by JWT auth |
+## 1. Repository & Git Verification
+- Active branch: `main` (`e04cc2d`, clean working tree, 0 ahead/behind `origin/main`).
+- Merged PRs: `#1`, `#2`, `#3` (zero open PRs; zero new branches created).
+- Existing migrations: `001`–`008` applied; `009_business_monthly_snapshots.sql` drafted & **unapplied** pending owner approval.
+- Previous verified fixes already on `main`:
+  - `e2ca627`: Fixed CORS `X-Request-ID` preflight (`HTTP 400 → 200`), added shared pooled `httpx.Client`, `GET /health/telemetry`, exponential backoff + jitter, non-idempotent POST retry guard.
+  - `d18a450`: Bundled identical `apps/api/data/business-foundation.json` with safe resolver (fixed Vercel standalone `HTTP 500 FileNotFoundError`).
+  - `4416e12`: Added real `SerpApiCompetitionProvider` (`engine=google_maps`, 7-day cache) + `GET /api/v1/radar/intelligence` + `POST /api/v1/radar/intelligence/refresh` + 15×5 UI.
 
 ---
 
-## 3. Confirmed Bugs, Bottlenecks & Gaps
-
-1. **CORS `X-Request-ID` preflight rejection (`apps/api/main.py`):**  
-   `allow_headers` only listed `["Authorization", "Content-Type", "Accept"]`. Any browser request propagating `X-Request-ID` failed CORS preflight with `HTTP 400`, surfacing as `"Failed to fetch"` / `"Network / API unreachable"`.
-2. **Per-request TCP/TLS handshake overhead (`apps/api/routers/{suppliers,reviews,radar}.py`):**  
-   Every route created a brand-new `httpx.Client(...)` context manager instead of sharing a warm keep-alive connection pool across serverless invocations.
-3. **API client retry & tracing gaps (`apps/web/lib/api.ts`):**  
-   - Did not generate/propagate `X-Request-ID` or attach `requestId` to `ApiError`.
-   - Used linear retry backoff instead of exponential backoff with jitter.
-   - Allowed retrying non-idempotent methods (`POST`/`PUT`/`PATCH`/`DELETE`) if a caller passed `retries > 0`.
-4. **Opportunity Radar taxonomy & honesty gaps (`apps/api/services/radar_scoring.py`, `apps/api/data/niches.json`):**  
-   - `radar_scoring.py` only scored 3 legacy categories (`cosmetics`, `apparel`, `food`), not all 15 canonical categories × 5 Madhya Pradesh cities (`bhopal`, `rewa`, `sagar`, `jabalpur`, `indore`).
-   - `apps/api/data/niches.json` is empty (`{"niches": []}`).
-   - `competition_gap`, `price_headroom`, and `social_buzz` have no free compliant live source and must remain explicitly `unavailable` (never fabricated or scored as `0`).
-5. **Health observability gap (`apps/api/routers/health.py`):**  
-   `/health` did not expose non-sensitive latency snapshot (`p50_ms`, `p95_ms`, `sample_count`) or `gemini_circuit_state`.
-6. **Dataset gaps (honest, non-blocking):**  
-   - `data/suppliers.csv`: 19 rows (`apparel`: 0 rows).
-   - `data/legal_rules.csv`: 18 rows (8 specialized categories marked `pending_rules`).
-   - `supabase/migrations/009_business_monthly_snapshots.sql`: drafted, unapplied pending explicit owner approval.
+## 2. Root Causes Discovered in This Audit
+1. **Opportunity Radar displayed `"Unavailable"` KPI cards:**  
+   Even with honest data, showing four `"Unavailable"` cards (`Search Interest`, `Competition Gap`, `Competitor Pricing`, `Customer Demand Signals`) overwhelmed users instead of highlighting valid setup feasibility signals and tucking missing sources behind provenance details.
+2. **Missing deterministic 75-combo Local Business Fit Score:**  
+   No unified setup-suitability benchmark combined budget fit, existing `category-finance.ts` feasibility (startup cost, contribution margin, break-even), real supplier keyword/city coverage, and verified external signals across all **15 categories × 5 MP cities**.
+3. **Blueprint summary leaned too heavily on Gemini availability:**  
+   `build_template_explanation()` in `apps/api/services/blueprint_ai.py` emitted a single compact paragraph labelled `"Template summary (AI unavailable)"` rather than a full, useful 13-section deterministic executive summary with optional Gemini enhancement.
+4. **AI module differentiation & mature-stage simulator guidance:**  
+   `apps/api/services/ai_prompts.py` had target instructions, but needed an explicit `PROMPT_VERSION` bump, mature-business simulator guidance (`duration >= 24 months`), and module-specific cache/fallback separation.
+5. **Missing user-scoped session cache with smart dependency invalidation:**  
+   Navigating between modules re-fetched state without a centralized `sessionStorage` cache keyed by `user_id:idea_id:module_id:version` or logout clearing inside `profile-menu.tsx`.
 
 ---
 
-## 4. Planned Targeted Fixes (Zero Rewrites, Zero Fake Data)
-
-- **API reliability:** Add `"X-Request-ID"` to CORS `allow_headers`; add shared pooled `httpx.Client` (`apps/api/core/http_client.py`); propagate `X-Request-ID`, add exponential backoff + jitter, and enforce idempotent-only retries in `apps/web/lib/api.ts`; add non-sensitive telemetry to `GET /health`.
-- **Opportunity Radar intelligence:** Add `GET /api/v1/radar/intelligence` covering all 15 canonical categories × 5 MP cities with honest provenance, real `public.suppliers` city/state keyword matching, cached-only Trends lookup (zero quota burn), and `"Insufficient verified market data"` when evidence falls below threshold (`>= 2` signals and `>= 40%` weight).
-- **Regression tests:** Add focused pytest & Vitest coverage for CORS `X-Request-ID`, health telemetry, idempotent retry safety, request ID propagation, all 15 categories × 5 cities, missing signals, and cache isolation.
+## 3. Targeted Fixes in This Release
+- **Phase 1:** `apps/web/lib/local-benchmark.ts` (75 deterministic combos reusing `category-finance.ts`) + upgraded `market-intelligence-panel.tsx` (zero `"Unavailable"` KPI cards, dynamic weight redistribution, 5-city comparison grid, provenance `<details>`).
+- **Phase 2:** Module-specific `PROMPT_VERSION = "2.0"` + differentiated simulator stage logic (IDEA / PLANNING / ONGOING / mature ≥24mo) + independent cache identities (`user_id:idea_id:module_id:stage:input_hash:prompt_version`).
+- **Phase 3:** Full 13-section deterministic Blueprint summary generator (`blueprint_ai.py`) that works 100% when Gemini quota is exhausted/unavailable, with optional AI enhancement status badge.
+- **Phase 4:** Safe `apps/web/lib/session-cache.ts` (`sessionStorage`, zero tokens/secrets, smart invalidation matrix, logout clearing in `profile-menu.tsx`).

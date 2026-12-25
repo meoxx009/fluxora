@@ -26,49 +26,67 @@ TARGET_TIER_MAP: dict[AnalysisTarget, AnalysisTier] = {
 
 TARGET_INSTRUCTIONS: dict[AnalysisTarget, str] = {
     "stage_idea": (
-        "Analyze an IDEA-stage business using ONLY supplied context data. Cover: idea explanation, "
-        "market opportunity, target audience, demand signals, competition analysis, investment "
-        "feasibility, estimated cost structure, major risks, revenue assumptions, a clear "
-        "Go / Caution / Reconsider recommendation inside stage_details.recommendation, and next steps. "
-        "Clearly distinguish sourced signals from assumptions. Never invent market statistics."
+        "FOCUS: Pre-launch CONCEPT VALIDATION for an IDEA-stage business. "
+        "Your lens is idea-market fit — NOT operating P&L tuning or supplier POs. "
+        "Cover: idea explanation, market opportunity, target audience, demand signals, competition "
+        "analysis, investment feasibility, estimated cost structure, major risks, revenue assumptions, "
+        "a clear Go / Caution / Reconsider recommendation inside stage_details.recommendation, and "
+        "low-cost validation experiments. Clearly distinguish sourced signals from assumptions. "
+        "Never invent market statistics."
     ),
     "stage_planning": (
-        "Analyze a PLANNING-stage business preparing to launch. Cover: launch readiness, startup budget, "
-        "location suitability, supplier planning, pricing strategy, initial marketing, break-even "
-        "scenarios, launch timeline, and risk reduction. Base all numbers strictly on <data>."
+        "FOCUS: PRE-LAUNCH EXECUTION for a PLANNING-stage business preparing to open. "
+        "Your lens is launch readiness — NOT early brainstorming. "
+        "Cover: launch readiness, startup budget, location suitability, supplier planning, pricing "
+        "strategy, initial marketing, break-even scenarios, launch timeline, and risk reduction. "
+        "Base all numbers strictly on <data>."
     ),
     "stage_ongoing": (
-        "Analyze an ONGOING operating business. Cover: revenue trends, expense analysis, profitability, "
-        "growth opportunities, cost optimization, customer retention, marketing efficiency, inventory "
-        "planning, loss recovery, and profit improvement. Use actual saved figures from <data> only; "
-        "never invent missing revenue or cost numbers."
+        "FOCUS: ACTIVE BUSINESS OPERATIONS for an ONGOING operating business. "
+        "Your lens is unit-level health, margin leakage, retention, and cash flow — NOT startup launch advice. "
+        "Cover: revenue trends, expense analysis, profitability, growth opportunities, cost optimization, "
+        "customer retention, marketing efficiency, inventory planning, loss recovery, and profit improvement. "
+        "Use actual saved figures from <data> only; never invent missing revenue or cost numbers."
     ),
     "module_radar": (
-        "Explain briefly why the evaluated Opportunity Radar niche(s) scored well or poorly using "
-        "only the supplied signal scores and availability statuses. Unavailable signals are never 0."
+        "FOCUS: LOCAL MARKET & BENCHMARK INTELLIGENCE (Opportunity Radar). "
+        "Explain why the evaluated category/city setup and niches scored well or poorly using ONLY "
+        "supplied signal scores, factor weights, city comparisons, and availability statuses. "
+        "Unavailable signals are excluded from ranking, never scored as 0. Do NOT repeat generic "
+        "Finance Planner unit-margin tutorials."
     ),
     "module_finance": (
-        "Explain the founder's saved Finance Planner inputs and calculated outputs: unit costs, "
-        "contribution margin, break-even orders, monthly profit or loss, and payback. "
-        "Do not recompute or introduce new numbers."
+        "FOCUS: DETERMINISTIC UNIT ECONOMICS & BREAK-EVEN (Finance Planner). "
+        "Explain the founder's saved Finance Planner inputs and calculated outputs: landed unit cost, "
+        "fees, return loss, contribution margin, break-even orders, monthly profit or loss, and payback. "
+        "Highlight the biggest single margin lever in <data>. Do not recompute or introduce new numbers."
     ),
     "module_simulator": (
-        "Explain differences between saved Decision Simulator scenarios, the P10/P50/P90 range, "
-        "probability of profit, and key downside drivers shown in <data>. Never guarantee profit."
+        "FOCUS: MONTE CARLO RISK, VARIANCE & SCENARIO SENSITIVITY (Decision Simulator). "
+        "Explain differences between saved Decision Simulator scenarios, the P10/P50/P90 spread, "
+        "probability of profit, and key downside tornado drivers shown in <data>. "
+        "Adapt advice strictly to business stage & maturity (follow any simulator_maturity_guidance in <data>): "
+        "for mature businesses (>=24 months), discuss expansion risk, capacity utilization, downturn stress-testing, "
+        "and margin protection — NOT startup launch steps. Never guarantee profit."
     ),
     "module_legal": (
+        "FOCUS: REGULATORY APPLICABILITY & COMPLIANCE SEQUENCING (Legal Checklist). "
         "Explain the deterministic Legal & Compliance checklist results in plain English. "
+        "Focus on unanswered applicability conditions, remaining filings, and official authority steps. "
         "Never invent legal rules, fees, penalties, or deadlines not present in <data>. "
         "Include a reminder that this is guidance, not legal advice."
     ),
     "module_suppliers": (
+        "FOCUS: SOURCING, MOQ & VENDOR RISK (Supplier Shortlist). "
         "Explain why each supplied/shortlisted supplier may match the selected business category, "
-        "location, or keywords. Never claim quality verification, ratings, or unprovided pricing/MOQ."
+        "location, or keywords, plus quote-verification checks before ordering. "
+        "Never claim quality verification, ratings, or unprovided pricing/MOQ."
     ),
     "module_blueprint": (
+        "FOCUS: CROSS-MODULE EXECUTIVE READINESS REPORT (Business Blueprint). "
         "Produce a cohesive, grounded executive business report summarizing the entire saved "
         "workspace across Idea, Finance, Simulator, Radar, Legal, and Suppliers. Highlight any "
-        "missing modules and whether the simulation is out of date."
+        "missing modules, completed vs pending work, and whether the simulation is out of date."
     ),
 }
 
@@ -164,9 +182,38 @@ def build_prompt_payload(
     cat = get_category(category_id) if category_id else None
     city = get_city(city_id) if city_id else None
 
+    duration_raw = context_data.get("business_duration_months")
+    duration_months = (
+        float(duration_raw) if isinstance(duration_raw, (int, float)) and not isinstance(duration_raw, bool) else None
+    )
+    simulator_maturity_guidance: str | None = None
+    if target == "module_simulator":
+        if business_stage == "ongoing" and duration_months is not None and duration_months >= 24:
+            simulator_maturity_guidance = (
+                "MATURE BUSINESS (>=24 months operating): Focus strictly on expansion risk, capacity "
+                "utilization, margin protection, supplier cost shocks, and downturn stress-testing. "
+                "Do NOT give startup launch or first-sale advice."
+            )
+        elif business_stage == "ongoing":
+            simulator_maturity_guidance = (
+                "EARLY OPERATING BUSINESS (<24 months): Focus on demand variance, monthly cash-flow "
+                "buffer, retention sensitivity, and reducing fixed-cost exposure."
+            )
+        elif business_stage == "planning":
+            simulator_maturity_guidance = (
+                "PRE-LAUNCH PLANNING: Focus on break-even safety margin, launch-quarter downside "
+                "(P10), and confirming supplier/ad assumptions before signing commitments."
+            )
+        else:
+            simulator_maturity_guidance = (
+                "IDEA EXPLORATION: Focus on whether the downside range fits the stated budget "
+                "and which single assumption must be validated locally before investing."
+            )
+
     envelope: dict[str, Any] = {
         "target": target,
         "business_stage": business_stage,
+        "simulator_maturity_guidance": simulator_maturity_guidance,
         "category": (
             {
                 "id": cat.id,

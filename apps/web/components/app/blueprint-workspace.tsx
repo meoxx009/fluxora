@@ -256,7 +256,7 @@ export function BlueprintWorkspace({ mode, data }: BlueprintWorkspaceProps) {
             <CardTitle className="font-display text-lg">Plain-language summary</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            <p className="type-small text-ink">{explanation.text}</p>
+            <p className="type-small whitespace-pre-line text-ink">{explanation.text}</p>
             {explanation.rejection_reason && (
               <p className="text-xs text-ink-muted">{explanation.rejection_reason}</p>
             )}

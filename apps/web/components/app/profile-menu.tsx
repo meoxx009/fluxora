@@ -21,6 +21,7 @@ import {
 
 import { Badge } from "@/components/ui";
 import { clearGuestPreferences } from "@/lib/preferences";
+import { clearUserSessionCache } from "@/lib/session-cache";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { usePreferences } from "@/components/preferences/preferences-provider";
 import { cn } from "@/lib/utils";
@@ -81,8 +82,9 @@ export function ProfileMenu({ mode, displayName, email, settingsHref }: ProfileM
     try {
       const supabase = createSupabaseBrowserClient();
       await supabase.auth.signOut();
-      // Clear local preference cache on logout so next user never sees stale UI settings.
+      // Clear local preference & session caches on logout so next user never sees stale data.
       clearGuestPreferences();
+      clearUserSessionCache();
       setOpen(false);
       setMobileOpen(false);
       router.replace("/login");

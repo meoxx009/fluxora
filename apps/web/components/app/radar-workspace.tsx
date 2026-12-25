@@ -245,11 +245,7 @@ export function RadarWorkspace({
         <EmptyState
           data-testid="radar-empty-state"
           icon={<Radar className="size-5" strokeWidth={1.5} />}
-          title={
-            mode === "demo"
-              ? "No cached market signals yet"
-              : "No market signals available to score yet"
-          }
+          title="Local Business Intelligence"
           reason={
             result?.empty_reason ??
             "No curated niches or verified market signals are loaded yet. FLUXORA never invents demand scores or presents unavailable signals as 0."

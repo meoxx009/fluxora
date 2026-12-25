@@ -1,7 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, Loader2, MapPin, RefreshCw, ShieldCheck, Store } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Info,
+  Loader2,
+  MapPin,
+  RefreshCw,
+  ShieldCheck,
+  Store,
+} from "lucide-react";
 
 import {
   Badge,
@@ -21,6 +30,12 @@ import {
   type BusinessCategoryId,
   type MpCityId,
 } from "@/lib/business-foundation";
+import { formatInr } from "@/lib/finance";
+import {
+  buildFiveCityComparison,
+  computeLocalBusinessBenchmark,
+  type VerifiedSignalInput,
+} from "@/lib/local-benchmark";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -54,13 +69,6 @@ interface MarketIntelligencePayload {
   available_signal_count: number;
   insufficient_data_reason: string | null;
   legal_mapping_status: string;
-  market_size: {
-    status: string;
-    message: string;
-    note: string;
-  };
-  radar_keywords: string[];
-  supplier_keywords: string[];
   focus_areas: string[];
   risk_themes: string[];
   data_caveats: string[];
@@ -78,18 +86,12 @@ export interface MarketIntelligencePanelProps {
 
 const FOUNDATION = BUSINESS_FOUNDATION;
 
-function scoreBandLabel(score: number): string {
-  if (score >= 75) return "Strong";
-  if (score >= 55) return "Moderate";
-  if (score >= 35) return "Cautious";
-  return "Weak";
-}
-
 /**
- * Evidence-based 15-category x 5-city Market Intelligence panel.
- * - Reads cached real signals via GET /api/v1/radar/intelligence (zero quota burn on GET).
- * - Authenticated users may trigger POST /api/v1/radar/intelligence/refresh for live Trends + Maps.
- * - Never fabricates TAM/SAM/SOM, competitor counts, or scores when evidence is insufficient.
+ * Local Business Intelligence Panel (15 categories x 5 MP cities = 75 deterministic combos).
+ * - Never renders "Unavailable" inside normal KPI cards.
+ * - Dynamically displays valid benchmark factors + connected external signals only.
+ * - Keeps missing-source provenance disclosures inside a compact expandable info panel.
+ * - Shows a 5-city comparison grid and never fabricates market size or demand figures.
  */
 export function MarketIntelligencePanel({
   mode,
@@ -134,7 +136,7 @@ export function MarketIntelligencePanel({
         setErrorMsg(
           err instanceof ApiError
             ? err.message
-            : "Market intelligence is temporarily unavailable. Please retry.",
+            : "Live market signal lookup is temporarily paused — showing local benchmark below.",
         );
       })
       .finally(() => {
@@ -195,6 +197,70 @@ export function MarketIntelligencePanel({
     }
   };
 
+  const supplierSignal = data?.signals.find((s) => s.key === "supplier_availability") ?? null;
+  const connectedExternalSignals = React.useMemo<MarketIntelligenceSignal[]>(
+    () =>
+      (data?.signals ?? []).filter(
+        (s) =>
+          (s.key === "search_interest" || s.key === "competition_gap") &&
+          s.status !== "unavailable" &&
+          typeof s.score === "number",
+      ),
+    [data],
+  );
+
+  const verifiedForBenchmark = React.useMemo<VerifiedSignalInput[]>(
+    () =>
+      connectedExternalSignals.map((s) => ({
+        key: s.key,
+        label: s.label,
+        score: s.score ?? 0,
+        weight: s.weight,
+        source: s.source,
+      })),
+    [connectedExternalSignals],
+  );
+
+  const benchmark = React.useMemo(
+    () =>
+      computeLocalBusinessBenchmark({
+        categoryId,
+        cityId,
+        budgetInr,
+        supplierCoverage:
+          supplierSignal && typeof supplierSignal.total_matched_count === "number"
+            ? {
+                cityLocalCount: supplierSignal.local_count ?? 0,
+                totalMatchedCount: supplierSignal.total_matched_count,
+              }
+            : null,
+        verifiedSignals: verifiedForBenchmark,
+      }),
+    [budgetInr, categoryId, cityId, supplierSignal, verifiedForBenchmark],
+  );
+
+  const fiveCityRows = React.useMemo(
+    () =>
+      buildFiveCityComparison({
+        categoryId,
+        budgetInr,
+        supplierCoverageByCity:
+          supplierSignal && typeof supplierSignal.total_matched_count === "number"
+            ? {
+                [cityId]: {
+                  cityLocalCount: supplierSignal.local_count ?? 0,
+                  totalMatchedCount: supplierSignal.total_matched_count,
+                },
+              }
+            : undefined,
+        verifiedSignalsByCity:
+          verifiedForBenchmark.length > 0 ? { [cityId]: verifiedForBenchmark } : undefined,
+      }),
+    [budgetInr, categoryId, cityId, supplierSignal, verifiedForBenchmark],
+  );
+
+  const activeCategoryMeta = FOUNDATION.categories.find((c) => c.id === categoryId);
+
   return (
     <Card className="border-ice bg-surface" data-testid="market-intelligence-panel">
       <CardHeader className="gap-3">
@@ -205,16 +271,16 @@ export function MarketIntelligencePanel({
                 15 Categories × 5 MP Cities
               </Badge>
               <Badge variant="neutral" className="tracking-normal normal-case">
-                Cached Zero-Waste Signals
+                Setup Suitability · Confidence: {benchmark.confidence}
               </Badge>
             </div>
             <CardTitle className="font-display text-xl text-obsidian">
-              Market Intelligence Engine
+              Local Business Intelligence
             </CardTitle>
             <CardDescription className="max-w-2xl">
-              Transparent evidence-based view combining real curated suppliers, cached Google Trends
-              (India-level), and cached Google Maps local listings. Missing signals are never scored
-              as zero.
+              Deterministic setup suitability benchmark combining budget fit, category unit
+              economics, real curated suppliers, and connected market signals — never claiming to
+              invent market size or unverified demand.
             </CardDescription>
           </div>
 
@@ -286,7 +352,7 @@ export function MarketIntelligencePanel({
 
       <CardContent className="flex flex-col gap-4">
         {errorMsg && (
-          <Banner variant="warning" title="Market signal lookup issue">
+          <Banner variant="warning" title="Live market signal sync paused">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="type-small text-ink-muted">{errorMsg}</p>
               <Button
@@ -306,156 +372,201 @@ export function MarketIntelligencePanel({
           </Banner>
         )}
 
-        {loading ? (
-          <div className="flex flex-col gap-3" aria-busy="true">
-            <Skeleton className="h-24 w-full rounded-xl" />
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <Skeleton key={n} className="h-28 w-full rounded-xl" />
-              ))}
+        {/* Local Business Fit Score (0-100) + Key Baseline Feasibility KPIs */}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          <div
+            className={cn(
+              "flex flex-col justify-between gap-2 rounded-xl border p-4 lg:col-span-2",
+              benchmark.fitScore >= 65 ? "border-powder bg-powder/15" : "border-ice bg-linen/50",
+            )}
+            data-testid="local-business-fit-card"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="type-label text-ink-muted">Local Business Fit Score</span>
+              <span className="type-numeric text-xs font-medium text-ink-muted">
+                Confidence: {benchmark.confidence} · Evidence: {benchmark.dataCoveragePct}%
+              </span>
             </div>
+            <div className="flex flex-wrap items-baseline gap-3">
+              <span className="font-mono-num text-3xl font-bold text-obsidian">
+                {benchmark.fitScore}/100
+              </span>
+              <Badge variant="neutral" className="tracking-normal normal-case">
+                {benchmark.budgetFeasible ? "Budget fits baseline" : "Lean budget needed"}
+              </Badge>
+            </div>
+            <p className="text-xs text-ink-muted">
+              Measures setup suitability for {benchmark.categoryName} in {benchmark.cityName} — not
+              market size or guaranteed demand.
+            </p>
           </div>
-        ) : data ? (
-          <>
-            {/* Overall score or honest insufficient-data banner */}
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-              <div
-                className={cn(
-                  "flex flex-col justify-between gap-2 rounded-xl border p-4 lg:col-span-2",
-                  data.opportunity_score !== null
-                    ? "border-powder bg-powder/15"
-                    : "border-ice bg-linen/50",
-                )}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="type-label text-ink-muted">Overall Market Opportunity</span>
-                  <span className="type-numeric text-xs font-medium text-ink-muted">
-                    Coverage: {data.signal_coverage_pct}% · Confidence: {data.confidence}
-                  </span>
-                </div>
-                {data.opportunity_score !== null ? (
-                  <div className="flex flex-wrap items-baseline gap-3">
-                    <span className="font-mono-num text-3xl font-bold text-obsidian">
-                      {data.opportunity_score}/100
-                    </span>
-                    <Badge variant="neutral" className="tracking-normal normal-case">
-                      {scoreBandLabel(data.opportunity_score)}
-                    </Badge>
-                    <span className="text-xs text-ink-muted">{data.status_label}</span>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-1">
-                    <p className="font-display text-lg font-semibold text-obsidian">
-                      Insufficient verified market data to generate a reliable opportunity score.
-                    </p>
-                    <p className="text-xs text-ink-muted">
-                      {data.insufficient_data_reason ??
-                        "Refresh live signals when signed in to fetch Trends and Google Maps competition data."}
-                    </p>
-                  </div>
-                )}
-              </div>
 
-              {/* Honest TAM / SAM / SOM card */}
-              <div className="flex flex-col gap-1.5 rounded-xl border border-dashed border-ice bg-canvas p-4">
-                <span className="type-label text-ink-muted">Market Size (TAM / SAM / SOM)</span>
-                <p className="text-sm font-semibold text-obsidian">{data.market_size.message}</p>
-                <p className="text-xs leading-relaxed text-ink-muted">{data.market_size.note}</p>
-              </div>
-            </div>
+          <div className="flex flex-col justify-between gap-1.5 rounded-xl border border-ice bg-canvas p-4">
+            <span className="type-label text-ink-muted">Baseline Unit Economics</span>
+            <p className="font-mono-num text-lg font-bold text-obsidian">
+              {formatInr(benchmark.contributionMarginInr)} / unit
+            </p>
+            <p className="text-xs text-ink-muted">
+              Setup: {formatInr(benchmark.startupInvestmentInr)} · Break-even:{" "}
+              {benchmark.breakEvenOrders !== null ? `${benchmark.breakEvenOrders} orders` : "—"}
+            </p>
+            <p className="text-[10px] text-ink-muted">Source: category-finance.ts defaults</p>
+          </div>
+        </div>
 
-            {/* Signal breakdown grid */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {data.signals.map((sig) => (
+        {/* Dynamic valid factor & connected signal cards — ZERO "Unavailable" KPI cards */}
+        {loading && !data ? (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+            {[1, 2, 3].map((n) => (
+              <Skeleton key={n} className="h-28 w-full rounded-xl" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {benchmark.factors.map((factor) => {
+              const matchedExternal = connectedExternalSignals.find((s) => s.key === factor.key);
+              const isSupplier = factor.key === "supplier_coverage";
+              return (
                 <div
-                  key={sig.key}
-                  className={cn(
-                    "flex flex-col gap-2 rounded-xl border p-3.5 text-xs",
-                    sig.status === "unavailable"
-                      ? "border-ice bg-linen/35"
-                      : sig.score !== null
-                        ? "border-powder bg-canvas"
-                        : "border-ice bg-cotton/40",
-                  )}
+                  key={factor.key}
+                  className="flex flex-col gap-2 rounded-xl border border-powder bg-canvas p-3.5 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-obsidian">{sig.label}</span>
-                    <span className="type-numeric text-ink-muted">{sig.weight}%</span>
+                    <span className="font-semibold text-obsidian">{factor.label}</span>
+                    <span className="type-numeric text-ink-muted">
+                      {factor.effectiveWeightPct}% wt
+                    </span>
                   </div>
-
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono-num text-lg font-bold text-obsidian">
-                      {sig.score !== null ? `${sig.score}/100` : "Unavailable"}
+                      {factor.score}/100
                     </span>
-                    {(sig.status === "live" ||
-                      sig.status === "cached" ||
-                      sig.status === "assumption") && <ProvenanceBadge provenance={sig.status} />}
+                    <ProvenanceBadge
+                      provenance={
+                        matchedExternal?.status === "live" || isSupplier
+                          ? "live"
+                          : matchedExternal?.status === "cached"
+                            ? "cached"
+                            : "assumption"
+                      }
+                    />
                   </div>
-
-                  {sig.key === "supplier_availability" &&
-                    typeof sig.total_matched_count === "number" && (
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink">
-                        <Store className="size-3.5 shrink-0" aria-hidden="true" />
-                        <span>
-                          {sig.local_count ?? 0} in {data.city_name} · {sig.total_matched_count}{" "}
-                          total matched
-                        </span>
-                      </div>
+                  {isSupplier && (
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink">
+                      <Store className="size-3.5 shrink-0" aria-hidden="true" />
+                      {benchmark.supplierLocalCount} in {benchmark.cityName} ·{" "}
+                      {benchmark.supplierTotalCount} total matched
+                    </span>
+                  )}
+                  {matchedExternal?.key === "competition_gap" &&
+                    matchedExternal.sample_competitors &&
+                    matchedExternal.sample_competitors.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink">
+                        <MapPin className="size-3 shrink-0" aria-hidden="true" />
+                        {matchedExternal.local_count} observed listing(s)
+                        {matchedExternal.avg_rating
+                          ? ` · avg ★${matchedExternal.avg_rating.toFixed(1)}`
+                          : ""}
+                      </span>
                     )}
-
-                  {sig.key === "competition_gap" &&
-                    sig.sample_competitors &&
-                    sig.sample_competitors.length > 0 && (
-                      <div className="flex flex-col gap-0.5 text-[11px] text-ink">
-                        <span className="inline-flex items-center gap-1 font-medium">
-                          <MapPin className="size-3 shrink-0" aria-hidden="true" />
-                          {sig.local_count} observed listing(s)
-                          {sig.avg_rating ? ` · avg ★${sig.avg_rating.toFixed(1)}` : ""}
-                        </span>
-                        <span className="line-clamp-1 text-ink-muted">
-                          e.g. {sig.sample_competitors.slice(0, 3).join(", ")}
-                        </span>
-                      </div>
-                    )}
-
-                  <p className="text-[11px] leading-relaxed text-ink-muted">{sig.note}</p>
+                  <p className="text-[11px] leading-relaxed text-ink-muted">{factor.detail}</p>
                   <p className="mt-auto border-t border-ice pt-1.5 text-[10px] text-ink-muted">
-                    Source: {sig.source}
-                    {sig.fetched_at ? ` · ${sig.fetched_at.slice(0, 10)}` : ""}
+                    {factor.source}
                   </p>
                 </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* 5-City Comparison Grid */}
+        <div className="flex flex-col gap-2 rounded-xl border border-ice bg-canvas p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-semibold text-obsidian">
+              Five-City Setup Comparison ({benchmark.categoryName})
+            </h3>
+            <span className="text-[11px] text-ink-muted">Click a city to inspect</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {fiveCityRows.map((row) => {
+              const selected = row.cityId === cityId;
+              return (
+                <button
+                  key={row.cityId}
+                  type="button"
+                  onClick={() => handleFilterChange(categoryId, row.cityId)}
+                  className={cn(
+                    "flex cursor-pointer flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian motion-reduce:transition-none",
+                    selected
+                      ? "border-obsidian bg-obsidian text-canvas"
+                      : "border-ice bg-surface text-ink hover:bg-linen/50",
+                  )}
+                >
+                  <span className="text-xs font-semibold">{row.cityName}</span>
+                  <span className="font-mono-num text-lg font-bold">{row.fitScore}/100</span>
+                  <span
+                    className={cn("text-[10px]", selected ? "text-canvas/80" : "text-ink-muted")}
+                  >
+                    {row.confidence} conf.
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Positive factors, risks, and recommended next actions */}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-ice bg-canvas p-4">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-obsidian">
+              <CheckCircle2 className="size-4 text-ink-muted" aria-hidden="true" />
+              Opportunities &amp; Focus Areas
+            </p>
+            <ul className="mt-2 flex flex-col gap-1 text-xs text-ink-muted">
+              {(data?.focus_areas ?? activeCategoryMeta?.ai_config.focus_areas ?? []).map(
+                (item) => (
+                  <li key={item}>• {item}</li>
+                ),
+              )}
+              {benchmark.positiveFactors.slice(0, 2).map((item) => (
+                <li key={item}>• {item}</li>
               ))}
-            </div>
+            </ul>
+          </div>
+          <div className="rounded-xl border border-ice bg-canvas p-4">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-obsidian">
+              <AlertCircle className="size-4 text-ink-muted" aria-hidden="true" />
+              Risks &amp; Recommended Next Steps
+            </p>
+            <ul className="mt-2 flex flex-col gap-1 text-xs text-ink-muted">
+              {(data?.risk_themes ?? activeCategoryMeta?.ai_config.risk_themes ?? []).map(
+                (item) => (
+                  <li key={item}>• {item}</li>
+                ),
+              )}
+              {benchmark.recommendedNextActions.slice(0, 2).map((item) => (
+                <li key={item}>• Next: {item}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
 
-            {/* Category focus areas & risk themes */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <div className="rounded-xl border border-ice bg-canvas p-4">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-obsidian">
-                  <ShieldCheck className="size-4 text-ink-muted" aria-hidden="true" />
-                  Key Focus Areas ({data.category_name})
-                </p>
-                <ul className="mt-2 flex flex-col gap-1 text-xs text-ink-muted">
-                  {data.focus_areas.map((item) => (
-                    <li key={item}>• {item}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="rounded-xl border border-ice bg-canvas p-4">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-obsidian">
-                  <AlertCircle className="size-4 text-ink-muted" aria-hidden="true" />
-                  Market Risk Themes
-                </p>
-                <ul className="mt-2 flex flex-col gap-1 text-xs text-ink-muted">
-                  {data.risk_themes.map((item) => (
-                    <li key={item}>• {item}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            <p className="text-[11px] text-ink-muted">{data.disclaimer}</p>
-          </>
-        ) : null}
+        {/* Compact provenance / missing-evidence tooltip disclosure */}
+        <details className="rounded-lg border border-ice bg-linen/35 px-3.5 py-2.5 text-xs text-ink-muted">
+          <summary className="flex cursor-pointer items-center gap-1.5 font-medium text-ink">
+            <Info className="size-3.5 shrink-0" aria-hidden="true" />
+            Data sources &amp; missing evidence ({benchmark.missingEvidence.length})
+          </summary>
+          <ul className="mt-2 flex flex-col gap-1 pl-5 text-[11px] leading-relaxed">
+            {benchmark.missingEvidence.map((item) => (
+              <li key={item}>• {item}</li>
+            ))}
+            <li>
+              <ShieldCheck className="mr-1 inline size-3" aria-hidden="true" />
+              Missing signals are excluded from weights — never treated as 0.
+            </li>
+          </ul>
+        </details>
       </CardContent>
     </Card>
   );

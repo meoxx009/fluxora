@@ -91,78 +91,238 @@ def find_unverified_numbers(text: str, allowed_numbers: set[float]) -> list[str]
 def build_template_explanation(
     snapshot: BlueprintSnapshot,
     *,
-    reason_label: str = "Template summary (AI unavailable)",
+    reason_label: str = "Template summary · Executive summary (deterministic · AI enhancement optional)",
     rejection_reason: str | None = None,
 ) -> BlueprintExplanation:
-    """Deterministic plain-language summary built purely from saved snapshot data."""
-    parts: list[str] = []
-    parts.append(
-        f"This blueprint summarizes the saved workspace for \"{snapshot.idea.title}\" "
-        f"({snapshot.idea.business_type} in {snapshot.idea.city}) with an initial budget of "
-        f"{format_inr(snapshot.idea.budget_inr)}."
+    """Complete 13-section plain-language executive summary built purely from saved snapshot data."""
+    completed_tasks: list[str] = []
+    pending_tasks: list[str] = []
+    major_risks: list[str] = []
+    recommended_improvements: list[str] = []
+    next_steps: list[str] = []
+
+    fin_out = snapshot.finance.outputs or {}
+    sim_latest = snapshot.simulation.latest
+    sim_res = sim_latest.result if sim_latest else {}
+
+    # 1. Business Overview
+    sec_1 = (
+        f"1. Business Overview\n"
+        f"\"{snapshot.idea.title}\" is a {snapshot.idea.business_type} business planned in "
+        f"{snapshot.idea.city} with a stated initial budget of {format_inr(snapshot.idea.budget_inr)}. "
+        "This executive summary is generated deterministically from saved workspace records only."
     )
 
-    if snapshot.finance.done and snapshot.finance.outputs:
-        fin = snapshot.finance.outputs
-        cm = fin.get("contributionMargin")
-        profit = fin.get("monthlyProfit")
-        be = fin.get("breakEvenOrders")
-        payback = fin.get("paybackMonths")
-        parts.append(
-            f"Finance Planner (saved): contribution margin {format_inr(cm)} per unit, "
-            f"monthly profit {format_inr(profit)}, break-even {be if be is not None else 'not viable'} orders"
-            + (f", payback {round(float(payback), 1)} months." if isinstance(payback, (int, float)) else ".")
-        )
-    else:
-        parts.append("Finance Planner: Not done yet.")
-
-    if snapshot.simulation.done and snapshot.simulation.latest:
-        res = snapshot.simulation.latest.result
-        prob = res.get("probProfitPositive")
-        prob_text = f"{round(float(prob) * 100)}%" if isinstance(prob, (int, float)) else "—"
-        stale_note = (
-            " Note: this simulation is out of date because Finance inputs changed after it was saved."
-            if snapshot.simulation.out_of_date
-            else ""
-        )
-        parts.append(
-            f"Decision Simulator (saved scenario \"{snapshot.simulation.latest.name}\"): "
-            f"P10 {format_inr(res.get('p10Profit'))}, P50 {format_inr(res.get('p50Profit'))}, "
-            f"P90 {format_inr(res.get('p90Profit'))}, chance of profit {prob_text}.{stale_note}"
-        )
-    else:
-        parts.append("Decision Simulator: Not done yet.")
-
+    # 2. Opportunity Radar
     if snapshot.radar.done and snapshot.radar.results:
         niches = snapshot.radar.results.get("niches") or []
-        parts.append(
-            f"Opportunity Radar (saved): {len(niches)} niche(s) evaluated in "
-            f"{snapshot.radar.results.get('category', 'selected category')}."
+        radar_cat = snapshot.radar.results.get("category") or snapshot.idea.business_type
+        sec_2 = (
+            f"2. Opportunity Radar\n"
+            f"Saved evaluation covers {len(niches)} niche(s) in {radar_cat}. "
+            "Unavailable external signals are excluded from ranking rather than scored as 0."
         )
+        completed_tasks.append("Opportunity Radar evaluation saved")
     else:
-        parts.append("Opportunity Radar: Not done yet.")
+        sec_2 = (
+            "2. Opportunity Radar\n"
+            "Not done yet. Run Local Business Intelligence to compare city fit, budget cushion, and "
+            "available competition signals before finalizing launch location."
+        )
+        pending_tasks.append("Save an Opportunity Radar evaluation")
+        next_steps.append("Open Opportunity Radar and review the five-city comparison grid")
 
+    # 3. Finance Planner
+    if snapshot.finance.done and fin_out:
+        cm = fin_out.get("contributionMargin")
+        profit = fin_out.get("monthlyProfit")
+        be = fin_out.get("breakEvenOrders")
+        payback = fin_out.get("paybackMonths")
+        payback_str = f"{round(float(payback), 1)} months" if isinstance(payback, (int, float)) else "not reached"
+        be_str = str(be) if be is not None else "not viable"
+        sec_3 = (
+            f"3. Finance Planner\n"
+            f"Saved projections show contribution margin of {format_inr(cm)} per unit, "
+            f"monthly profit/loss of {format_inr(profit)}, break-even volume of {be_str} orders, "
+            f"and payback of {payback_str}. All figures reflect user-entered assumptions."
+        )
+        completed_tasks.append("Finance Planner assumptions and unit economics saved")
+    else:
+        sec_3 = (
+            "3. Finance Planner\n"
+            "Not done yet. Enter unit costs, selling price, fixed costs, and startup items to compute "
+            "contribution margin, break-even orders, and monthly profit/loss."
+        )
+        pending_tasks.append("Save Finance Planner inputs and outputs")
+        next_steps.append("Complete Finance Planner with realistic local cost quotes")
+
+    # 4. Decision Simulator
+    if snapshot.simulation.done and sim_latest:
+        prob = sim_res.get("probProfitPositive")
+        prob_text = f"{round(float(prob) * 100)}%" if isinstance(prob, (int, float)) else "—"
+        stale_note = (
+            " Warning: this simulation is out of date because Finance inputs changed after it was saved."
+            if snapshot.simulation.out_of_date
+            else " Simulation matches the current saved Finance baseline."
+        )
+        sec_4 = (
+            f"4. Decision Simulator\n"
+            f"Saved scenario \"{sim_latest.name}\": P10 downside {format_inr(sim_res.get('p10Profit'))}, "
+            f"P50 likely {format_inr(sim_res.get('p50Profit'))}, P90 upside {format_inr(sim_res.get('p90Profit'))}, "
+            f"and simulated probability of profit {prob_text}.{stale_note}"
+        )
+        if snapshot.simulation.out_of_date:
+            pending_tasks.append("Re-run Decision Simulator after updated Finance inputs")
+            major_risks.append("Saved simulation is out of date relative to current Finance Planner assumptions.")
+            next_steps.append("Re-run and save Decision Simulator to sync with Finance Planner")
+        else:
+            completed_tasks.append("Decision Simulator scenario saved and in sync")
+    else:
+        sec_4 = (
+            "4. Decision Simulator\n"
+            "Not done yet. Run the seeded Monte Carlo simulator to inspect P10/P50/P90 profit ranges "
+            "and probability of profit across downside assumptions."
+        )
+        pending_tasks.append("Run and save a Decision Simulator scenario")
+        next_steps.append("Stress-test price, cost, and demand inside Decision Simulator")
+
+    # 5. Legal & Compliance
     if snapshot.legal.done:
-        parts.append(
-            f"Legal checklist (saved): {snapshot.legal.rules_done}/{snapshot.legal.rules_total} "
-            "saved step(s) ticked. Guidance, not legal advice."
+        sec_5 = (
+            f"5. Legal & Compliance\n"
+            f"Saved checklist status: {snapshot.legal.rules_done}/{snapshot.legal.rules_total} rule(s) marked done. "
+            "Guidance, not legal advice — confirm applicability with the relevant authority."
         )
+        if snapshot.legal.rules_total > 0 and snapshot.legal.rules_done >= snapshot.legal.rules_total:
+            completed_tasks.append("All listed legal checklist items marked done")
+        else:
+            pending_tasks.append(
+                f"Complete remaining legal checklist steps ({snapshot.legal.rules_done}/{snapshot.legal.rules_total} done)"
+            )
     else:
-        parts.append("Legal checklist: Not done yet.")
+        sec_5 = (
+            "5. Legal & Compliance\n"
+            "Not done yet. Answer applicability questions and review official government links for "
+            f"{snapshot.idea.city}."
+        )
+        pending_tasks.append("Review Legal & Compliance applicability checklist")
+        next_steps.append("Verify required registrations through official government portals")
 
+    # 6. Supplier Shortlist
     if snapshot.suppliers.done:
-        parts.append(
-            f"Suppliers (saved): {snapshot.suppliers.shortlisted_count} shortlisted. "
-            "Curated from public sources, not a quality guarantee."
+        sec_6 = (
+            f"6. Supplier Shortlist\n"
+            f"{snapshot.suppliers.shortlisted_count} supplier(s) shortlisted from public sources. "
+            "Blank MOQ or price entries indicate 'Not listed'. Not a quality guarantee."
         )
+        completed_tasks.append(f"Supplier shortlist started ({snapshot.suppliers.shortlisted_count} saved)")
     else:
-        parts.append("Suppliers: Not done yet.")
+        sec_6 = (
+            "6. Supplier Shortlist\n"
+            "Not done yet. Shortlist at least two vendors to collect written MOQ, unit price, "
+            "GST billing, and delivery quotes."
+        )
+        pending_tasks.append("Shortlist public-source suppliers")
+        next_steps.append("Shortlist vendors and request written quotes")
+
+    # 7. Completed Tasks
+    sec_7 = "7. Completed Tasks\n" + (
+        "; ".join(completed_tasks) + "."
+        if completed_tasks
+        else "Workspace created; module results are not saved yet."
+    )
+
+    # 8. Pending Tasks
+    sec_8 = "8. Pending Tasks\n" + (
+        "; ".join(pending_tasks) + "."
+        if pending_tasks
+        else "All five core modules have saved records."
+    )
+
+    # 9. Financial Position
+    profit_val = fin_out.get("monthlyProfit") if fin_out else None
+    init_inv = fin_out.get("initialInvestmentI") if fin_out else None
+    if snapshot.finance.done and isinstance(profit_val, (int, float)):
+        position_phrase = "positive estimated monthly profit" if profit_val > 0 else "negative estimated monthly profit (loss)"
+        inv_phrase = (
+            f" against initial investment of {format_inr(init_inv)}"
+            if isinstance(init_inv, (int, float))
+            else ""
+        )
+        sec_9 = (
+            f"9. Financial Position\n"
+            f"Based on saved inputs, the setup projects {position_phrase} ({format_inr(profit_val)}){inv_phrase}. "
+            f"Stated budget is {format_inr(snapshot.idea.budget_inr)}."
+        )
+        if profit_val <= 0:
+            major_risks.append("Current Finance assumptions project monthly loss; unit economics need adjustment before launch.")
+            recommended_improvements.append("Review selling price, landed unit cost, return loss, and monthly ad spend to reach positive contribution.")
+    else:
+        sec_9 = (
+            f"9. Financial Position\n"
+            f"Stated budget is {format_inr(snapshot.idea.budget_inr)}. Save Finance Planner inputs to establish "
+            "contribution margin, monthly profit/loss, and payback position."
+        )
+
+    # 10. Major Risks
+    if not snapshot.radar.done:
+        major_risks.append("No saved Radar market benchmark yet — local demand and competition remain unchecked.")
+    if not snapshot.legal.done or (
+        snapshot.legal.rules_total > 0 and snapshot.legal.rules_done < snapshot.legal.rules_total
+    ):
+        major_risks.append("Compliance registrations are incomplete; verify local requirements before trading.")
+    if not snapshot.suppliers.done:
+        major_risks.append("No shortlisted suppliers yet — unit cost assumptions lack vendor quotes.")
+    if snapshot.simulation.done and isinstance(sim_res.get("p10Profit"), (int, float)) and sim_res["p10Profit"] < 0:
+        major_risks.append(f"Simulator P10 downside is negative ({format_inr(sim_res['p10Profit'])}).")
+    if not major_risks:
+        major_risks.append("Saved figures still depend on assumptions; validate pricing and demand with real customers.")
+    sec_10 = "10. Major Risks\n" + " ".join(major_risks)
+
+    # 11. Recommended Improvements
+    if not snapshot.suppliers.done:
+        recommended_improvements.append("Collect at least two written supplier quotes to replace assumed unit costs.")
+    if not snapshot.simulation.done:
+        recommended_improvements.append("Run Decision Simulator to measure downside sensitivity before spending capital.")
+    if not snapshot.radar.done:
+        recommended_improvements.append("Benchmark alternative MP cities in Opportunity Radar.")
+    if not recommended_improvements:
+        recommended_improvements.append("Keep Finance inputs updated with actual invoices and re-run Simulator after any price or cost change.")
+    sec_11 = "11. Recommended Improvements\n" + " ".join(recommended_improvements)
+
+    # 12. Next Steps
+    if not next_steps:
+        next_steps.append("Export the verified Blueprint PDF and confirm real-world quotes before committing capital.")
+    sec_12 = "12. Next Steps\n" + " ".join(f"{idx}. {step}." for idx, step in enumerate(next_steps, start=1))
+
+    # 13. Launch Readiness
+    modules_done = sum(
+        [
+            1 if snapshot.radar.done else 0,
+            1 if snapshot.finance.done else 0,
+            1 if snapshot.simulation.done and not snapshot.simulation.out_of_date else 0,
+            1 if snapshot.legal.done and snapshot.legal.rules_done > 0 else 0,
+            1 if snapshot.suppliers.done else 0,
+        ]
+    )
+    if modules_done == 5:
+        readiness = "Ready for final real-world quote & authority verification (5/5 modules saved)."
+    elif modules_done >= 3:
+        readiness = f"In progress ({modules_done}/5 core modules ready). Complete pending items before committing capital."
+    else:
+        readiness = f"Early stage ({modules_done}/5 core modules ready). Do not commit major capital yet."
+    sec_13 = f"13. Launch Readiness\n{readiness}"
+
+    sections = [
+        sec_1, sec_2, sec_3, sec_4, sec_5, sec_6, sec_7,
+        sec_8, sec_9, sec_10, sec_11, sec_12, sec_13,
+    ]
 
     return BlueprintExplanation(
         source="template_fallback",
         label=reason_label,
         model=None,
-        text=" ".join(parts),
+        text="\n\n".join(sections),
         rejection_reason=rejection_reason,
         generated_at=datetime.now(tz=timezone.utc).replace(microsecond=0).isoformat(),
     )
@@ -258,7 +418,7 @@ def generate_blueprint_explanation(
     if not cleaned_key or not cleaned_model:
         return build_template_explanation(
             snapshot,
-            reason_label="Template summary (AI unavailable — not configured)",
+            reason_label="Template summary · Executive summary (deterministic · AI enhancement optional)",
         )
 
     system_instruction = (
@@ -291,23 +451,25 @@ def generate_blueprint_explanation(
     except httpx.TimeoutException:
         return build_template_explanation(
             snapshot,
-            reason_label="Template summary (AI unavailable — timed out)",
+            reason_label="Template summary · Executive summary (deterministic · AI timed out; optional)",
         )
     except httpx.HTTPError:
         return build_template_explanation(
             snapshot,
-            reason_label="Template summary (AI unavailable — network error)",
+            reason_label="Template summary · Executive summary (deterministic · AI offline; optional)",
         )
 
     if resp.status_code == 429:
         return build_template_explanation(
             snapshot,
-            reason_label="Template summary (AI unavailable — quota limit)",
+            reason_label="Template summary · Executive summary (deterministic · AI quota limit reached; optional)",
         )
     if resp.status_code != 200:
         return build_template_explanation(
             snapshot,
-            reason_label=f"Template summary (AI unavailable — HTTP {resp.status_code})",
+            reason_label=(
+                f"Template summary · Executive summary (deterministic · AI HTTP {resp.status_code}; optional)"
+            ),
         )
 
     try:
@@ -320,13 +482,13 @@ def generate_blueprint_explanation(
     except (ValueError, KeyError, IndexError, TypeError):
         return build_template_explanation(
             snapshot,
-            reason_label="Template summary (AI unavailable — malformed response)",
+            reason_label="Template summary · Executive summary (deterministic · AI response unusable; optional)",
         )
 
     if not text:
         return build_template_explanation(
             snapshot,
-            reason_label="Template summary (AI unavailable — empty response)",
+            reason_label="Template summary · Executive summary (deterministic · AI returned empty; optional)",
         )
 
     allowed = collect_allowed_numbers(snapshot)
@@ -334,7 +496,7 @@ def generate_blueprint_explanation(
     if bad_numbers:
         return build_template_explanation(
             snapshot,
-            reason_label="Template summary (AI output rejected — unverified number)",
+            reason_label="Template summary · Executive summary (deterministic · AI output rejected)",
             rejection_reason=f"Rejected unverified numbers: {', '.join(bad_numbers[:6])}",
         )
 

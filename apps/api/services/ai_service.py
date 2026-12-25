@@ -49,7 +49,7 @@ from services.ai_prompts import (
 from services.blueprint_data import format_inr
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
-PROMPT_VERSION = "v2.0"
+PROMPT_VERSION = "v3.0-differentiated"
 _MAX_CACHE_ENTRIES = 256
 _NUMBER_TOKEN_RE = re.compile(r"(?<!\w)(?:[−-]?₹?\d[\d,]*(?:\.\d+)?)(?:%)?(?!\w)")
 _logger = logging.getLogger("fluxora.ai")
@@ -317,8 +317,29 @@ def build_template_insight(
 
     budget_val = ctx.get("budget_inr")
     budget_text = f" with a stated budget of {format_inr(budget_val)}" if isinstance(budget_val, (int, float)) else ""
+    duration_raw = ctx.get("business_duration_months")
+    duration_months = (
+        float(duration_raw) if isinstance(duration_raw, (int, float)) and not isinstance(duration_raw, bool) else None
+    )
+    is_mature_business = (
+        request.business_stage == "ongoing" and duration_months is not None and duration_months >= 24
+    )
 
     key_findings: list[str] = []
+    business_summary = f"Deterministic summary for {title} ({cat_label}, {city_label}){budget_text}."
+    current_situation = (
+        "AI enhancement is currently unavailable; deterministic workspace outputs remain intact."
+    )
+    opportunities = (
+        list(cat.ai_config.focus_areas) if cat else ["Review deterministic outputs before committing capital."]
+    )
+    risks = (
+        list(cat.ai_config.risk_themes) if cat else ["Validate local quotes before finalizing plans."]
+    )
+    recommended_actions: list[str] = []
+    expected_impact = "No profit or revenue impact is estimated without verified user assumptions."
+    next_steps: list[str] = []
+
     if request.target == "module_finance":
         cm = ctx.get("contributionMargin")
         profit = ctx.get("monthlyProfit")
@@ -329,6 +350,30 @@ def build_template_insight(
             key_findings.append(f"Estimated monthly profit/loss: {format_inr(profit)}.")
         if be is not None:
             key_findings.append(f"Break-even volume: {be} orders/month.")
+        business_summary = (
+            f"Unit-economics breakdown for {title} ({cat_label}, {city_label}){budget_text}."
+        )
+        current_situation = (
+            "Finance Planner deterministic calculations govern all rupee figures, margins, and break-even counts."
+        )
+        opportunities = [
+            "Audit landed unit cost, packaging, and return loss to widen contribution margin per order.",
+            "Compare monthly fixed costs against break-even volume before locking rent or staff commitments.",
+        ]
+        risks = [
+            "Thin contribution margin leaves minimal buffer if acquisition cost (CPC) or returns rise.",
+            "All Finance Planner figures reflect user-entered assumptions until backed by invoices.",
+        ]
+        recommended_actions = [
+            "Verify selling price, unit cost, and platform fee percentages against real vendor quotes.",
+            "Run Decision Simulator next to stress-test downside ranges around these unit economics.",
+        ]
+        expected_impact = "Unit margin improvements flow directly into lower break-even order volume."
+        next_steps = [
+            "Confirm landed cost lines in Finance Planner",
+            "Save baseline assumptions before running Simulator",
+            "Retry AI unit-economics commentary when available",
+        ]
     elif request.target == "module_simulator":
         for label, key in [("P10 downside", "p10Profit"), ("P50 likely", "p50Profit"), ("P90 upside", "p90Profit")]:
             if ctx.get(key) is not None:
@@ -336,12 +381,90 @@ def build_template_insight(
         prob = ctx.get("probProfitPositive")
         if isinstance(prob, (int, float)):
             key_findings.append(f"Simulated probability of profit: {round(float(prob) * 100)}%.")
+        top_driver = ctx.get("topDriver")
+        if top_driver:
+            key_findings.append(f"Largest variance driver (tornado): {top_driver}.")
+        if is_mature_business:
+            business_summary = (
+                f"Mature operating stress-test for {title} ({cat_label}, {city_label}): "
+                "evaluating expansion risk, margin resilience, and downside exposure."
+            )
+            current_situation = (
+                "Scenario ranges model variance against an established operating baseline — not startup launch setup."
+            )
+            opportunities = [
+                "Protect margin resilience across P10 downside scenarios before expanding capacity or headcount.",
+                "Test controlled price or cost-efficiency shifts to widen the P50-to-P10 safety cushion.",
+            ]
+            risks = [
+                "Over-expanding fixed capacity during peak demand magnifies downside losses in slow months.",
+                "Supplier input-cost swings remain a primary sensitivity for established operations.",
+            ]
+            recommended_actions = [
+                "Stress-test a demand-drop scenario alongside supplier cost increases before committing expansion capital.",
+                "Compare current operating plan against modified scenarios in the side-by-side table.",
+            ]
+            expected_impact = "Lower P10 downside exposure helps safeguard cash flow across slower quarters."
+            next_steps = [
+                "Review the top tornado variance driver",
+                "Test a downturn stress case for expansion planning",
+                "Save the resilient scenario to your Blueprint",
+            ]
+        else:
+            business_summary = (
+                f"Monte Carlo risk and scenario summary for {title} ({cat_label}, {city_label})."
+            )
+            current_situation = (
+                "Decision Simulator uses seeded triangular distributions inside the Web Worker; profits are never guaranteed."
+            )
+            opportunities = [
+                "Narrow uncertain input ranges using real local quotes before scaling ad spend.",
+                "Test pricing and demand adjustments side-by-side against the current baseline scenario.",
+            ]
+            risks = [
+                "Wide P10-to-P90 spread indicates high sensitivity to unverified assumptions.",
+                "Downside losses occur when volume falls below break-even or ad efficiency slips.",
+            ]
+            recommended_actions = [
+                "Prioritize validating the top tornado sensitivity driver shown in the chart.",
+                "Confirm the P10 downside stays inside your available cash buffer.",
+            ]
+            expected_impact = "Reducing uncertainty in the top driver tightens the range between worst-case and likely outcomes."
+            next_steps = [
+                "Adjust sliders to stress-test downside demand",
+                "Save your preferred scenario for the Blueprint",
+                "Retry AI scenario explanation when available",
+            ]
     elif request.target == "module_legal":
         total = ctx.get("rules_total")
         done = ctx.get("rules_done")
         if total is not None and done is not None:
             key_findings.append(f"Checklist progress: {done}/{total} rule(s) marked done.")
         key_findings.append("Legal information is guidance, not legal advice.")
+        business_summary = (
+            f"Regulatory applicability summary for {title} ({cat_label} in {city_label})."
+        )
+        current_situation = (
+            "Checklist items come strictly from deterministic applicability answers and verified official sources."
+        )
+        opportunities = [
+            "Answer all remaining Yes/No applicability conditions to narrow the checklist accurately.",
+            "Sequence foundational registrations early to avoid downstream municipal or banking delays.",
+        ]
+        risks = [
+            "Unanswered conditions may hide or defer mandatory category-specific registrations.",
+            "Requirements change by city and scale; always confirm directly with the relevant authority.",
+        ]
+        recommended_actions = [
+            "Open each official government link listed on pending items to verify current fee and filing steps.",
+            "Confirm final applicability with the relevant authority or qualified CA/lawyer.",
+        ]
+        expected_impact = "Completing verified applicability checks prevents missed filing steps prior to launch."
+        next_steps = [
+            "Answer remaining applicability questions",
+            "Tick completed registrations with dated records",
+            "Review official portal links directly",
+        ]
     elif request.target == "module_suppliers":
         shortlisted = ctx.get("shortlisted_count")
         total_sup = ctx.get("available_count")
@@ -350,24 +473,162 @@ def build_template_insight(
         if total_sup is not None:
             key_findings.append(f"Matching curated suppliers shown: {total_sup}.")
         key_findings.append("Curated from public sources. Not a quality guarantee.")
+        business_summary = (
+            f"Sourcing and vendor shortlist summary for {title} ({cat_label} in {city_label})."
+        )
+        current_situation = (
+            "Supplier directory lists public-source entries only; blank MOQ or pricing means 'Not listed', never zero."
+        )
+        opportunities = [
+            "Request written MOQ, unit price, GST invoice, and lead-time quotes from multiple shortlisted vendors.",
+            "Compare nearby MP city suppliers to balance freight cost against minimum order size.",
+        ]
+        risks = [
+            "Public listings do not verify product quality, reliability, or delivery timelines.",
+            "Single-supplier dependency raises stockout risk during seasonal demand spikes.",
+        ]
+        recommended_actions = [
+            "Shortlist at least two backup vendors before committing inventory capital.",
+            "Order physical samples before placing bulk purchase orders.",
+        ]
+        expected_impact = "Direct vendor quotes replace placeholder cost assumptions in Finance Planner."
+        next_steps = [
+            "Contact shortlisted suppliers via their listed source URLs",
+            "Log real MOQ and unit quotes back into Finance Planner",
+            "Verify GST billing and return terms in writing",
+        ]
     elif request.target == "module_radar":
         count = ctx.get("niche_count")
         if count is not None:
             key_findings.append(f"Evaluated niches in selected category: {count}.")
         key_findings.append("Unavailable signals are excluded from ranking rather than scored as 0.")
+        business_summary = (
+            f"Local Business Intelligence & Opportunity Radar summary for {cat_label} in {city_label}{budget_text}."
+        )
+        current_situation = (
+            "Radar scores combine available deterministic benchmark factors and live cached signals only."
+        )
+        opportunities = [
+            "Compare all 5 MP cities side-by-side to weigh budget headroom, setup cushion, and local competition.",
+            "Treat high-weight available signals as directional screening before local street-level checks.",
+        ]
+        risks = [
+            "Missing live demand or pricing signals reduce confidence; never treat unavailable signals as zero.",
+            "Relative city trends reflect search interest within a single category, not exact sales volume.",
+        ]
+        recommended_actions = [
+            "Check the five-city comparison grid and inspect provenance details for exact data coverage.",
+            "Validate top market assumptions with local customer interviews and competitor visits.",
+        ]
+        expected_impact = "Stronger city-category alignment reduces upfront capital risk before entering Finance."
+        next_steps = [
+            "Compare alternate MP cities inside Radar",
+            "Refresh live competition data if needed",
+            "Move the selected setup into Finance Planner",
+        ]
+    elif request.target == "module_blueprint":
+        business_summary = (
+            f"Cross-module executive readiness summary for {title} ({cat_label} in {city_label}){budget_text}."
+        )
+        current_situation = (
+            "Blueprint compiles strictly saved records across Radar, Finance, Simulator, Legal, and Suppliers."
+        )
+        opportunities = [
+            "Complete any missing module so your exported PDF presents a unified, auditable workspace.",
+            "Re-run Simulator whenever Finance inputs change so scenario results stay synchronized.",
+        ]
+        risks = [
+            "Incomplete modules or out-of-date simulations weaken launch-readiness decisions.",
+            "Assumptions remain estimates until backed by local quotes and customer tests.",
+        ]
+        recommended_actions = [
+            "Generate the full 13-section deterministic Blueprint summary from the Blueprint workspace.",
+            "Export PDF only after Finance and Simulator timestamps match.",
+        ]
+        expected_impact = "A complete synchronized Blueprint gives founders an honest record before investing."
+        next_steps = [
+            "Finish any module marked 'Not done yet'",
+            "Check stale-simulation warnings",
+            "Download the verified Blueprint PDF",
+        ]
+    elif request.target == "stage_idea":
+        business_summary = (
+            f"Idea-stage validation brief for {title} ({cat_label} in {city_label}){budget_text}."
+        )
+        current_situation = (
+            "At the Idea stage, prioritize cheap real-world validation experiments over large upfront spend."
+        )
+        opportunities = [
+            "Run a small pre-order, sample batch, or local interview test to confirm willingness to pay.",
+            "Compare budget fit across the 5 MP cities inside Local Business Intelligence.",
+        ]
+        risks = risks or ["Unvalidated customer demand and underestimated working-capital needs."]
+        recommended_actions = [
+            "Interview target customers about their current alternative and price comfort.",
+            "Draft conservative unit economics in Finance Planner before committing deposits.",
+        ]
+        expected_impact = "Early validation filters weak concepts before startup capital is locked."
+        next_steps = [
+            "Clarify target customer & core offering",
+            "Review Local Business Intelligence for your city",
+            "Build a conservative Finance Planner baseline",
+        ]
+    elif request.target == "stage_planning":
+        business_summary = (
+            f"Pre-launch planning summary for {title} ({cat_label} in {city_label}){budget_text}."
+        )
+        current_situation = (
+            "Focus shifts to launch sequencing: vendor quotes, required registrations, and break-even cushion."
+        )
+        opportunities = [
+            "Lock verified supplier quotes and lead times before signing lease or marketing commitments.",
+            "Stage legal registrations according to your confirmed launch timeline.",
+        ]
+        risks = risks or ["Launch delays from pending approvals or unconfirmed supplier lead times."]
+        recommended_actions = [
+            "Finalize the startup budget line items and keep a contingency buffer.",
+            "Check that Simulator P10 downside remains manageable during ramp-up.",
+        ]
+        expected_impact = "Disciplined pre-launch sequencing cuts surprise setup costs and opening delays."
+        next_steps = [
+            "Complete unanswered Legal applicability questions",
+            "Shortlist primary & backup suppliers",
+            "Confirm launch budget and break-even targets",
+        ]
+    elif request.target == "stage_ongoing":
+        business_summary = (
+            f"Ongoing operations summary for {title} ({cat_label} in {city_label})."
+        )
+        current_situation = (
+            "Review actual operating revenue, top cost lines, and margin leakage using your saved figures."
+        )
+        opportunities = [
+            "Lift repeat-customer share and protect gross margin mix on core sellers.",
+            "Audit top variable costs (materials, returns, commissions, wastage) against monthly revenue.",
+        ]
+        risks = risks or ["Rising operating expenses or return rates quietly compressing net cash flow."]
+        recommended_actions = [
+            "Replace assumptions in Finance Planner with last month's actual invoices.",
+            "Use Decision Simulator to test expansion or cost-reduction levers before changing operations.",
+        ]
+        expected_impact = "Tighter control of variable cost lines directly strengthens monthly net cash flow."
+        next_steps = [
+            "Reconcile top 3 monthly expense lines",
+            "Test a margin-protection scenario in Simulator",
+            "Export an updated Blueprint snapshot",
+        ]
 
     if not key_findings:
         key_findings.append(f"Deterministic workspace data remains available for {title}.")
 
     if missing:
         key_findings.append(f"Missing contextual fields to improve accuracy: {', '.join(missing)}.")
-
-    opportunities = (
-        list(cat.ai_config.focus_areas) if cat else ["Review deterministic numbers before committing capital."]
-    )
-    risks = (
-        list(cat.ai_config.risk_themes) if cat else ["Assumptions should be verified against real local quotes."]
-    )
+        if not recommended_actions:
+            recommended_actions = [f"Fill in missing fields: {', '.join(missing)}."]
+    if not recommended_actions:
+        recommended_actions = ["Review the module figures directly and retry AI explanation when ready."]
+    if not next_steps:
+        next_steps = ["Verify supplied inputs", "Check sourced vs assumed labels", "Click Retry to run Gemini again"]
 
     stage_details: dict[str, Any] | None = None
     if request.target == "stage_idea":
@@ -411,18 +672,14 @@ def build_template_insight(
         ).model_dump()
 
     structured = StructuredBusinessInsight(
-        business_summary=f"Deterministic fallback summary for {title} ({cat_label}, {city_label}){budget_text}.",
-        current_situation="AI explanation is currently unavailable; all deterministic calculations and saved data remain intact.",
+        business_summary=business_summary,
+        current_situation=current_situation,
         key_findings=key_findings,
         opportunities=opportunities,
         risks=risks,
-        recommended_actions=(
-            [f"Fill in missing fields: {', '.join(missing)}."]
-            if missing
-            else ["Review the module figures directly and retry AI explanation when ready."]
-        ),
-        expected_impact="No profit or revenue impact is estimated without verified user assumptions.",
-        next_steps=["Verify supplied inputs", "Check sourced vs assumed labels", "Click Retry to run Gemini again"],
+        recommended_actions=recommended_actions,
+        expected_impact=expected_impact,
+        next_steps=next_steps,
     )
 
     final_usage = usage or AIUsageMetrics(fallback_used=True)
