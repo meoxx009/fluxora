@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, FlaskConical, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, FlaskConical, Pencil, Plus, Search, Trash2 } from "lucide-react";
 
 import {
   BusinessCategoryCombobox,
@@ -50,6 +50,7 @@ import {
 } from "@/lib/business-selectors";
 import { cn } from "@/lib/utils";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useToast } from "@/hooks/use-toast";
 
 export interface IdeaSummary {
@@ -82,6 +83,19 @@ export function IdeasDashboard({
   const router = useRouter();
   const { toast } = useToast();
   const [ideas, setIdeas] = React.useState<IdeaSummary[]>(initialIdeas);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const debouncedSearch = useDebouncedValue(searchQuery, 300);
+  const filteredIdeas = React.useMemo(() => {
+    const q = debouncedSearch.trim().toLowerCase();
+    if (!q) return ideas;
+    return ideas.filter(
+      (idea) =>
+        idea.title.toLowerCase().includes(q) ||
+        idea.business_type.toLowerCase().includes(q) ||
+        idea.city.toLowerCase().includes(q) ||
+        (idea.business_stage ?? "idea").toLowerCase().includes(q),
+    );
+  }, [ideas, debouncedSearch]);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editTarget, setEditTarget] = React.useState<IdeaSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<IdeaSummary | null>(null);
@@ -403,77 +417,116 @@ export function IdeasDashboard({
           </CardFooter>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {ideas.map((idea) => {
-            const isSample = idea.selected_opportunity?.provenance === "sample";
-            const canonicalCategory = getCategoryById(idea.category_id);
-            const canonicalCity = getCityById(idea.city_id);
-            const isLegacyUnmapped = !canonicalCategory || !canonicalCity;
-            const rawStage = (idea.business_stage ?? "idea").toUpperCase();
-            const rawDuration =
-              idea.stage_profile && typeof idea.stage_profile.business_duration_months === "number"
-                ? formatDurationLabel(idea.stage_profile.business_duration_months)
-                : null;
-            return (
-              <Card key={idea.id} variant="interactive" className="flex h-full flex-col">
-                <CardHeader className="gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant="neutral" className="tracking-normal normal-case">
-                      {canonicalCity ? `${canonicalCity.name}, ${canonicalCity.state}` : idea.city}
-                    </Badge>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="powder" className="text-[10px] uppercase">
-                        {rawStage}
-                      </Badge>
-                      {isLegacyUnmapped && (
-                        <Badge variant="taupe" className="tracking-normal normal-case">
-                          Map category/city
+        <div className="flex flex-col gap-5">
+          {ideas.length >= 2 && (
+            <div className="relative max-w-md">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                aria-label="Search saved businesses"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search businesses by name, category, or city"
+                className="min-h-11 pl-9"
+                data-testid="ideas-search-input"
+              />
+            </div>
+          )}
+
+          {filteredIdeas.length === 0 ? (
+            <Card className="border-ice">
+              <CardHeader className="gap-1">
+                <CardTitle className="font-display text-lg">No matching businesses</CardTitle>
+                <CardDescription>
+                  Try clearing your search term to view all saved workspaces.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {filteredIdeas.map((idea) => {
+                const isSample = idea.selected_opportunity?.provenance === "sample";
+                const canonicalCategory = getCategoryById(idea.category_id);
+                const canonicalCity = getCityById(idea.city_id);
+                const isLegacyUnmapped = !canonicalCategory || !canonicalCity;
+                const rawStage = (idea.business_stage ?? "idea").toUpperCase();
+                const rawDuration =
+                  idea.stage_profile &&
+                  typeof idea.stage_profile.business_duration_months === "number"
+                    ? formatDurationLabel(idea.stage_profile.business_duration_months)
+                    : null;
+                return (
+                  <Card key={idea.id} variant="interactive" className="flex h-full flex-col">
+                    <CardHeader className="gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Badge variant="neutral" className="tracking-normal normal-case">
+                          {canonicalCity
+                            ? `${canonicalCity.name}, ${canonicalCity.state}`
+                            : idea.city}
                         </Badge>
-                      )}
-                      {isSample && <ProvenanceBadge provenance="sample" />}
-                    </div>
-                  </div>
-                  <CardTitle className="font-display text-xl">{idea.title}</CardTitle>
-                  <CardDescription>
-                    {canonicalCategory ? canonicalCategory.name : idea.business_type}
-                    {rawStage === "ONGOING" && rawDuration ? ` · Running ${rawDuration}` : ""}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="mt-auto pb-4">
-                  <p className="type-label text-ink-muted">Initial budget</p>
-                  <p className="type-numeric text-xl text-ink">
-                    ₹{INR_FORMATTER.format(idea.budget_inr)}
-                  </p>
-                </CardContent>
-                <CardFooter className="flex items-center justify-between gap-2 border-t border-ice pt-4">
-                  <Button asChild variant="primary" size="sm">
-                    <Link href={`/app/ideas/${idea.id}`}>
-                      Open
-                      <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                    </Link>
-                  </Button>
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Edit ${idea.title}`}
-                      onClick={() => openEditModal(idea)}
-                    >
-                      <Pencil className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Delete ${idea.title}`}
-                      onClick={() => setDeleteTarget(idea)}
-                    >
-                      <Trash2 className="size-4 text-danger" strokeWidth={1.5} aria-hidden="true" />
-                    </Button>
-                  </div>
-                </CardFooter>
-              </Card>
-            );
-          })}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="powder" className="text-[10px] uppercase">
+                            {rawStage}
+                          </Badge>
+                          {isLegacyUnmapped && (
+                            <Badge variant="taupe" className="tracking-normal normal-case">
+                              Map category/city
+                            </Badge>
+                          )}
+                          {isSample && <ProvenanceBadge provenance="sample" />}
+                        </div>
+                      </div>
+                      <CardTitle className="font-display text-xl">{idea.title}</CardTitle>
+                      <CardDescription>
+                        {canonicalCategory ? canonicalCategory.name : idea.business_type}
+                        {rawStage === "ONGOING" && rawDuration ? ` · Running ${rawDuration}` : ""}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="mt-auto pb-4">
+                      <p className="type-label text-ink-muted">Initial budget</p>
+                      <p className="type-numeric text-xl text-ink">
+                        ₹{INR_FORMATTER.format(idea.budget_inr)}
+                      </p>
+                    </CardContent>
+                    <CardFooter className="flex items-center justify-between gap-2 border-t border-ice pt-4">
+                      <Button asChild variant="primary" size="sm">
+                        <Link href={`/app/ideas/${idea.id}`}>
+                          Open
+                          <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                        </Link>
+                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Edit ${idea.title}`}
+                          onClick={() => openEditModal(idea)}
+                        >
+                          <Pencil className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete ${idea.title}`}
+                          onClick={() => setDeleteTarget(idea)}
+                        >
+                          <Trash2
+                            className="size-4 text-danger"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
+                        </Button>
+                      </div>
+                    </CardFooter>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

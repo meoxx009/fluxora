@@ -77,9 +77,19 @@ export function RadarWorkspace({
   const [result, setResult] = React.useState<RadarRunResponse | null>(initialResult);
   const [running, setRunning] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const abortRef = React.useRef<AbortController | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const handleRunRadar = async () => {
-    if (mode !== "app" || !ideaId) return;
+    if (mode !== "app" || !ideaId || running) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setRunning(true);
     setErrorMsg(null);
 
@@ -98,11 +108,13 @@ export function RadarWorkspace({
         method: "POST",
         accessToken: token,
         timeoutMs: 20000,
+        externalSignal: controller.signal,
         body: JSON.stringify({ idea_id: ideaId, category }),
       });
       setResult(data);
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.kind === "cancelled") return;
         if (err.kind === "rate_limited") {
           setErrorMsg(
             `Rate limit reached (6 runs/minute).${err.retryAfterSeconds ? ` Try again in ${err.retryAfterSeconds}s.` : " Please wait a moment."}`,
@@ -114,7 +126,10 @@ export function RadarWorkspace({
         setErrorMsg("Could not reach the Radar API. Verify the backend server is running.");
       }
     } finally {
-      setRunning(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setRunning(false);
+      }
     }
   };
 
