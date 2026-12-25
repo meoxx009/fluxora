@@ -1,4 +1,5 @@
 export { AppShell, type AppShellProps } from "./app-shell";
+export { CategoryFinancePanel } from "./category-finance-panel";
 export { ContextualAiPanel, type ContextualAiPanelProps } from "./contextual-ai-panel";
 export { WorkspaceOverview, ModulePlaceholderView } from "./workspace-views";
 export {

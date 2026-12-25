@@ -3,6 +3,7 @@
 import * as React from "react";
 import { AlertCircle, CheckCircle2, RotateCcw, Save } from "lucide-react";
 
+import { CategoryFinancePanel } from "@/components/app/category-finance-panel";
 import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import { FinanceProfitChart } from "@/components/charts/finance-profit-chart";
 import {
@@ -636,6 +637,8 @@ export function FinancePlanner({
           )}
         </aside>
       </div>
+
+      <CategoryFinancePanel />
 
       <ContextualAiPanel
         mode={mode}

@@ -68,6 +68,9 @@ Add a dependency only if it saves substantial time and is maintained. Record: na
 - `apps/api` (runtime, `requirements.txt`): `reportlab==5.2.0` (pure-Python PDF generation; bundled `NotoSans-Regular.ttf` & `NotoSans-Bold.ttf` SIL OFL in `apps/api/assets/fonts/` for crisp `₹` U+20B9 rendering across Windows and Linux CI).
 - `apps/api` (dev, `requirements-dev.txt`): `pypdf==7.4.2` (test-only PDF text extraction verifying saved values & `₹` symbol match).
 
+### Installed baseline (Phase 3 — Multi-Business Finance Charts)
+- `apps/web` (runtime): `recharts@^3.11.3` (already specified in stack table; powers Revenue vs Expenses, Cost Breakdown, Break-even Curve, 6-Month Run-Rate Projection, and Scenario Comparison charts).
+
 ## Rejected (for MVP)
 Streamlit (UI/perf limits) · microservices/queues/K8s (complexity) · GSAP + Framer together (bloat) ·
 Redux (overkill) · custom auth (risk) · live marketplace/payments (out of scope).

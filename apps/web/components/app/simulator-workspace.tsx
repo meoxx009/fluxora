@@ -5,7 +5,9 @@ import Link from "next/link";
 import { AlertCircle, Loader2, RotateCcw, Save, SlidersHorizontal, Trash2 } from "lucide-react";
 
 import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
+import { ScenarioComparisonChart } from "@/components/charts/multi-business-charts";
 import { SimulatorDistributionChart } from "@/components/charts/simulator-distribution-chart";
+import { buildScenarioComparisonData } from "@/lib/category-finance";
 import { SimulatorRangeBar } from "@/components/charts/simulator-range-bar";
 import { SimulatorTornadoChart } from "@/components/charts/simulator-tornado-chart";
 import {
@@ -853,6 +855,28 @@ export function SimulatorWorkspace({
           )}
         </div>
       </div>
+
+      {stats && (
+        <Card className="border-card-border bg-surface">
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="font-display text-lg text-ink">
+                Scenario Comparison (Worst / Expected / Best)
+              </CardTitle>
+              <ProvenanceBadge provenance="assumption" />
+            </div>
+            <CardDescription>
+              Recharts comparison of P10 downside, P50 expected, and P90 upside from your Web Worker
+              run.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ScenarioComparisonChart
+              data={buildScenarioComparisonData(stats.p10Profit, stats.p50Profit, stats.p90Profit)}
+            />
+          </CardContent>
+        </Card>
+      )}
 
       <ContextualAiPanel
         mode={mode}
