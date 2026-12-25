@@ -165,10 +165,16 @@ export function ValidationProgressChart({ data }: { data: ValidationProgressPoin
 export function HistoricalTrendChart({ data }: { data: SavedMonthlySnapshot[] }) {
   if (data.length < 2) {
     return (
-      <ChartEmpty
-        label="Historical trends require at least 2 saved monthly snapshots. FLUXORA never invents past performance."
-        heightClass="h-56"
-      />
+      <div className="flex h-56 flex-col items-start justify-center gap-1.5 rounded-lg border border-dashed border-ice bg-linen/45 px-5 text-left">
+        <p className="font-display text-sm font-semibold text-ink">No historical data yet</p>
+        <p className="text-xs leading-relaxed text-ink-muted">
+          Trends require at least 2 saved monthly snapshots. FLUXORA never invents past performance
+          or fills missing months with 0.
+        </p>
+        <p className="text-xs leading-relaxed text-ink-muted">
+          Save monthly revenue and expense snapshots over time to unlock this chart.
+        </p>
+      </div>
     );
   }
   return (

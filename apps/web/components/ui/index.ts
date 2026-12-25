@@ -52,3 +52,4 @@ export {
 } from "./toast";
 export { Toaster } from "./toaster";
 export { Skeleton } from "./skeleton";
+export { EmptyState, type EmptyStateProps } from "./empty-state";

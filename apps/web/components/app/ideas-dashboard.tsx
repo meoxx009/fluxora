@@ -26,6 +26,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
   Input,
   ProvenanceBadge,
 } from "@/components/ui";
@@ -410,38 +411,38 @@ export function IdeasDashboard({
       </div>
 
       {ideas.length === 0 ? (
-        <Card variant="warm" className="border-ice">
-          <CardHeader className="gap-2">
-            <CardTitle className="font-display text-2xl">No ideas saved yet</CardTitle>
-            <CardDescription>
-              Create your own business idea across 15 categories in Bhopal, Rewa, Sagar, Jabalpur,
-              or Indore — or start from a clearly labelled sample idea.
-            </CardDescription>
-          </CardHeader>
-          <CardFooter className="flex-wrap gap-3">
-            <Button
-              variant="primary"
-              onClick={() => {
-                resetCreateForm();
-                setCreateOpen(true);
-              }}
-            >
-              <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
-              Create your first idea
-            </Button>
-            {CANONICAL_SAMPLE_IDEAS.map((sample) => (
+        <EmptyState
+          data-testid="ideas-empty-state"
+          icon={<FlaskConical className="size-5" strokeWidth={1.5} />}
+          title="No businesses or saved ideas yet"
+          reason="Your workspace does not have any saved business records yet."
+          guidance="Create your own business across 15 categories in Bhopal, Rewa, Sagar, Jabalpur, or Indore — or start from a clearly labelled sample idea."
+          action={
+            <>
               <Button
-                key={sample.key}
-                variant="outline"
-                size="sm"
-                loading={seedingSample}
-                onClick={() => void handleSeedSample(sample)}
+                variant="primary"
+                onClick={() => {
+                  resetCreateForm();
+                  setCreateOpen(true);
+                }}
               >
-                Sample: {sample.title}
+                <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                Create your first idea
               </Button>
-            ))}
-          </CardFooter>
-        </Card>
+              {CANONICAL_SAMPLE_IDEAS.map((sample) => (
+                <Button
+                  key={sample.key}
+                  variant="outline"
+                  size="sm"
+                  loading={seedingSample}
+                  onClick={() => void handleSeedSample(sample)}
+                >
+                  Sample: {sample.title}
+                </Button>
+              ))}
+            </>
+          }
+        />
       ) : (
         <div className="flex flex-col gap-5">
           {ideas.length >= 2 && (
@@ -464,14 +465,23 @@ export function IdeasDashboard({
           )}
 
           {filteredIdeas.length === 0 ? (
-            <Card className="border-ice">
-              <CardHeader className="gap-1">
-                <CardTitle className="font-display text-lg">No matching businesses</CardTitle>
-                <CardDescription>
-                  Try clearing your search term to view all saved workspaces.
-                </CardDescription>
-              </CardHeader>
-            </Card>
+            <EmptyState
+              compact
+              icon={<Search className="size-4" strokeWidth={1.5} />}
+              title="No matching businesses"
+              reason="No saved businesses match your current search query."
+              guidance="Check spelling or clear the search filter to view all saved workspaces."
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSearchQuery("")}
+                >
+                  Clear search
+                </Button>
+              }
+            />
           ) : (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
               {filteredIdeas.map((idea) => {

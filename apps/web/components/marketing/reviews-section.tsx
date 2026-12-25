@@ -182,12 +182,11 @@ export function ReviewsSection() {
                 className="rounded-lg border border-dashed border-ice bg-surface px-4 py-3"
                 data-testid="reviews-empty-state"
               >
-                <p className="text-xs font-medium text-ink">
-                  No approved reviews yet.{" "}
-                  <span className="font-normal text-ink-muted">
-                    We never display fabricated testimonials — share your honest feedback once
-                    you&apos;ve explored FLUXORA.
-                  </span>
+                <p className="text-xs font-semibold text-ink">No approved reviews yet</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
+                  Reviews appear only after moderation — we never display fabricated testimonials.
+                  Use <strong className="font-medium text-ink">Leave a review</strong> to share your
+                  honest feedback.
                 </p>
               </div>
             ) : (

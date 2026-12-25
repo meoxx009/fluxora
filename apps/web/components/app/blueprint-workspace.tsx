@@ -20,6 +20,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
   Skeleton,
 } from "@/components/ui";
 import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
@@ -262,6 +263,29 @@ export function BlueprintWorkspace({ mode, data }: BlueprintWorkspaceProps) {
           </CardContent>
         </Card>
       )}
+
+      {!data.finance.done &&
+        !data.simulation.done &&
+        !data.radar.done &&
+        !data.legal.done &&
+        !data.suppliers.done && (
+          <EmptyState
+            data-testid="blueprint-empty-state"
+            icon={<Download className="size-5" strokeWidth={1.5} />}
+            title="No Blueprint available yet"
+            reason="None of the five planning modules have saved results for this business yet. FLUXORA builds Blueprints strictly from saved records — never guessed or placeholder metrics."
+            guidance="Save your numbers in Finance Planner first, then run Simulator, Radar, Legal, or Suppliers to build your exportable summary."
+            action={
+              <Button asChild size="sm">
+                <Link
+                  href={mode === "app" ? `/app/ideas/${data.idea.id}/finance` : "/demo/finance"}
+                >
+                  Open Finance Planner
+                </Link>
+              </Button>
+            }
+          />
+        )}
 
       {/* 1. Idea */}
       <Card>

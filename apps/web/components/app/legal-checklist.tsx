@@ -21,6 +21,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  EmptyState,
   Skeleton,
 } from "@/components/ui";
 import { CategoryComplianceGuide } from "@/components/app/category-compliance-guide";
@@ -399,39 +400,44 @@ export function LegalChecklist({
       </Card>
 
       {!hasAnyRulesInDb ? (
-        <Card data-testid="legal-empty-state">
-          <CardHeader className="gap-2">
-            <CardTitle className="font-display text-xl">
-              No verified legal rules imported yet
-            </CardTitle>
-            <CardDescription className="max-w-2xl">
-              <code>public.legal_rules</code> is currently empty. FLUXORA never invents legal rules
-              or official links. Once your team finishes verifying <code>data/legal_rules.csv</code>{" "}
-              (template at <code>data/legal_rules.template.csv</code>), run the validating import
-              script to populate this checklist.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <p className="type-small text-ink-muted">
+        <EmptyState
+          data-testid="legal-empty-state"
+          icon={<Info className="size-5" strokeWidth={1.5} />}
+          title="No verified legal requirements found"
+          reason={
+            <>
+              <code>public.legal_rules</code> currently has no imported records. FLUXORA never
+              invents legal requirements or official government links.
+            </>
+          }
+          guidance={
+            <>
               Your condition answers above are ready
-              {mode === "app" ? " and saved to this idea" : ""} — rules will sort into{" "}
-              <strong>Applies</strong> and <strong>May apply — answer these questions</strong>{" "}
-              automatically once imported.
-            </p>
-          </CardContent>
-        </Card>
+              {mode === "app" ? " and saved to this idea" : ""}. Import team-verified rules from{" "}
+              <code>data/legal_rules.csv</code> to populate applicable requirements automatically.
+            </>
+          }
+        />
       ) : !hasAnyFilteredRules ? (
-        <Card data-testid="legal-filtered-empty">
-          <CardHeader className="gap-2">
-            <CardTitle className="font-display text-xl">
-              No rules match {LEGAL_CATEGORY_LABELS[category]} · {selectedState}
-            </CardTitle>
-            <CardDescription>
-              Try switching the category or state filter above. Rules appear here only after being
-              imported from your team-verified CSV.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          data-testid="legal-filtered-empty"
+          icon={<HelpCircle className="size-5" strokeWidth={1.5} />}
+          title={`No legal requirements found for ${LEGAL_CATEGORY_LABELS[category]} · ${selectedState}`}
+          reason="No imported compliance rules match this category and state combination."
+          guidance="Switch to All India or choose another category/state filter above to review available rules."
+          action={
+            selectedState !== "All India" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedState("All India")}
+              >
+                Show All India rules
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="flex flex-col gap-6">
           <Card>

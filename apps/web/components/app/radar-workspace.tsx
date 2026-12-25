@@ -12,6 +12,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  EmptyState,
   ProvenanceBadge,
   Skeleton,
 } from "@/components/ui";
@@ -240,26 +241,37 @@ export function RadarWorkspace({
       </Card>
 
       {!result || result.niches.length === 0 ? (
-        <Card data-testid="radar-empty-state">
-          <CardHeader className="gap-2">
-            <CardTitle className="font-display text-xl">
-              {mode === "demo"
-                ? "No cached Radar results yet"
-                : "No curated niches available to score yet"}
-            </CardTitle>
-            <CardDescription className="max-w-2xl">
-              {result?.empty_reason ??
-                "apps/api/data/niches.json is currently empty. FLUXORA never invents niches, trends, or scores. Add team-curated niches (template at apps/api/data/niches.template.json) and validate with validate_niches.py."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="type-small text-ink-muted">
-              {mode === "demo"
-                ? "Guest /demo never triggers a paid or quota SerpApi call. Cached real results appear here once available."
-                : "If the Trends API key is missing, quota is exhausted, or a request times out, FLUXORA falls back to dated cache or marks Search interest unavailable."}
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          data-testid="radar-empty-state"
+          icon={<Radar className="size-5" strokeWidth={1.5} />}
+          title={
+            mode === "demo"
+              ? "No cached market signals yet"
+              : "No market signals available to score yet"
+          }
+          reason={
+            result?.empty_reason ??
+            "No curated niches or verified market signals are loaded yet. FLUXORA never invents demand scores or presents unavailable signals as 0."
+          }
+          guidance={
+            mode === "demo"
+              ? "Guest /demo never triggers paid or quota SerpApi requests. Cached real signals appear here once available."
+              : "Add curated niches to apps/api/data/niches.json, configure Trends credentials, or use the stage assessment panel above to explore without fabricated metrics."
+          }
+          action={
+            mode === "app" && ideaId ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={running}
+                onClick={() => void handleRunRadar()}
+              >
+                {running ? "Checking signals…" : "Retry market signals"}
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="flex flex-col gap-4">
           {!result.score_available && result.score_unavailable_reason && (

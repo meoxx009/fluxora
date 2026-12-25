@@ -3,7 +3,7 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { AlertCircle, Loader2, RotateCcw, Save, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Loader2, RotateCcw, Save, SlidersHorizontal, Trash2 } from "lucide-react";
 
 import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import { SimulatorDistributionChart } from "@/components/charts/simulator-distribution-chart";
@@ -24,6 +24,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  EmptyState,
   Input,
   ProvenanceBadge,
   Skeleton,
@@ -916,10 +917,24 @@ export function SimulatorWorkspace({
               </CardHeader>
               <CardContent>
                 {savedScenarios.length === 0 ? (
-                  <div className="flex items-start gap-2.5 rounded-lg border border-card-border bg-linen/60 p-4 text-sm text-ink-muted">
-                    <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                    <span>No saved scenarios yet. Enter a name and click Save scenario.</span>
-                  </div>
+                  <EmptyState
+                    compact
+                    data-testid="simulator-saved-empty"
+                    icon={<Save className="size-4" strokeWidth={1.5} />}
+                    title="No saved simulations yet"
+                    reason="No scenarios have been saved for this idea."
+                    guidance="Give your current configuration a name above and save it to compare or reload exact bounds and seeds later."
+                    action={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => document.getElementById("sim-scenario-name")?.focus()}
+                      >
+                        Name &amp; save scenario
+                      </Button>
+                    }
+                  />
                 ) : (
                   <ul className="divide-y divide-card-border">
                     {savedScenarios.map((item) => (

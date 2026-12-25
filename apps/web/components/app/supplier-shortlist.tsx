@@ -12,6 +12,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  EmptyState,
   Input,
   Skeleton,
 } from "@/components/ui";
@@ -516,29 +517,37 @@ export function SupplierShortlist({
       )}
 
       {suppliers.length === 0 ? (
-        <Card data-testid="supplier-empty-state">
-          <CardHeader className="gap-2">
-            <CardTitle className="font-display text-xl">
-              No curated suppliers imported yet
-            </CardTitle>
-            <CardDescription className="max-w-2xl">
-              <code>public.suppliers</code> is currently empty. FLUXORA never invents suppliers or
-              unverified listings. Once your team finishes curating <code>data/suppliers.csv</code>{" "}
-              (template at <code>data/suppliers.template.csv</code>
-              ), run the validating import script to populate this directory.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          data-testid="supplier-empty-state"
+          icon={<Bookmark className="size-5" strokeWidth={1.5} />}
+          title="No curated suppliers available yet"
+          reason={
+            <>
+              <code>public.suppliers</code> has no imported records. FLUXORA never invents suppliers
+              or unverified directory listings.
+            </>
+          }
+          guidance={
+            <>
+              Curate verified entries in <code>data/suppliers.csv</code> (template at{" "}
+              <code>data/suppliers.template.csv</code>) and run the validating importer to populate
+              this directory.
+            </>
+          }
+        />
       ) : filtered.length === 0 ? (
-        <Card data-testid="supplier-filtered-empty">
-          <CardHeader className="gap-2">
-            <CardTitle className="font-display text-xl">No suppliers match your filters</CardTitle>
-            <CardDescription>
-              Try clearing your search text, switching category/state/city, or resetting the MOQ
-              filter.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+        <EmptyState
+          data-testid="supplier-filtered-empty"
+          icon={<Search className="size-5" strokeWidth={1.5} />}
+          title="No suppliers match your filters"
+          reason="The active search term, category, state, city, or MOQ filter returned no directory entries."
+          guidance="Broaden or reset your filters to browse all imported suppliers."
+          action={
+            <Button type="button" variant="outline" size="sm" onClick={handleResetFilters}>
+              Reset filters
+            </Button>
+          }
+        />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
