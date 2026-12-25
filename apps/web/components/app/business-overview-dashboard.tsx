@@ -581,12 +581,12 @@ export function BusinessOverviewDashboard({
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="font-display text-lg">Category Focus & Risks</CardTitle>
+              <CardTitle className="font-display text-lg">Risks &amp; Opportunities</CardTitle>
               <CardDescription>{model.categoryHighlights.categoryName} context</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 text-xs">
               <div>
-                <p className="font-semibold text-ink">Focus areas</p>
+                <p className="font-semibold text-ink">Opportunities &amp; focus areas</p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-muted">
                   {model.categoryHighlights.focusAreas.slice(0, 3).map((item) => (
                     <li key={item}>{item}</li>
@@ -601,6 +601,69 @@ export function BusinessOverviewDashboard({
                   ))}
                 </ul>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="font-display text-lg">Selected Business Information</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                <div>
+                  <dt className="text-ink-muted">Category</dt>
+                  <dd className="font-medium text-ink">{model.header.categoryName}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-muted">City</dt>
+                  <dd className="font-medium text-ink">{model.header.cityLabel}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-muted">Stage</dt>
+                  <dd className="font-medium text-ink">{model.header.stageLabel}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-muted">Budget</dt>
+                  <dd className="type-numeric font-medium text-ink">
+                    {formatInr(model.header.budgetInr)}
+                  </dd>
+                </div>
+                {model.header.durationLabel && (
+                  <div className="col-span-2">
+                    <dt className="text-ink-muted">Operating duration</dt>
+                    <dd className="font-medium text-ink">{model.header.durationLabel}</dd>
+                  </div>
+                )}
+              </dl>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="font-display text-lg">Recent Activity</CardTitle>
+              <CardDescription>Only real saved workspace timestamps are shown.</CardDescription>
+            </CardHeader>
+            <CardContent className="text-xs">
+              {model.recentActivity.length === 0 ? (
+                <p className="text-ink-muted">No saved activity recorded yet.</p>
+              ) : (
+                <ul className="divide-y divide-ice">
+                  {model.recentActivity.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-start justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-ink">{item.label}</p>
+                        <p className="text-ink-muted">{item.detail}</p>
+                      </div>
+                      <span className="type-numeric shrink-0 text-[11px] text-ink-muted">
+                        {formatDateShort(item.timestamp)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </CardContent>
           </Card>
         </aside>

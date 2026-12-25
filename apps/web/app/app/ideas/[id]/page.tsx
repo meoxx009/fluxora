@@ -135,6 +135,7 @@ export default async function IdeaOverviewPage({ params }: { params: Promise<{ i
       categoryId: (idea.category_id as BusinessCategoryId | null) ?? null,
       cityId: (idea.city_id as MpCityId | null) ?? null,
       businessStage: (idea.business_stage as BusinessStageId | null) ?? "idea",
+      durationMonths: toOptNum(rawProfile.business_duration_months),
       isSample,
       updatedAt: idea.updated_at ?? null,
     },

@@ -44,8 +44,9 @@ describe("business-dashboard.ts — Stage-Aware Business Overview Engine", () =>
     const labels = model.kpis.map((k) => k.label.toLowerCase());
     expect(labels.some((l) => l.includes("initial budget"))).toBe(true);
     expect(labels.some((l) => l.includes("setup cost"))).toBe(true);
-    expect(labels.some((l) => l.includes("suitability"))).toBe(true);
+    expect(labels.some((l) => l.includes("opportunity status"))).toBe(true);
     expect(labels.some((l) => l.includes("validation"))).toBe(true);
+    expect(model.recentActivity).toHaveLength(1); // only idea.updatedAt exists
     expect(labels.some((l) => l.includes("historical"))).toBe(false);
     expect(labels.some((l) => l.includes("actual monthly revenue"))).toBe(false);
     expect(model.startupCostProvenance).toBe("assumption");

@@ -29,6 +29,7 @@ import {
   type ScenarioComparisonPoint,
 } from "./category-finance";
 import { calculateFinance, formatInr, type FinanceInputs, type FinanceOutputs } from "./finance";
+import { formatDurationLabel } from "./business-selectors";
 import { countMatchingSuppliers, type SupplierIndexEntry } from "./stage-radar";
 
 export type DashboardProvenance =
@@ -67,6 +68,7 @@ export interface DashboardIdeaSummary {
   categoryId?: BusinessCategoryId | null;
   cityId?: MpCityId | null;
   businessStage?: BusinessStageId | null;
+  durationMonths?: number | null;
   isSample?: boolean;
   updatedAt?: string | null;
 }
@@ -166,6 +168,13 @@ export interface CategoryFocusHighlights {
   offerings: string[];
 }
 
+export interface RecentActivityItem {
+  id: string;
+  label: string;
+  detail: string;
+  timestamp: string;
+}
+
 export interface BusinessDashboardModel {
   header: {
     id: string;
@@ -176,9 +185,11 @@ export interface BusinessDashboardModel {
     stage: BusinessStageId;
     stageLabel: "IDEA" | "PLANNING" | "ONGOING";
     budgetInr: number;
+    durationLabel: string | null;
     updatedAt: string | null;
     isSample: boolean;
   };
+  recentActivity: RecentActivityItem[];
   kpis: DashboardKpiCard[];
   budgetFit: "fits_budget" | "stretch" | "above_budget";
   startupCosts: StartupCostItem[];
@@ -864,11 +875,16 @@ export function buildBusinessDashboardModel(
         provenance: startupProvenance,
       },
       {
-        id: "budget_suitability",
-        label: "Budget Suitability",
-        value: budgetFitLabel(budgetFit),
-        sublabel: `${snapshot.idea.budgetInr - startup.total >= 0 ? "+" : ""}${formatInr(snapshot.idea.budgetInr - startup.total)} vs setup`,
-        provenance: startupProvenance,
+        id: "opportunity_status",
+        label: "Opportunity Status",
+        value:
+          snapshot.radar.hasRun && snapshot.radar.topScore != null
+            ? `${snapshot.radar.topScore}/100`
+            : snapshot.radar.hasRun
+              ? "Checked"
+              : "Not evaluated",
+        sublabel: `Budget fit: ${budgetFitLabel(budgetFit)}`,
+        provenance: snapshot.radar.hasRun ? "cached" : "unavailable",
       },
       {
         id: "validation_progress",
@@ -1044,6 +1060,41 @@ export function buildBusinessDashboardModel(
   const historicalSeries = [...(snapshot.ongoingActuals?.history ?? [])];
   const hasHistoricalTrend = historicalSeries.length >= 2;
 
+  const recentActivity: RecentActivityItem[] = [];
+  if (snapshot.simulation?.createdAt) {
+    recentActivity.push({
+      id: `sim-${snapshot.simulation.id}`,
+      label: "Simulation saved",
+      detail: `Scenario "${snapshot.simulation.name}"`,
+      timestamp: snapshot.simulation.createdAt,
+    });
+  }
+  if (snapshot.financeUpdatedAt) {
+    recentActivity.push({
+      id: "finance-updated",
+      label: "Finance inputs saved",
+      detail: "Unit economics & startup breakdown updated",
+      timestamp: snapshot.financeUpdatedAt,
+    });
+  }
+  if (snapshot.radar.createdAt) {
+    recentActivity.push({
+      id: "radar-run",
+      label: "Opportunity Radar run",
+      detail: `${snapshot.radar.nicheCount} curated niche(s) evaluated`,
+      timestamp: snapshot.radar.createdAt,
+    });
+  }
+  if (snapshot.idea.updatedAt) {
+    recentActivity.push({
+      id: "idea-updated",
+      label: "Business profile updated",
+      detail: `${stage.toUpperCase()} stage workspace`,
+      timestamp: snapshot.idea.updatedAt,
+    });
+  }
+  recentActivity.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
   return {
     header: {
       id: snapshot.idea.id,
@@ -1054,9 +1105,11 @@ export function buildBusinessDashboardModel(
       stage,
       stageLabel: stage.toUpperCase() as "IDEA" | "PLANNING" | "ONGOING",
       budgetInr: snapshot.idea.budgetInr,
+      durationLabel: formatDurationLabel(snapshot.idea.durationMonths),
       updatedAt: snapshot.idea.updatedAt ?? snapshot.financeUpdatedAt ?? null,
       isSample: Boolean(snapshot.idea.isSample),
     },
+    recentActivity,
     kpis,
     budgetFit,
     startupCosts: startup.items,
