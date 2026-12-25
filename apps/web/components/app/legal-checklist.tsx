@@ -22,6 +22,7 @@ import {
   CardTitle,
   Skeleton,
 } from "@/components/ui";
+import { CategoryComplianceGuide } from "@/components/app/category-compliance-guide";
 import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import {
   CONDITION_LABEL_BY_KEY,
@@ -538,6 +539,8 @@ export function LegalChecklist({
           )}
         </div>
       )}
+
+      <CategoryComplianceGuide />
 
       <ContextualAiPanel
         mode={mode}

@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 
+import { BUSINESS_CATEGORIES } from "./business-foundation";
 import {
+  CATEGORY_COMPLIANCE_GUIDES,
   LEGAL_CONDITION_KEYS,
   LEGAL_DISCLAIMER,
   computeLegalProgress,
   evaluateRuleApplicability,
+  formatRuleStatusLabel,
   getAvailableStates,
   groupLegalRules,
   inferLegalCategory,
   inferStateOption,
+  isSourceOutdated,
   parseAppliesIf,
   sanitizeConditionAnswers,
   type LegalRuleRow,
@@ -176,5 +180,31 @@ describe("legal.ts", () => {
       percent: 50,
     });
     expect(computeLegalProgress([], {})).toEqual({ done: 0, total: 0, percent: 0 });
+  });
+
+  it("covers all 15 business categories with official https links and valid dates", () => {
+    for (const cat of BUSINESS_CATEGORIES) {
+      const items = CATEGORY_COMPLIANCE_GUIDES[cat.id];
+      expect(items && items.length > 0).toBe(true);
+      for (const item of items ?? []) {
+        expect(item.officialUrl.startsWith("https://")).toBe(true);
+        expect(item.lastVerified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(item.whatRequired.length).toBeGreaterThan(5);
+        expect(item.whyRequired.length).toBeGreaterThan(5);
+        expect(item.whenApplies.length).toBeGreaterThan(5);
+        expect(item.documentsNeeded.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("formats honest plain-English statuses and detects outdated sources", () => {
+    expect(formatRuleStatusLabel("Required")).toBe("Official source checked");
+    expect(formatRuleStatusLabel("Conditional")).toBe("Conditional — depends on your business");
+    expect(formatRuleStatusLabel("Needs Confirmation")).toBe("Needs confirmation");
+    expect(formatRuleStatusLabel("Not Applicable")).toBe("Not applicable for current answers");
+
+    expect(isSourceOutdated("2026-12-25", new Date("2026-12-25T00:00:00Z"))).toBe(false);
+    expect(isSourceOutdated("2024-01-01", new Date("2026-12-25T00:00:00Z"))).toBe(true);
+    expect(isSourceOutdated("not-a-date")).toBe(true);
   });
 });
