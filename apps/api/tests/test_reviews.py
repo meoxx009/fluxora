@@ -188,3 +188,51 @@ def test_moderation_requires_admin_email_and_fails_closed(monkeypatch: pytest.Mo
         )
         assert admin_ok.status_code == 200
         assert admin_ok.json()["status"] == "approved"
+
+
+def test_public_get_returns_approved_aggregate_summary_without_email(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from core.cache import approved_reviews_cache
+
+    approved_reviews_cache.clear()
+    seen_selects: list[str | None] = []
+    orig_client = reviews_router_mod.httpx.Client
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen_selects.append(req.url.params.get("select"))
+        return httpx.Response(
+            200,
+            headers={"content-range": "0-1/2"},
+            json=[
+                {
+                    "id": "00000000-0000-0000-0000-000000000010",
+                    "full_name": "Asha Verma",
+                    "rating": 5,
+                    "review_text": "Honest deterministic projections.",
+                    "created_at": "2026-12-25T10:00:00Z",
+                },
+                {
+                    "id": "00000000-0000-0000-0000-000000000011",
+                    "full_name": "Rohan Jain",
+                    "rating": 4,
+                    "review_text": "Clear break-even calculation before spending.",
+                    "created_at": "2026-12-24T10:00:00Z",
+                },
+            ],
+        )
+
+    monkeypatch.setattr(
+        reviews_router_mod.httpx,
+        "Client",
+        lambda *_a, **_k: orig_client(transport=httpx.MockTransport(handler)),
+    )
+    with TestClient(create_app(_settings(), enforce_config=False)) as client:
+        res = client.get("/api/v1/reviews?limit=6&offset=0")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total_approved"] == 2
+    assert body["average_rating"] == 4.5
+    assert "email" not in res.text
+    for sel in seen_selects:
+        assert sel is None or "email" not in sel

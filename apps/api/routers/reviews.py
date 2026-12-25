@@ -103,7 +103,7 @@ def list_approved_reviews(
                 f"{base}/rest/v1/approved_reviews"
                 f"?select=id,full_name,rating,review_text,created_at"
                 f"&order=created_at.desc,id.desc&limit={limit + 1}&offset={offset}",
-                headers=_svc_headers(svc),
+                headers=_svc_headers(svc, prefer="count=exact"),
             )
     except httpx.HTTPError as exc:
         raise HTTPException(
@@ -116,6 +116,8 @@ def list_approved_reviews(
         return ReviewListResponse(
             items=[],
             total_returned=0,
+            total_approved=0,
+            average_rating=None,
             limit=limit,
             offset=offset,
             has_more=False,
@@ -136,9 +138,25 @@ def list_approved_reviews(
         for row in page_rows
         if isinstance(row, dict)
     ]
+
+    total_approved: int | None = None
+    content_range = resp.headers.get("content-range", "")
+    if "/" in content_range:
+        total_part = content_range.rsplit("/", 1)[1].strip()
+        if total_part.isdigit():
+            total_approved = max(int(total_part), offset + len(items))
+    if total_approved is None and offset == 0 and not has_more:
+        total_approved = len(items)
+
+    average_rating: float | None = None
+    if items and offset == 0 and not has_more:
+        average_rating = round(sum(item.rating for item in items) / len(items), 1)
+
     payload = ReviewListResponse(
         items=items,
         total_returned=len(items),
+        total_approved=total_approved,
+        average_rating=average_rating,
         limit=limit,
         offset=offset,
         has_more=has_more,
@@ -231,7 +249,7 @@ def submit_review(
     return ReviewSubmissionResponse(
         id=str(created["id"]),
         status="pending",
-        message="Thank you. Your review was received and will appear after moderation approval.",
+        message="Thank you for sharing your experience. Your review has been submitted for moderation.",
     )
 
 

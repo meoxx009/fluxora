@@ -10,6 +10,25 @@ export interface PublicReview {
   created_at: string;
 }
 
+export interface PublicReviewsPage {
+  items: PublicReview[];
+  total_returned: number;
+  total_approved: number | null;
+  average_rating: number | null;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+  next_offset: number | null;
+}
+
+export interface ReviewSummary {
+  totalApproved: number;
+  averageRating: number | null;
+}
+
+export const REVIEW_SUBMITTED_MESSAGE =
+  "Thank you for sharing your experience. Your review has been submitted for moderation.";
+
 export interface ReviewSubmissionPayload {
   full_name: string;
   email: string;
@@ -74,13 +93,77 @@ export function formatReviewDate(isoDate: string): string {
   }).format(new Date(parsed));
 }
 
+export function computeReviewSummary(
+  items: readonly PublicReview[],
+  totalApproved?: number | null,
+  averageRating?: number | null,
+): ReviewSummary {
+  const safeCount =
+    typeof totalApproved === "number" && Number.isFinite(totalApproved) && totalApproved >= 0
+      ? Math.max(totalApproved, items.length)
+      : items.length;
+
+  if (typeof averageRating === "number" && Number.isFinite(averageRating) && averageRating > 0) {
+    return {
+      totalApproved: safeCount,
+      averageRating: Math.round(averageRating * 10) / 10,
+    };
+  }
+
+  if (items.length === 0) {
+    return { totalApproved: safeCount, averageRating: null };
+  }
+
+  const sum = items.reduce((acc, item) => acc + item.rating, 0);
+  return {
+    totalApproved: safeCount,
+    averageRating: Math.round((sum / items.length) * 10) / 10,
+  };
+}
+
+export function mergeUniqueReviews(
+  existing: readonly PublicReview[],
+  incoming: readonly PublicReview[],
+): PublicReview[] {
+  const seen = new Set(existing.map((r) => r.id));
+  const merged = [...existing];
+  for (const item of incoming) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+export async function fetchApprovedReviewsPage(opts?: {
+  limit?: number;
+  offset?: number;
+  signal?: AbortSignal;
+}): Promise<PublicReviewsPage> {
+  const limit = opts?.limit ?? 6;
+  const offset = opts?.offset ?? 0;
+  const data = await apiRequest<Partial<PublicReviewsPage>>(
+    `/api/v1/reviews?limit=${limit}&offset=${offset}`,
+    { method: "GET", timeoutMs: 8000, retries: 1, externalSignal: opts?.signal },
+  );
+  const items = Array.isArray(data.items) ? data.items : [];
+  return {
+    items,
+    total_returned: typeof data.total_returned === "number" ? data.total_returned : items.length,
+    total_approved: typeof data.total_approved === "number" ? data.total_approved : null,
+    average_rating: typeof data.average_rating === "number" ? data.average_rating : null,
+    limit: typeof data.limit === "number" ? data.limit : limit,
+    offset: typeof data.offset === "number" ? data.offset : offset,
+    has_more: Boolean(data.has_more),
+    next_offset: typeof data.next_offset === "number" ? data.next_offset : null,
+  };
+}
+
 export async function fetchApprovedReviews(limit = 12): Promise<PublicReview[]> {
   try {
-    const data = await apiRequest<{ items?: PublicReview[] }>(
-      `/api/v1/reviews?limit=${limit}&offset=0`,
-      { method: "GET", timeoutMs: 8000, retries: 1 },
-    );
-    return Array.isArray(data.items) ? data.items : [];
+    const page = await fetchApprovedReviewsPage({ limit, offset: 0 });
+    return page.items;
   } catch {
     return [];
   }

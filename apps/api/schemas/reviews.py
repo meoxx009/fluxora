@@ -22,6 +22,8 @@ class PublicReview(BaseModel):
 class ReviewListResponse(BaseModel):
     items: list[PublicReview] = Field(default_factory=list)
     total_returned: int = 0
+    total_approved: int | None = None
+    average_rating: float | None = None
     limit: int
     offset: int
     has_more: bool = False

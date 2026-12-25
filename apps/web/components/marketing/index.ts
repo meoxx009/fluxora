@@ -6,6 +6,7 @@ export { HowItWorksSection } from "./how-it-works-section";
 export { HonestyStrip } from "./honesty-strip";
 export { DecisionPhilosophySection } from "./decision-philosophy-section";
 export { ReviewsSection } from "./reviews-section";
+export { FloatingReviewsWidget, ReviewsWidgetProvider } from "./floating-reviews-widget";
 export { FaqSection } from "./faq-section";
 export { FinalCtaSection } from "./final-cta-section";
 export { Footer } from "./footer";
