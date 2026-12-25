@@ -29,7 +29,13 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { useSimulation } from "@/hooks/use-simulation";
-import { formatInr, formatProbabilityPct, type FinanceInputs } from "@/lib/finance";
+import {
+  calculateFinance,
+  formatInr,
+  formatProbabilityPct,
+  type FinanceInputs,
+} from "@/lib/finance";
+import { getCategoryById } from "@/lib/business-foundation";
 import { formatOrderCount } from "@/lib/finance-form";
 import {
   DEFAULT_SIMULATION_RUNS,
@@ -38,6 +44,7 @@ import {
   type ScenarioOverrides,
 } from "@/lib/simulator";
 import {
+  TORNADO_LABELS,
   ZERO_SCENARIO_OVERRIDES,
   boundsStateToDraft,
   buildMatchedBounds,
@@ -83,9 +90,27 @@ function ScenarioSlider({
         <label htmlFor={id} className="type-small font-medium text-ink">
           {label}
         </label>
-        <span className="type-numeric rounded-full border border-card-border bg-linen px-2.5 py-0.5 text-xs text-ink">
-          {displayValue}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <input
+            type="number"
+            aria-label={`${label} percentage`}
+            min={minPct}
+            max={maxPct}
+            step={stepPct}
+            value={valuePct}
+            onChange={(e) => {
+              const raw = Number(e.target.value);
+              if (Number.isFinite(raw)) {
+                const clamped = Math.min(maxPct, Math.max(minPct, raw));
+                onChange(clamped / 100);
+              }
+            }}
+            className="type-numeric min-h-8 w-16 rounded-md border border-ice bg-surface px-2 py-0.5 text-right text-xs text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          />
+          <span className="type-numeric min-w-12 rounded-full border border-card-border bg-linen px-2 py-0.5 text-center text-xs text-ink">
+            {displayValue}
+          </span>
+        </div>
       </div>
       <div className="flex min-h-11 items-center">
         <input
@@ -167,6 +192,20 @@ export function SimulatorWorkspace({
   } = useSimulation(simInputs, seed, SLIDER_DEBOUNCE_MS);
 
   const errorFields = React.useMemo(() => new Set(workerError?.fields ?? []), [workerError]);
+  const categoryName = getCategoryById(categoryId)?.name ?? null;
+  const baselineFinance = React.useMemo(() => {
+    if (!financeInputs) return null;
+    const res = calculateFinance(financeInputs);
+    return res.ok ? res.value : null;
+  }, [financeInputs]);
+  const hasScenarioEdits =
+    overrides.priceChangePct !== 0 ||
+    overrides.adBudgetChangePct !== 0 ||
+    overrides.costChangePct !== 0 ||
+    overrides.demandDropPct !== 0;
+  const topDriver = stats && stats.tornado.length > 0 ? stats.tornado[0] : null;
+  const deltaVsCurrent =
+    baselineFinance && stats ? stats.p50Profit - baselineFinance.monthlyProfit : null;
 
   function handleResetScenario() {
     setOverrides({ ...ZERO_SCENARIO_OVERRIDES });
@@ -342,23 +381,39 @@ export function SimulatorWorkspace({
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="powder">Hero module</Badge>
+            {categoryName && (
+              <Badge variant="neutral" className="tracking-normal normal-case">
+                {categoryName}
+              </Badge>
+            )}
             <ProvenanceBadge provenance="assumption" />
           </div>
           <h1 className="type-h1 text-ink">Decision Simulator</h1>
           <p className="type-body max-w-2xl text-ink-muted">
-            Adjust what-if scenarios and uncertainty bounds to see Worst*, Likely, and Best* monthly
-            profit ranges. Baseline price P0 ({formatInr(financeInputs.sellingPriceP)}) stays locked
-            from Finance Planner.
+            Test simple changes to price, demand, costs, and marketing budget to compare your
+            current plan against a modified plan.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" size="md" onClick={handleResetScenario}>
             <RotateCcw className="size-4" strokeWidth={1.5} aria-hidden="true" />
-            Reset scenario
+            Reset
           </Button>
-          <Button type="button" variant="secondary" size="md" onClick={handleMatchFinance}>
-            Match Finance (min=mode=max)
+          <Button
+            type="button"
+            variant="secondary"
+            size="md"
+            onClick={() => {
+              document
+                .getElementById("sim-compare-card")
+                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }}
+          >
+            Compare
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={handleMatchFinance}>
+            Match Finance
           </Button>
         </div>
       </div>
@@ -406,13 +461,13 @@ export function SimulatorWorkspace({
             <CardContent className="flex flex-col gap-5">
               <ScenarioSlider
                 id="sim-price-slider"
-                label="Price change"
+                label="Change Selling Price"
                 valuePct={Math.round(overrides.priceChangePct * 100)}
                 minPct={-30}
                 maxPct={40}
                 stepPct={1}
                 displayValue={formatSignedPct(overrides.priceChangePct)}
-                helperText={`Baseline P0: ${formatInr(financeInputs.sellingPriceP)} (read-only)`}
+                helperText={`Current price: ${formatInr(financeInputs.sellingPriceP)}`}
                 onChange={(v) => {
                   setOverrides((prev) => ({ ...prev, priceChangePct: v }));
                   setSaveState("idle");
@@ -420,13 +475,13 @@ export function SimulatorWorkspace({
               />
               <ScenarioSlider
                 id="sim-ad-slider"
-                label="Ad budget change"
+                label="Change Marketing Budget"
                 valuePct={Math.round(overrides.adBudgetChangePct * 100)}
                 minPct={-100}
                 maxPct={100}
                 stepPct={5}
                 displayValue={formatSignedPct(overrides.adBudgetChangePct)}
-                helperText={`Baseline A: ${formatInr(financeInputs.adSpendA)} / month (−100% = no paid ads)`}
+                helperText={`Current ad spend: ${formatInr(financeInputs.adSpendA)} / month (−100% = no paid ads)`}
                 onChange={(v) => {
                   setOverrides((prev) => ({ ...prev, adBudgetChangePct: v }));
                   setSaveState("idle");
@@ -434,13 +489,13 @@ export function SimulatorWorkspace({
               />
               <ScenarioSlider
                 id="sim-cost-slider"
-                label="Unit cost change"
+                label="Change Operating Costs"
                 valuePct={Math.round(overrides.costChangePct * 100)}
                 minPct={-30}
                 maxPct={30}
                 stepPct={1}
                 displayValue={formatSignedPct(overrides.costChangePct)}
-                helperText={`Baseline C: ${formatInr(financeInputs.unitCostC)} / unit`}
+                helperText={`Current unit cost: ${formatInr(financeInputs.unitCostC)} / unit`}
                 onChange={(v) => {
                   setOverrides((prev) => ({ ...prev, costChangePct: v }));
                   setSaveState("idle");
@@ -448,13 +503,13 @@ export function SimulatorWorkspace({
               />
               <ScenarioSlider
                 id="sim-demand-drop-slider"
-                label="Demand drop"
-                valuePct={Math.round(overrides.demandDropPct * 100)}
-                minPct={0}
-                maxPct={60}
+                label="Change Monthly Demand"
+                valuePct={-Math.round(overrides.demandDropPct * 100)}
+                minPct={-60}
+                maxPct={0}
                 stepPct={1}
                 displayValue={formatSignedPct(-overrides.demandDropPct)}
-                helperText="Multiplies base orders0 by (1 − drop)."
+                helperText="Lower demand multiplies expected orders by (1 − drop)."
                 onChange={(v) => {
                   setOverrides((prev) => ({ ...prev, demandDropPct: Math.abs(v) }));
                   setSaveState("idle");
@@ -728,56 +783,106 @@ export function SimulatorWorkspace({
               </CardHeader>
 
               <CardContent className="flex flex-col gap-6 pt-5">
-                {/* Headline KPI row */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {/* Three clear result cards: Worst / Expected / Best */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-lg border border-card-border bg-linen/70 p-3.5">
+                    <p className="type-label text-ink-muted">Worst-case estimate (P10)</p>
+                    <p className="type-numeric mt-1 text-xl font-bold text-ink">
+                      {formatInr(stats.p10Profit)}
+                    </p>
+                    <p className="text-[11px] text-ink-muted">Downside 10th percentile</p>
+                  </div>
                   <div
                     className={cn(
-                      "rounded-lg border p-4",
+                      "rounded-lg border p-3.5",
                       stats.p50Profit < 0
                         ? "border-danger bg-danger/10"
                         : "border-powder bg-powder/30",
                     )}
                   >
-                    <p className="type-label text-ink">
-                      {stats.p50Profit < 0
-                        ? "Likely monthly loss (P50)"
-                        : "Likely monthly profit (P50)"}
-                    </p>
+                    <p className="type-label text-ink">Expected outcome (P50)</p>
                     <p
                       data-testid="sim-headline-p50"
-                      className="type-numeric mt-1 text-3xl text-ink"
+                      className="type-numeric mt-1 text-2xl font-bold text-ink"
                     >
                       {formatInr(stats.p50Profit)}
                     </p>
+                    <p className="text-[11px] text-ink-muted">
+                      {stats.p50Profit < 0 ? "Likely monthly loss" : "Likely monthly profit"}
+                    </p>
                   </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-lg border border-card-border bg-linen/70 p-3">
-                      <p className="type-label text-ink-muted">Chance of profit</p>
-                      <p
-                        data-testid="sim-prob-profit"
-                        className="type-numeric mt-1 text-2xl text-ink"
-                      >
-                        {formatProbabilityPct(stats.probProfitPositive)}
-                      </p>
-                      <p className="text-xs text-ink-muted">Runs &gt; ₹0</p>
-                    </div>
-                    <div className="rounded-lg border border-card-border bg-linen/70 p-3">
-                      <p className="type-label text-ink-muted">Break-even orders</p>
-                      <p
-                        data-testid="sim-breakeven"
-                        className="type-numeric mt-1 text-2xl text-ink"
-                      >
-                        {stats.breakEvenOrders === null
-                          ? "Hidden"
-                          : formatOrderCount(stats.breakEvenOrders)}
-                      </p>
-                      <p className="text-xs text-ink-muted">
-                        {stats.breakEvenOrders === null ? "Not viable" : "At mode return rate"}
-                      </p>
-                    </div>
+                  <div className="rounded-lg border border-card-border bg-linen/70 p-3.5">
+                    <p className="type-label text-ink-muted">Best-case estimate (P90)</p>
+                    <p className="type-numeric mt-1 text-xl font-bold text-ink">
+                      {formatInr(stats.p90Profit)}
+                    </p>
+                    <p className="text-[11px] text-ink-muted">Upside 90th percentile</p>
                   </div>
                 </div>
+
+                {/* Probability, break-even, and top assumption driver */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-lg border border-card-border bg-surface p-3">
+                    <p className="type-label text-ink-muted">Probability of profit</p>
+                    <p
+                      data-testid="sim-prob-profit"
+                      className="type-numeric mt-1 text-2xl text-ink"
+                    >
+                      {formatProbabilityPct(stats.probProfitPositive)}
+                    </p>
+                    <p className="text-xs text-ink-muted">Runs finishing above ₹0</p>
+                  </div>
+                  <div className="rounded-lg border border-card-border bg-surface p-3">
+                    <p className="type-label text-ink-muted">Break-even orders</p>
+                    <p data-testid="sim-breakeven" className="type-numeric mt-1 text-2xl text-ink">
+                      {stats.breakEvenOrders === null
+                        ? "Not viable"
+                        : formatOrderCount(stats.breakEvenOrders)}
+                    </p>
+                    <p className="text-xs text-ink-muted">Orders needed each month</p>
+                  </div>
+                  <div className="rounded-lg border border-card-border bg-surface p-3">
+                    <p className="type-label text-ink-muted">Biggest driver</p>
+                    <p className="mt-1 text-sm font-semibold text-ink">
+                      {topDriver ? TORNADO_LABELS[topDriver.input] : "Balanced"}
+                    </p>
+                    <p className="text-xs text-ink-muted">Affects monthly profit most</p>
+                  </div>
+                </div>
+
+                {/* Simple scenario comparison: Current Plan vs Modified Plan */}
+                {baselineFinance && (
+                  <div
+                    id="sim-compare-card"
+                    className="grid grid-cols-1 gap-3 rounded-lg border border-ice bg-linen/50 p-4 sm:grid-cols-3"
+                  >
+                    <div>
+                      <p className="type-label text-ink-muted">Current Plan</p>
+                      <p className="type-numeric mt-0.5 text-lg font-semibold text-ink">
+                        {formatInr(baselineFinance.monthlyProfit)}
+                      </p>
+                      <p className="text-[11px] text-ink-muted">Saved Finance baseline</p>
+                    </div>
+                    <div>
+                      <p className="type-label text-ink-muted">Modified Plan (P50)</p>
+                      <p className="type-numeric mt-0.5 text-lg font-semibold text-ink">
+                        {formatInr(stats.p50Profit)}
+                      </p>
+                      <p className="text-[11px] text-ink-muted">
+                        {hasScenarioEdits ? "With your slider changes" : "No slider edits yet"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="type-label text-ink-muted">Difference</p>
+                      <p className="type-numeric mt-0.5 text-lg font-semibold text-ink">
+                        {deltaVsCurrent !== null
+                          ? `${deltaVsCurrent >= 0 ? "+" : ""}${formatInr(deltaVsCurrent)} / mo`
+                          : "—"}
+                      </p>
+                      <p className="text-[11px] text-ink-muted">Modified minus current</p>
+                    </div>
+                  </div>
+                )}
 
                 <SimulatorRangeBar
                   p10Profit={stats.p10Profit}
@@ -907,6 +1012,9 @@ export function SimulatorWorkspace({
           p90Profit: stats?.p90Profit ?? null,
           probProfitPositive: stats?.probProfitPositive ?? null,
           runs: stats?.runs ?? DEFAULT_SIMULATION_RUNS,
+          baselineMonthlyProfitInr: baselineFinance?.monthlyProfit ?? null,
+          deltaVsCurrentInr: deltaVsCurrent,
+          topDriver: topDriver ? TORNADO_LABELS[topDriver.input] : null,
         }}
         demoSummaryLines={
           stats
