@@ -50,18 +50,22 @@ function ChartEmpty({ label }: { label: string }) {
   );
 }
 
+function legendLabel(value: string) {
+  return <span className="text-ink">{value}</span>;
+}
+
 export function RevenueVsExpensesChart({ data }: { data: RevenueVsExpensePoint[] }) {
   if (data.length === 0)
     return <ChartEmpty label="Enter inputs to compare revenue and expenses." />;
   return (
-    <div className="h-56 w-full" aria-label="Revenue versus expenses chart">
+    <div role="img" className="h-56 w-full" aria-label="Revenue versus expenses chart">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ice)" />
           <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }} />
           <YAxis tickFormatter={axisInr} tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }} />
           <Tooltip formatter={tooltipValue} />
-          <Legend wrapperStyle={{ fontSize: 11 }} />
+          <Legend wrapperStyle={{ fontSize: 11 }} formatter={legendLabel} />
           <Bar dataKey="revenue" name="Revenue" fill="var(--color-powder)" radius={[4, 4, 0, 0]} />
           <Bar
             dataKey="variableExpenses"
@@ -87,7 +91,7 @@ export function CostBreakdownChart({ data }: { data: CostBreakdownPoint[] }) {
     return <ChartEmpty label="Add operating or variable costs to see cost breakdown." />;
   const colors = ["var(--color-powder)", "var(--color-ink)", "var(--color-taupe)"];
   return (
-    <div className="h-56 w-full" aria-label="Cost breakdown chart">
+    <div role="img" className="h-56 w-full" aria-label="Cost breakdown chart">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 8, right: 16, left: 12, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ice)" />
@@ -124,14 +128,14 @@ export function BreakEvenChart({
   if (data.length === 0)
     return <ChartEmpty label="Enter unit economics to see break-even curve." />;
   return (
-    <div className="h-56 w-full" aria-label="Break-even revenue and total cost chart">
+    <div role="img" className="h-56 w-full" aria-label="Break-even revenue and total cost chart">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ice)" />
           <XAxis dataKey="orders" tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }} />
           <YAxis tickFormatter={axisInr} tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }} />
           <Tooltip formatter={tooltipValue} labelFormatter={(v) => `${v} orders/mo`} />
-          <Legend wrapperStyle={{ fontSize: 11 }} />
+          <Legend wrapperStyle={{ fontSize: 11 }} formatter={legendLabel} />
           {breakEvenOrders !== null && (
             <ReferenceLine
               x={breakEvenOrders}
@@ -165,14 +169,14 @@ export function BreakEvenChart({
 export function RunRateProjectionChart({ data }: { data: RunRatePoint[] }) {
   if (data.length === 0) return <ChartEmpty label="No projection available yet." />;
   return (
-    <div className="h-56 w-full" aria-label="6-month constant run-rate projection chart">
+    <div role="img" className="h-56 w-full" aria-label="6-month constant run-rate projection chart">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ice)" />
           <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }} />
           <YAxis tickFormatter={axisInr} tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }} />
           <Tooltip formatter={tooltipValue} />
-          <Legend wrapperStyle={{ fontSize: 11 }} />
+          <Legend wrapperStyle={{ fontSize: 11 }} formatter={legendLabel} />
           <ReferenceLine y={0} stroke="var(--color-ink-muted)" />
           <Area
             type="monotone"
@@ -192,7 +196,7 @@ export function ScenarioComparisonChart({ data }: { data: ScenarioComparisonPoin
   if (data.length === 0)
     return <ChartEmpty label="Run the simulator to compare P10/P50/P90 scenarios." />;
   return (
-    <div className="h-56 w-full" aria-label="Scenario comparison chart (P10, P50, P90)">
+    <div role="img" className="h-56 w-full" aria-label="Scenario comparison chart (P10, P50, P90)">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ice)" />
