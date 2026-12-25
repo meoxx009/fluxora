@@ -630,7 +630,7 @@ function LegalRuleCard({
       data-testid={`legal-rule-${rule.id}`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
+        <div className="flex min-w-0 items-start gap-3">
           <button
             type="button"
             role="checkbox"
@@ -648,7 +648,7 @@ function LegalRuleCard({
             {done && <Check className="size-4" strokeWidth={2} aria-hidden="true" />}
           </button>
 
-          <div className="flex flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="type-numeric inline-flex items-center rounded-pill border border-ice bg-cotton px-2 py-0.5 text-xs font-medium text-ink">
                 Step {rule.step_order}
@@ -689,7 +689,7 @@ function LegalRuleCard({
                 key={key}
                 variant="neutral"
                 className={cn(
-                  "tracking-normal normal-case",
+                  "max-w-full shrink text-left leading-snug tracking-normal break-words whitespace-normal normal-case",
                   isNo && "border-taupe bg-linen",
                   isUnresolved && "border-ice bg-cotton",
                 )}

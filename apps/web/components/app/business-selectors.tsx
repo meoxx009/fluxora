@@ -72,6 +72,8 @@ export interface BusinessCategoryComboboxProps {
   value: BusinessCategoryId | "";
   onChange: (value: BusinessCategoryId) => void;
   error?: string;
+  /** Render dropdown in normal flow so scrollable modals never clip options. */
+  inlineMenu?: boolean;
 }
 
 export function BusinessCategoryCombobox({
@@ -79,6 +81,7 @@ export function BusinessCategoryCombobox({
   value,
   onChange,
   error,
+  inlineMenu = false,
 }: BusinessCategoryComboboxProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const searchRef = React.useRef<HTMLInputElement>(null);
@@ -181,7 +184,10 @@ export function BusinessCategoryCombobox({
 
       {open && (
         <div
-          className="absolute top-full left-0 z-50 mt-1 flex w-full flex-col overflow-hidden rounded-lg border border-ice bg-surface shadow-lg"
+          className={cn(
+            "z-50 mt-1 flex w-full flex-col overflow-hidden rounded-lg border border-ice bg-surface shadow-lg",
+            !inlineMenu && "absolute top-full left-0",
+          )}
           onKeyDown={handleKeyDown}
         >
           <div className="relative border-b border-ice p-2">
@@ -208,7 +214,7 @@ export function BusinessCategoryCombobox({
             id={listboxId}
             role="listbox"
             aria-label="Business categories"
-            className="max-h-60 overflow-y-auto p-1"
+            className="max-h-56 overflow-y-auto p-1"
           >
             {filtered.length === 0 ? (
               <li className="px-3 py-4 text-center text-xs text-ink-muted">
@@ -271,6 +277,8 @@ export interface CityDistrictComboboxProps {
   value: MpCityId | "";
   onChange: (value: MpCityId) => void;
   error?: string;
+  /** Render dropdown in normal flow so scrollable modals never clip options. */
+  inlineMenu?: boolean;
 }
 
 export function CityDistrictCombobox({
@@ -278,6 +286,7 @@ export function CityDistrictCombobox({
   value,
   onChange,
   error,
+  inlineMenu = false,
 }: CityDistrictComboboxProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const searchRef = React.useRef<HTMLInputElement>(null);
@@ -372,7 +381,10 @@ export function CityDistrictCombobox({
 
       {open && (
         <div
-          className="absolute top-full left-0 z-50 mt-1 flex w-full flex-col overflow-hidden rounded-lg border border-ice bg-surface shadow-lg"
+          className={cn(
+            "z-50 mt-1 flex w-full flex-col overflow-hidden rounded-lg border border-ice bg-surface shadow-lg",
+            !inlineMenu && "absolute top-full left-0",
+          )}
           onKeyDown={handleKeyDown}
         >
           <div className="relative border-b border-ice p-2">

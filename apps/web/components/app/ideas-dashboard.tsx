@@ -564,7 +564,7 @@ export function IdeasDashboard({
           if (!nextOpen) resetCreateForm();
         }}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Create a new idea</DialogTitle>
             <DialogDescription>
@@ -584,6 +584,7 @@ export function IdeasDashboard({
             <BusinessCategoryCombobox
               id="create-idea-category"
               value={categoryId}
+              inlineMenu
               onChange={(next) => {
                 setCategoryId(next);
                 setFieldErrors((prev) => ({ ...prev, category_id: "" }));
@@ -594,6 +595,7 @@ export function IdeasDashboard({
               <CityDistrictCombobox
                 id="create-idea-city"
                 value={cityId}
+                inlineMenu
                 onChange={(next) => {
                   setCityId(next);
                   setFieldErrors((prev) => ({ ...prev, city_id: "" }));
@@ -824,7 +826,7 @@ export function IdeasDashboard({
 
       {/* Edit Idea Dialog — Update Name, Category & City Canonically */}
       <Dialog open={Boolean(editTarget)} onOpenChange={(open) => !open && setEditTarget(null)}>
-        <DialogContent className="overflow-visible">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Edit idea</DialogTitle>
             <DialogDescription>
@@ -844,6 +846,7 @@ export function IdeasDashboard({
             <BusinessCategoryCombobox
               id="edit-idea-category"
               value={editCategoryId}
+              inlineMenu
               onChange={(next) => {
                 setEditCategoryId(next);
                 setFieldErrors((prev) => ({ ...prev, category_id: "" }));
@@ -853,6 +856,7 @@ export function IdeasDashboard({
             <CityDistrictCombobox
               id="edit-idea-city"
               value={editCityId}
+              inlineMenu
               onChange={(next) => {
                 setEditCityId(next);
                 setFieldErrors((prev) => ({ ...prev, city_id: "" }));
