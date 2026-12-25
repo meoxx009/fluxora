@@ -180,7 +180,11 @@ def submit_review(
     body: ReviewSubmissionRequest,
     request: Request,
 ) -> ReviewSubmissionResponse:
-    """Submit a customer review for moderation (always stored as pending)."""
+    """Submit and immediately publish a valid review after spam, duplicate, and input checks.
+
+    The backend strictly enforces status='approved' (ignoring any client-supplied status)
+    and never returns reviewer email addresses.
+    """
     if body.website.strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -218,6 +222,7 @@ def submit_review(
 
     settings: Settings = request.app.state.settings
     base, svc = _require_supabase_service(settings)
+    now_iso = datetime.now(tz=timezone.utc).replace(microsecond=0).isoformat()
     try:
         with httpx.Client(timeout=10.0) as client:
             resp = client.post(
@@ -228,7 +233,8 @@ def submit_review(
                     "email": clean_email,
                     "rating": body.rating,
                     "review_text": clean_text,
-                    "status": "pending",
+                    "status": "approved",
+                    "moderated_at": now_iso,
                 },
             )
     except httpx.HTTPError as exc:
@@ -249,10 +255,22 @@ def submit_review(
         )
 
     created = resp.json()[0]
+    created_id = str(created["id"])
+    created_at = str(created.get("created_at") or now_iso)
+    # Immediately invalidate cached public review pages so the new review shows up at once.
+    approved_reviews_cache.invalidate_prefix("approved_reviews:")
+    public_review = PublicReview(
+        id=created_id,
+        full_name=clean_name,
+        rating=body.rating,
+        review_text=clean_text,
+        created_at=created_at,
+    )
     return ReviewSubmissionResponse(
-        id=str(created["id"]),
-        status="pending",
-        message="Thank you for your feedback. Your review has been submitted for moderation.",
+        id=created_id,
+        status="approved",
+        message="Your review has been published successfully!",
+        review=public_review,
     )
 
 

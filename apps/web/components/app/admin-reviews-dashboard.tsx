@@ -289,7 +289,8 @@ export function AdminReviewsDashboard({ userEmail }: { userEmail: string }) {
           <h1 className="type-h1 text-obsidian">Review Moderation</h1>
           <p className="type-small text-ink-muted">
             Signed in as <strong className="font-medium text-ink">{userEmail || "unknown"}</strong>.
-            Authorization is strictly enforced server-side via <code>ADMIN_EMAILS</code>.
+            Valid reviews publish automatically; use this console to inspect, hide/reject abusive
+            content, or restore hidden reviews. Enforced server-side via <code>ADMIN_EMAILS</code>.
           </p>
         </div>
 

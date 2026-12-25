@@ -9,6 +9,7 @@ import {
   reviewSubmissionSchema,
   sanitizeReviewInput,
   submitCustomerReview,
+  type ReviewSubmissionResult,
 } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 
@@ -36,13 +37,13 @@ export function ReviewStarRow({ rating, size = "sm" }: { rating: number; size?: 
 
 export interface ReviewSubmissionFormProps {
   idPrefix?: string;
-  onSubmitted?: (message: string) => void;
+  onSubmitted?: (result: ReviewSubmissionResult) => void;
   onCancel?: () => void;
 }
 
 /**
- * Moderated review submission form rendered inside the footer "Show Reviews" modal.
- * Always submits to POST /api/v1/reviews as status='pending' — never auto-publishes.
+ * Validated review submission form rendered inside the footer "Show Reviews" modal.
+ * Submits to POST /api/v1/reviews; the backend determines status='approved' after spam/input checks.
  */
 export function ReviewSubmissionForm({
   idPrefix = "review",
@@ -86,17 +87,16 @@ export function ReviewSubmissionForm({
 
     setSubmitting(true);
     try {
-      await submitCustomerReview(parsed.data);
-      const confirmation = REVIEW_SUBMITTED_MESSAGE;
+      const result = await submitCustomerReview(parsed.data);
       setFullName("");
       setEmail("");
       setRating(5);
       setReviewText("");
       setHoneypot("");
       if (onSubmitted) {
-        onSubmitted(confirmation);
+        onSubmitted(result);
       } else {
-        setSubmitSuccess(confirmation);
+        setSubmitSuccess(result.message || REVIEW_SUBMITTED_MESSAGE);
       }
     } catch (err) {
       setSubmitError(
@@ -213,8 +213,8 @@ export function ReviewSubmissionForm({
       </div>
 
       <p className="text-xs text-ink-muted">
-        All reviews are moderated before publication. Your email address is kept private and never
-        displayed publicly.
+        Valid reviews publish immediately after spam and safety checks. Your email address stays
+        private and is never displayed publicly.
       </p>
 
       {submitError && (
@@ -224,7 +224,7 @@ export function ReviewSubmissionForm({
       )}
 
       {submitSuccess && (
-        <Banner variant="info" title="Review submitted for moderation">
+        <Banner variant="info" title="Review published">
           <p className="type-small text-ink-muted">{submitSuccess}</p>
         </Banner>
       )}

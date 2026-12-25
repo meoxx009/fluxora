@@ -51,8 +51,7 @@ export interface ReviewSummary {
   averageRating: number | null;
 }
 
-export const REVIEW_SUBMITTED_MESSAGE =
-  "Thank you for your feedback. Your review has been submitted for moderation.";
+export const REVIEW_SUBMITTED_MESSAGE = "Your review has been published successfully!";
 
 export interface ReviewSubmissionPayload {
   full_name: string;
@@ -64,8 +63,9 @@ export interface ReviewSubmissionPayload {
 
 export interface ReviewSubmissionResult {
   id: string;
-  status: "pending";
+  status: ReviewStatus;
   message: string;
+  review?: PublicReview | null;
 }
 
 export const reviewSubmissionSchema = z.object({

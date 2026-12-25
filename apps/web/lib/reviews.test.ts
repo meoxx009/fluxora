@@ -94,8 +94,6 @@ describe("reviews.ts", () => {
       created_at: "2026-12-24T10:00:00Z",
     };
     expect(mergeUniqueReviews([a], [a, b])).toEqual([a, b]);
-    expect(REVIEW_SUBMITTED_MESSAGE).toBe(
-      "Thank you for your feedback. Your review has been submitted for moderation.",
-    );
+    expect(REVIEW_SUBMITTED_MESSAGE).toBe("Your review has been published successfully!");
   });
 });

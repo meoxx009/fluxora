@@ -14,11 +14,13 @@ import {
   Skeleton,
 } from "@/components/ui";
 import {
+  REVIEW_SUBMITTED_MESSAGE,
   fetchApprovedReviewsPage,
   formatReviewDate,
   mergeUniqueReviews,
   truncateReviewExcerpt,
   type PublicReview,
+  type ReviewSubmissionResult,
 } from "@/lib/reviews";
 import { cn } from "@/lib/utils";
 import { ReviewStarRow, ReviewSubmissionForm } from "./review-submission-form";
@@ -158,9 +160,21 @@ export function ShowReviewsTrigger() {
       });
   };
 
-  const handleSubmitted = (message: string) => {
-    // Pending submissions NEVER enter the approved list or cache until an admin approves them.
-    setConfirmation(message);
+  const handleSubmitted = (result: ReviewSubmissionResult) => {
+    if (result.status === "approved") {
+      if (result.review) {
+        const published = result.review;
+        setItems((prev) => mergeUniqueReviews([published], prev));
+        setTotalApproved((prev) => (prev !== null ? prev + 1 : null));
+        setBackendAverage(null);
+      }
+      setConfirmation(result.message || REVIEW_SUBMITTED_MESSAGE);
+      setView("list");
+      // Refresh directly from GET /api/v1/reviews so counts and ratings match the backend exactly.
+      fetchFirstPage(true);
+      return;
+    }
+    setConfirmation(result.message);
     setView("list");
   };
 
@@ -224,8 +238,8 @@ export function ShowReviewsTrigger() {
               </DialogPrimitive.Title>
               <DialogPrimitive.Description className="type-small text-ink-muted">
                 {view === "write"
-                  ? "Submissions go through moderation before public display. Emails stay private."
-                  : "Approved founder feedback — expand any review to read it in full."}
+                  ? "Valid reviews publish immediately. Emails stay private and are never shown publicly."
+                  : "Public founder feedback — expand any review to read it in full."}
               </DialogPrimitive.Description>
             </div>
             <DialogPrimitive.Close
@@ -292,7 +306,7 @@ export function ShowReviewsTrigger() {
                 {confirmation && (
                   <Banner
                     variant="info"
-                    title="Submitted for moderation"
+                    title="Published"
                     data-testid="review-submission-confirmation"
                   >
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -429,7 +443,7 @@ export function ShowReviewsTrigger() {
           {/* Footer action bar with compact Write a Review button */}
           {view === "list" && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ice bg-surface px-5 py-3 sm:px-6">
-              <p className="text-xs text-ink-muted">Moderated · Emails stay private</p>
+              <p className="text-xs text-ink-muted">Emails stay private</p>
               <Button
                 type="button"
                 size="sm"

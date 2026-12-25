@@ -80,16 +80,22 @@ def test_public_get_excludes_email_addresses(monkeypatch: pytest.MonkeyPatch) ->
     assert "secret-should-not-leak@example.in" not in res.text
 
 
-def test_submission_sanitizes_blocks_spam_and_enforces_pending_status(
+def test_submission_sanitizes_blocks_spam_and_auto_publishes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from core.cache import approved_reviews_cache
+
+    approved_reviews_cache.set("approved_reviews:6:0", "stale-sentinel")
     captured_payloads: list[str] = []
     orig_client = reviews_router_mod.httpx.Client
 
     def mock_client(*_args, **_kwargs):
         def handler(req: httpx.Request) -> httpx.Response:
             captured_payloads.append(req.content.decode("utf-8"))
-            return httpx.Response(201, json=[{"id": "rev-new-1"}])
+            return httpx.Response(
+                201,
+                json=[{"id": "00000000-0000-0000-0000-000000000088", "created_at": "2026-12-26T00:00:00Z"}],
+            )
 
         return orig_client(transport=httpx.MockTransport(handler))
 
@@ -108,7 +114,7 @@ def test_submission_sanitizes_blocks_spam_and_enforces_pending_status(
         )
         assert bot.status_code == 400
 
-        # Valid submission sanitized & stored as pending
+        # Valid submission sanitized, ignores client-sent status, auto-publishes as approved
         ok = client.post(
             "/api/v1/reviews",
             json={
@@ -117,13 +123,21 @@ def test_submission_sanitizes_blocks_spam_and_enforces_pending_status(
                 "rating": 4,
                 "review_text": "<script>alert(1)</script>Very helpful break-even planner for small shops.",
                 "website": "",
+                "status": "rejected",
             },
         )
         assert ok.status_code == 201
-        assert ok.json()["status"] == "pending"
+        body = ok.json()
+        assert body["status"] == "approved"
+        assert body["message"] == "Your review has been published successfully!"
+        assert body["review"]["full_name"] == "Ravi Sharma"
+        assert "email" not in body["review"]
+        assert "ravi@example.in" not in ok.text
         assert "<b>" not in captured_payloads[0]
         assert "<script>" not in captured_payloads[0]
-        assert '"status": "pending"' in captured_payloads[0] or '"status":"pending"' in captured_payloads[0]
+        assert '"status": "approved"' in captured_payloads[0] or '"status":"approved"' in captured_payloads[0]
+        assert "moderated_at" in captured_payloads[0]
+        assert approved_reviews_cache.get("approved_reviews:6:0") is None
 
 
 def test_duplicate_conflict_and_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -41,8 +41,9 @@ class ReviewSubmissionRequest(BaseModel):
 
 class ReviewSubmissionResponse(BaseModel):
     id: str
-    status: Literal["pending"] = "pending"
+    status: ReviewStatus = "approved"
     message: str
+    review: PublicReview | None = None
 
 
 class ReviewModerationRequest(BaseModel):
