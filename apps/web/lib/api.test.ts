@@ -241,4 +241,21 @@ describe("Central API client error classification, retries & AI cache", () => {
     expect(aChanged.label).toBe("User A changed");
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+  it("propagates X-Request-ID and blocks blind retries on non-idempotent POST", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response("{}", { status: 503, headers: { "X-Request-ID": "srv-req-1" } }),
+      );
+
+    await expect(
+      apiRequest("/api/v1/reviews", { method: "POST", retries: 2, retryDelayMs: 0 }),
+    ).rejects.toMatchObject({ kind: "server", status: 503, requestId: "srv-req-1" });
+
+    // POST must NOT be blindly retried when retryNonIdempotent is false (default).
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const reqInit = fetchMock.mock.calls[0]?.[1];
+    expect(new Headers(reqInit?.headers).get("X-Request-ID")).toBeTruthy();
+  });
 });
