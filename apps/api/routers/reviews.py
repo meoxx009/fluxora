@@ -95,7 +95,7 @@ def list_approved_reviews(
     cached = approved_reviews_cache.get(cache_key)
     if isinstance(cached, ReviewListResponse):
         response.headers["X-Cache"] = "HIT"
-        response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=120"
+        response.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
         return cached
 
     settings: Settings = request.app.state.settings
@@ -167,7 +167,7 @@ def list_approved_reviews(
     )
     approved_reviews_cache.set(cache_key, payload)
     response.headers["X-Cache"] = "MISS"
-    response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=120"
+    response.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
     return payload
 
 
