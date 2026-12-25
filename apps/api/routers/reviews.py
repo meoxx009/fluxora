@@ -101,7 +101,8 @@ def list_approved_reviews(
         with httpx.Client(timeout=10.0) as client:
             resp = client.get(
                 f"{base}/rest/v1/approved_reviews"
-                f"?select=id,full_name,rating,review_text,created_at&limit={limit}&offset={offset}",
+                f"?select=id,full_name,rating,review_text,created_at"
+                f"&order=created_at.desc,id.desc&limit={limit + 1}&offset={offset}",
                 headers=_svc_headers(svc),
             )
     except httpx.HTTPError as exc:
@@ -112,9 +113,18 @@ def list_approved_reviews(
 
     if resp.status_code != 200:
         response.headers["X-Cache"] = "MISS"
-        return ReviewListResponse(items=[], total_returned=0, limit=limit, offset=offset)
+        return ReviewListResponse(
+            items=[],
+            total_returned=0,
+            limit=limit,
+            offset=offset,
+            has_more=False,
+            next_offset=None,
+        )
 
     raw_items = resp.json()
+    has_more = isinstance(raw_items, list) and len(raw_items) > limit
+    page_rows = raw_items[:limit] if isinstance(raw_items, list) else []
     items = [
         PublicReview(
             id=str(row["id"]),
@@ -123,10 +133,17 @@ def list_approved_reviews(
             review_text=str(row["review_text"]),
             created_at=str(row["created_at"]),
         )
-        for row in raw_items
+        for row in page_rows
         if isinstance(row, dict)
     ]
-    payload = ReviewListResponse(items=items, total_returned=len(items), limit=limit, offset=offset)
+    payload = ReviewListResponse(
+        items=items,
+        total_returned=len(items),
+        limit=limit,
+        offset=offset,
+        has_more=has_more,
+        next_offset=offset + len(items) if has_more else None,
+    )
     approved_reviews_cache.set(cache_key, payload)
     response.headers["X-Cache"] = "MISS"
     response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=120"

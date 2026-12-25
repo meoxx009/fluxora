@@ -24,6 +24,8 @@ class ReviewListResponse(BaseModel):
     total_returned: int = 0
     limit: int
     offset: int
+    has_more: bool = False
+    next_offset: int | None = None
 
 
 class ReviewSubmissionRequest(BaseModel):

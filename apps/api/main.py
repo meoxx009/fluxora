@@ -12,6 +12,7 @@ from routers.blueprint import blueprint_router
 from routers.health import router as health_router
 from routers.radar import radar_router
 from routers.reviews import reviews_router
+from routers.suppliers import suppliers_router
 
 
 def create_app(
@@ -64,6 +65,7 @@ def create_app(
     api_v1_router.include_router(radar_router)
     api_v1_router.include_router(blueprint_router)
     api_v1_router.include_router(reviews_router)
+    api_v1_router.include_router(suppliers_router)
     app.include_router(api_v1_router)
 
     return app

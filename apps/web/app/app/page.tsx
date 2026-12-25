@@ -23,7 +23,9 @@ export default async function AppHomePage() {
       .select(
         "id, title, business_type, city, budget_inr, category_id, city_id, district, business_stage, stage_profile, selected_opportunity, created_at, updated_at",
       )
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(100),
   ]);
 
   const displayName = profile?.full_name || user.email || "Founder";
