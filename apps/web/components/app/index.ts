@@ -3,6 +3,7 @@ export { BusinessCategoryCombobox, CityDistrictCombobox } from "./business-selec
 export { CategoryComplianceGuide } from "./category-compliance-guide";
 export { CategoryFinancePanel } from "./category-finance-panel";
 export { ContextualAiPanel, type ContextualAiPanelProps } from "./contextual-ai-panel";
+export { StageRadarPanel, type StageRadarPanelProps } from "./stage-radar-panel";
 export { WorkspaceOverview, ModulePlaceholderView } from "./workspace-views";
 export {
   WORKSPACE_NAV_ITEMS,
