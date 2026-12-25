@@ -1,4 +1,10 @@
 export { AppShell, type AppShellProps } from "./app-shell";
+export {
+  BusinessOverviewDashboard,
+  BusinessOverviewSkeleton,
+  type BusinessOverviewDashboardProps,
+  type SwitchableBusinessItem,
+} from "./business-overview-dashboard";
 export { BusinessCategoryCombobox, CityDistrictCombobox } from "./business-selectors";
 export { CategoryComplianceGuide } from "./category-compliance-guide";
 export { CategoryFinancePanel } from "./category-finance-panel";
