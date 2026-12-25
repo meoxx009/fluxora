@@ -67,7 +67,8 @@ Audit of all auth call sites (`apps/web`) confirmed there are **zero** `useEffec
 - **Keep ON (current):** New email signups show verification pending with **Resend confirmation email** and auto-activate via `/auth/callback`.
 - **Turn OFF (only with owner approval):** `signUp()` returns a live session and automatically redirects straight into `/app` with zero code changes needed.
 
-## 5. Consent & Age Attestation
+## 5. Consent & Age Attestation (V8 Update)
 
-- **Email Signup:** Both checkboxes (*"I confirm that I am 18 years of age or older."* and Privacy/Terms acceptance) are unchecked by default and required before submission.
-- **Google Signup:** Both checkboxes are validated **before** `signInWithOAuth` begins. Upon returning from Google, first-time OAuth users remain behind the server-side `ConsentGate` until they explicitly save their consent row in `public.consents`. Existing Google users with an accepted consent row enter `/app` directly.
+- **Email Signup:** Both checkboxes (*"I confirm that I am 18 years of age or older."* and Privacy/Terms acceptance) remain unchecked by default and strictly required before submission.
+- **Google OAuth (Login & Signup):** Clicking **"Continue with Google"** or **"Sign up with Google"** immediately starts Supabase PKCE OAuth with **zero** checkbox or email/password form gating. A compact disclosure near the Google button keeps Terms & Privacy Policy visible without claiming Google verifies age or fabricating any `age_confirmed_18_plus` / `consents` record.
+- **Server-Side Consent Gate:** On callback, FLUXORA never inserts a fake consent row for OAuth users. Existing Google users with a saved `public.consents` row enter `/app` directly. First-time OAuth users remain behind the server-side `ConsentGate` (`apps/web/app/app/layout.tsx`) to keep the project's explicit consent policy intact until they explicitly confirm policy acceptance (or until the owner chooses to alter that backend policy).

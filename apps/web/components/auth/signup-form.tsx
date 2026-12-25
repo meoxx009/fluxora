@@ -67,21 +67,6 @@ export function SignupForm() {
   const [resendMessage, setResendMessage] = React.useState<string | null>(null);
   const [resendError, setResendError] = React.useState<string | null>(null);
 
-  // Enforce mandatory 18+ and Privacy/Terms checkboxes BEFORE starting Google signup.
-  function validateConsentsForGoogle(): boolean {
-    setMappedError(null);
-    const nextErrors: typeof fieldErrors = {};
-    if (!ageConfirmed) {
-      nextErrors.ageConfirmed =
-        "You must confirm that you are 18 years of age or older to create an account.";
-    }
-    if (!consent) {
-      nextErrors.consent = "Please accept the Privacy Policy and Terms to continue.";
-    }
-    setFieldErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  }
-
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (inFlightRef.current || loading || signupCooldown.isCoolingDown) return;
@@ -314,14 +299,19 @@ export function SignupForm() {
           </Banner>
         )}
 
-        {/* Google OAuth option (enforces 18+ and privacy consent checkboxes first) */}
-        <GoogleAuthButton
-          mode="signup"
-          nextPath="/app"
-          disabled={loading}
-          beforeStart={validateConsentsForGoogle}
-          onError={(err) => setMappedError(err)}
-        />
+        {/* Direct frictionless Google OAuth — zero checkbox or form field gating */}
+        <div className="flex flex-col gap-2">
+          <GoogleAuthButton
+            mode="signup"
+            nextPath="/app"
+            disabled={loading}
+            onError={(err) => setMappedError(err)}
+          />
+          <p className="text-center text-xs leading-relaxed text-ink-muted">
+            Policy {CURRENT_POLICY_VERSION} Terms of Service &amp; Privacy Policy apply. Google
+            sign-in does not verify age or pre-record consent.
+          </p>
+        </div>
 
         <div className="relative flex items-center gap-3 py-1" aria-hidden="true">
           <span className="h-px flex-1 bg-ice" />

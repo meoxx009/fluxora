@@ -35,8 +35,6 @@ export interface GoogleAuthButtonProps {
   mode: "signup" | "login";
   nextPath?: string;
   disabled?: boolean;
-  /** Optional pre-flight validation (used on Signup to enforce 18+ and Privacy/Terms consent). */
-  beforeStart?: () => boolean;
   onError: (mapped: MappedAuthError) => void;
   className?: string;
 }
@@ -45,7 +43,6 @@ export function GoogleAuthButton({
   mode,
   nextPath,
   disabled = false,
-  beforeStart,
   onError,
   className,
 }: GoogleAuthButtonProps) {
@@ -56,7 +53,6 @@ export function GoogleAuthButton({
 
   async function handleGoogleAuth() {
     if (inFlightRef.current || disabled || loading) return;
-    if (beforeStart && !beforeStart()) return;
 
     inFlightRef.current = true;
     setLoading(true);

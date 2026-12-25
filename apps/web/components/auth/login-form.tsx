@@ -196,13 +196,18 @@ export function LoginForm({
 
         {resendMessage && <Banner variant="info">{resendMessage}</Banner>}
 
-        {/* Google OAuth option above email/password login */}
-        <GoogleAuthButton
-          mode="login"
-          nextPath={nextPath}
-          disabled={loading}
-          onError={(err) => setMappedError(err)}
-        />
+        {/* Direct frictionless Google OAuth above email/password login */}
+        <div className="flex flex-col gap-2">
+          <GoogleAuthButton
+            mode="login"
+            nextPath={nextPath}
+            disabled={loading}
+            onError={(err) => setMappedError(err)}
+          />
+          <p className="text-center text-xs text-ink-muted">
+            Existing Google accounts sign in directly using Supabase PKCE.
+          </p>
+        </div>
 
         <div className="relative flex items-center gap-3 py-1" aria-hidden="true">
           <span className="h-px flex-1 bg-ice" />
