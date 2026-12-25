@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { Loader2, RefreshCw, Sparkles, X } from "lucide-react";
 
 import {
   Badge,
@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui";
 import {
+  ApiError,
   STRUCTURED_SECTION_LABELS,
   buildDemoFallbackInsight,
   requestBusinessInsight,
@@ -52,24 +53,45 @@ export function ContextualAiPanel({
 }: ContextualAiPanelProps) {
   const [result, setResult] = React.useState<AIAnalysisResponse | null>(null);
   const [loading, setLoading] = React.useState(false);
-  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [errorInfo, setErrorInfo] = React.useState<{ title: string; message: string } | null>(null);
+  const abortRef = React.useRef<AbortController | null>(null);
 
-  const handleAnalyze = async () => {
-    setErrorMsg(null);
+  React.useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const handleCancel = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+  };
+
+  const handleAnalyze = async (forceRefresh = false) => {
+    setErrorInfo(null);
     if (mode === "demo") {
       setResult(buildDemoFallbackInsight(target, title, demoSummaryLines));
       return;
     }
 
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
+
     try {
       const supabase = createSupabaseBrowserClient();
       const {
         data: { session },
       } = await supabase.auth.getSession();
       const token = session?.access_token;
-      if (!token) {
-        setErrorMsg("Your session expired. Please sign in again.");
+      const userId = session?.user?.id;
+      if (!token || !userId) {
+        setErrorInfo({
+          title: "Session expired",
+          message: "Please sign in again to run a live grounded AI explanation.",
+        });
         return;
       }
 
@@ -83,16 +105,39 @@ export function ContextualAiPanel({
           context_data: contextData,
         },
         token,
+        { userScope: userId, signal: controller.signal, forceRefresh },
       );
       setResult(payload);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "AI explanation is temporarily unavailable. Deterministic outputs remain valid.",
-      );
+      if (err instanceof ApiError) {
+        if (err.kind === "cancelled") {
+          return;
+        }
+        const titleMap: Record<ApiError["kind"], string> = {
+          network: "Network / API unreachable",
+          timeout: "AI response timed out",
+          cancelled: "Cancelled",
+          unauthorized: "Authentication required",
+          not_found: "Endpoint not found",
+          rate_limited: "Rate limit reached",
+          validation: "Invalid request data",
+          server: "Backend service error",
+        };
+        setErrorInfo({ title: titleMap[err.kind], message: err.message });
+      } else {
+        setErrorInfo({
+          title: "AI request failed",
+          message:
+            err instanceof Error
+              ? err.message
+              : "Could not complete AI explanation. Deterministic outputs remain valid.",
+        });
+      }
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setLoading(false);
+      }
     }
   };
 
@@ -108,7 +153,11 @@ export function ContextualAiPanel({
                 variant={result.source === "gemini" ? "powder" : "neutral"}
                 className="tracking-normal normal-case"
               >
-                {result.source === "gemini" ? "Grounded AI" : "Fallback"}
+                {result.source === "gemini"
+                  ? result.cache_hit
+                    ? "Grounded AI (Cached)"
+                    : "Grounded AI"
+                  : "Fallback"}
               </Badge>
             ) : (
               <Badge variant="neutral" className="tracking-normal normal-case">
@@ -119,51 +168,85 @@ export function ContextualAiPanel({
           <CardDescription>{description}</CardDescription>
         </div>
 
-        <Button
-          type="button"
-          variant={result ? "secondary" : "primary"}
-          onClick={() => void handleAnalyze()}
-          disabled={loading}
-          className="min-h-11 shrink-0"
-          data-testid={`ai-run-${target}`}
-        >
-          {loading ? (
-            <>
-              <Loader2
-                className="size-4 animate-spin motion-reduce:animate-none"
-                aria-hidden="true"
-              />
-              Analyzing…
-            </>
-          ) : result ? (
-            <>
-              <RefreshCw className="size-4" strokeWidth={1.5} aria-hidden="true" />
-              Retry explanation
-            </>
-          ) : (
-            <>
-              <Sparkles className="size-4" strokeWidth={1.5} aria-hidden="true" />
-              {mode === "demo" ? "Preview insight" : "Explain with AI"}
-            </>
+        <div className="flex flex-wrap items-center gap-2">
+          {loading && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCancel}
+              className="min-h-11 shrink-0"
+            >
+              <X className="size-4" strokeWidth={1.5} aria-hidden="true" />
+              Cancel
+            </Button>
           )}
-        </Button>
+          <Button
+            type="button"
+            variant={result ? "secondary" : "primary"}
+            onClick={() => void handleAnalyze(Boolean(result))}
+            disabled={loading}
+            className="min-h-11 shrink-0"
+            data-testid={`ai-run-${target}`}
+          >
+            {loading ? (
+              <>
+                <Loader2
+                  className="size-4 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+                Analyzing…
+              </>
+            ) : result ? (
+              <>
+                <RefreshCw className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                Retry explanation
+              </>
+            ) : (
+              <>
+                <Sparkles className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                {mode === "demo" ? "Preview insight" : "Explain with AI"}
+              </>
+            )}
+          </Button>
+        </div>
       </CardHeader>
 
-      {(errorMsg || result) && (
+      {(loading || errorInfo || result) && (
         <CardContent className="flex flex-col gap-4 border-t border-ice pt-4">
-          {errorMsg && (
-            <Banner variant="warning" title="AI temporarily unavailable">
-              <p className="type-small text-ink-muted">{errorMsg}</p>
+          {loading && (
+            <div
+              className="rounded-lg border border-ice bg-linen/60 p-4 text-xs text-ink-muted"
+              role="status"
+            >
+              <p className="font-semibold text-ink">
+                Instant deterministic summary (while Gemini analyzes…)
+              </p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                {(demoSummaryLines.length > 0
+                  ? demoSummaryLines
+                  : ["Module calculations remain interactive while AI generates explanations."]
+                ).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {errorInfo && (
+            <Banner variant="warning" title={errorInfo.title}>
+              <p className="type-small text-ink-muted">{errorInfo.message}</p>
             </Banner>
           )}
 
-          {result && (
+          {result && !loading && (
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
                 <span>{result.label}</span>
-                {result.source === "gemini" && result.usage.total_tokens > 0 && (
+                {result.source === "gemini" && (
                   <span className="type-numeric">
-                    {result.usage.total_tokens} tokens · {result.usage.latency_ms} ms
+                    {result.cache_hit
+                      ? "Served from private cache"
+                      : `${result.usage.total_tokens} tokens · ${result.usage.latency_ms} ms`}
                   </span>
                 )}
               </div>

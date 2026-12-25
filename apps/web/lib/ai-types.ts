@@ -1,4 +1,4 @@
-import { getPublicEnv } from "@/lib/env";
+import { ApiError, apiRequest } from "@/lib/api";
 
 export type AnalysisTarget =
   | "stage_idea"
@@ -31,8 +31,11 @@ export interface AIUsageMetrics {
   output_tokens: number;
   total_tokens: number;
   latency_ms: number;
+  gemini_ms?: number;
   attempts: number;
   fallback_used: boolean;
+  cache_hit?: boolean;
+  prompt_version?: string;
 }
 
 export interface AIAnalysisRequest {
@@ -57,6 +60,7 @@ export interface AIAnalysisResponse {
   rejection_reason: string | null;
   error_code: string | null;
   retryable: boolean;
+  cache_hit?: boolean;
   usage: AIUsageMetrics;
   generated_at: string;
 }
@@ -76,34 +80,81 @@ export const STRUCTURED_SECTION_LABELS: ReadonlyArray<{
   { key: "next_steps", title: "Next Steps", kind: "list" },
 ];
 
+// Per-session, strictly user-scoped client cache + in-flight request deduplication.
+const clientInsightCache = new Map<string, { at: number; data: AIAnalysisResponse }>();
+const clientInflight = new Map<string, Promise<AIAnalysisResponse>>();
+const CLIENT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+export function clearClientAiCache(): void {
+  clientInsightCache.clear();
+  clientInflight.clear();
+}
+
+function buildClientCacheKey(userScope: string, payload: AIAnalysisRequest): string {
+  const sortedEntries = Object.entries(payload.context_data)
+    .filter(([, v]) => v !== null && v !== undefined && v !== "")
+    .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify([
+    userScope,
+    payload.idea_id ?? "",
+    payload.target,
+    payload.category_id ?? "",
+    payload.city_id ?? "",
+    payload.business_stage ?? "",
+    sortedEntries,
+  ]);
+}
+
 export async function requestBusinessInsight(
   payload: AIAnalysisRequest,
   accessToken: string,
+  options: { userScope?: string; signal?: AbortSignal; forceRefresh?: boolean } = {},
 ): Promise<AIAnalysisResponse> {
-  const apiBase = getPublicEnv().NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
-  const res = await fetch(`${apiBase}/api/v1/ai/analyze`, {
+  const userScope = options.userScope ?? "";
+  const canCache = Boolean(userScope) && !options.forceRefresh;
+  const cacheKey = canCache ? buildClientCacheKey(userScope, payload) : null;
+
+  if (cacheKey) {
+    const hit = clientInsightCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < CLIENT_CACHE_TTL_MS) {
+      return {
+        ...hit.data,
+        cache_hit: true,
+        usage: { ...hit.data.usage, cache_hit: true, latency_ms: 0 },
+      };
+    }
+    const existing = clientInflight.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+  }
+
+  const reqPromise = apiRequest<AIAnalysisResponse>("/api/v1/ai/analyze", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-    },
+    accessToken,
+    timeoutMs: 18000,
+    externalSignal: options.signal,
     body: JSON.stringify(payload),
-    cache: "no-store",
-  });
+  })
+    .then((data) => {
+      if (cacheKey && data.source === "gemini") {
+        clientInsightCache.set(cacheKey, { at: Date.now(), data });
+      }
+      return data;
+    })
+    .finally(() => {
+      if (cacheKey) {
+        clientInflight.delete(cacheKey);
+      }
+    });
 
-  if (res.status === 429) {
-    const retryAfter = res.headers.get("Retry-After");
-    throw new Error(
-      `AI rate limit reached (12/min).${retryAfter ? ` Try again in ${retryAfter}s.` : " Please wait a moment."}`,
-    );
+  if (cacheKey) {
+    clientInflight.set(cacheKey, reqPromise);
   }
-
-  if (!res.ok) {
-    throw new Error(`AI service returned HTTP ${res.status}.`);
-  }
-
-  return (await res.json()) as AIAnalysisResponse;
+  return reqPromise;
 }
+
+export { ApiError };
 
 export function buildDemoFallbackInsight(
   target: AnalysisTarget,
@@ -162,6 +213,7 @@ export function buildDemoFallbackInsight(
     rejection_reason: null,
     error_code: "demo_offline",
     retryable: false,
+    cache_hit: false,
     usage: {
       prompt_tokens: 0,
       output_tokens: 0,
@@ -169,6 +221,7 @@ export function buildDemoFallbackInsight(
       latency_ms: 0,
       attempts: 0,
       fallback_used: true,
+      cache_hit: false,
     },
     generated_at: now,
   };

@@ -37,9 +37,11 @@ class Settings(BaseSettings):
     gemini_model_complex: str | None = None
     gemini_model_general: str | None = None
     gemini_model_fast: str | None = None
-    gemini_timeout_seconds: float = 15.0
-    gemini_max_retries: int = 1
-    gemini_max_output_tokens: int = 2048
+    # Serverless-safe defaults: keep below Vercel's function limit so CORS headers are preserved.
+    gemini_timeout_seconds: float = 8.0
+    gemini_max_retries: int = 0
+    gemini_max_output_tokens: int = 4096
+    gemini_cache_ttl_seconds: int = 600
 
     # Radar Trends via SerpApi (server-side only; optional — missing key marks signal unavailable)
     serpapi_key: SecretStr | None = None

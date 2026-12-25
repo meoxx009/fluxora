@@ -198,4 +198,4 @@ def analyze_context(
         )
 
     settings: Settings = request.app.state.settings
-    return generate_business_insight(body, settings)
+    return generate_business_insight(body, settings, user_id=user.id)

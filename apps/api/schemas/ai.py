@@ -110,8 +110,11 @@ class AIUsageMetrics(BaseModel):
     output_tokens: int = 0
     total_tokens: int = 0
     latency_ms: int = 0
+    gemini_ms: int = 0
     attempts: int = 0
     fallback_used: bool = False
+    cache_hit: bool = False
+    prompt_version: str = "v2.0"
 
 
 class AIAnalysisRequest(BaseModel):
@@ -140,6 +143,7 @@ class AIAnalysisResponse(BaseModel):
     rejection_reason: str | None = None
     error_code: str | None = None
     retryable: bool = False
+    cache_hit: bool = False
     usage: AIUsageMetrics = Field(default_factory=AIUsageMetrics)
     generated_at: str
 
