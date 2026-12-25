@@ -10,7 +10,7 @@ from core.business_foundation import (
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 UP_SQL = REPO_ROOT / "supabase" / "migrations" / "006_multi_business_foundation.sql"
-DOWN_SQL = REPO_ROOT / "supabase" / "migrations" / "006_multi_business_foundation.down.sql"
+DOWN_SQL = REPO_ROOT / "supabase" / "rollbacks" / "006_multi_business_foundation.down.sql"
 
 EXPECTED_CATEGORIES = [
     "food_restaurants",
