@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
   Input,
+  Skeleton,
 } from "@/components/ui";
 import {
   fetchApprovedReviews,
@@ -165,8 +166,16 @@ export function ReviewsSection() {
 
           <div className="min-w-0 flex-1">
             {loadingList ? (
-              <div className="rounded-lg border border-ice bg-surface px-4 py-3 text-xs text-ink-muted">
-                Loading approved reviews…
+              <div
+                className="flex flex-col gap-2 rounded-lg border border-ice bg-surface px-4 py-3"
+                aria-busy="true"
+                aria-label="Loading approved reviews"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <Skeleton className="h-3.5 w-20" />
+                  <Skeleton className="h-3 w-28" />
+                </div>
+                <Skeleton className="h-4 w-full" />
               </div>
             ) : !activeReview ? (
               <div

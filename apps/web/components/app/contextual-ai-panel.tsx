@@ -12,6 +12,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Skeleton,
 } from "@/components/ui";
 import {
   ApiError,
@@ -235,21 +236,26 @@ export function ContextualAiPanel({
       {(loading || errorInfo || result) && (
         <CardContent className="flex flex-col gap-4 border-t border-ice pt-4">
           {loading && (
-            <div
-              className="rounded-lg border border-ice bg-linen/60 p-4 text-xs text-ink-muted"
-              role="status"
-            >
-              <p className="font-semibold text-ink">
-                Instant deterministic summary (while Gemini analyzes…)
-              </p>
-              <ul className="mt-1.5 list-disc space-y-1 pl-4">
-                {(demoSummaryLines.length > 0
-                  ? demoSummaryLines
-                  : ["Module calculations remain interactive while AI generates explanations."]
-                ).map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
+            <div className="flex flex-col gap-3" role="status" aria-busy="true">
+              <div className="rounded-lg border border-ice bg-linen/60 p-4 text-xs text-ink-muted">
+                <p className="font-semibold text-ink">
+                  Instant deterministic summary (while Gemini analyzes…)
+                </p>
+                <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                  {(demoSummaryLines.length > 0
+                    ? demoSummaryLines
+                    : ["Module calculations remain interactive while AI generates explanations."]
+                  ).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-hidden="true">
+                <Skeleton className="h-20 w-full rounded-lg" />
+                <Skeleton className="h-20 w-full rounded-lg" />
+                <Skeleton className="h-20 w-full rounded-lg" />
+                <Skeleton className="h-20 w-full rounded-lg" />
+              </div>
             </div>
           )}
 
