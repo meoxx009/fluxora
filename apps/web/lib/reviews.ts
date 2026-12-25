@@ -2,12 +2,37 @@ import { z } from "zod";
 
 import { ApiError, apiRequest } from "@/lib/api";
 
+export type ReviewStatus = "pending" | "approved" | "rejected";
+
 export interface PublicReview {
   id: string;
   full_name: string;
   rating: number;
   review_text: string;
   created_at: string;
+}
+
+export interface AdminReview extends PublicReview {
+  email: string;
+  status: ReviewStatus;
+  moderated_at: string | null;
+}
+
+export interface AdminReviewListResponse {
+  items: AdminReview[];
+  status: ReviewStatus;
+  total_count: number | null;
+  total_returned: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+  next_offset: number | null;
+}
+
+export interface ReviewModerationResult {
+  id: string;
+  status: "approved" | "rejected";
+  moderated_at: string;
 }
 
 export interface PublicReviewsPage {
@@ -190,4 +215,42 @@ export async function submitCustomerReview(
     }
     throw new Error("Could not submit your review right now. Please try again.");
   }
+}
+
+export async function fetchAdminReviews(opts: {
+  status: ReviewStatus;
+  accessToken: string;
+  limit?: number;
+  offset?: number;
+  signal?: AbortSignal;
+}): Promise<AdminReviewListResponse> {
+  const limit = opts.limit ?? 20;
+  const offset = opts.offset ?? 0;
+  return apiRequest<AdminReviewListResponse>(
+    `/api/v1/reviews/admin?status=${encodeURIComponent(opts.status)}&limit=${limit}&offset=${offset}`,
+    {
+      method: "GET",
+      accessToken: opts.accessToken,
+      timeoutMs: 10000,
+      retries: 0,
+      externalSignal: opts.signal,
+    },
+  );
+}
+
+export async function moderateReview(opts: {
+  reviewId: string;
+  status: "approved" | "rejected";
+  accessToken: string;
+}): Promise<ReviewModerationResult> {
+  return apiRequest<ReviewModerationResult>(
+    `/api/v1/reviews/${encodeURIComponent(opts.reviewId)}/moderate`,
+    {
+      method: "PATCH",
+      accessToken: opts.accessToken,
+      timeoutMs: 10000,
+      retries: 0,
+      body: JSON.stringify({ status: opts.status }),
+    },
+  );
 }

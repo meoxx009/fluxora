@@ -121,7 +121,8 @@ export function ShowReviewsTrigger() {
     setOpen(nextOpen);
     if (nextOpen) {
       setView("list");
-      fetchFirstPage(false);
+      // Always refresh if empty or previously errored so newly approved reviews appear immediately.
+      fetchFirstPage(items.length === 0 || Boolean(error));
     }
   };
 

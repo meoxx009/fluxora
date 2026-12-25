@@ -236,3 +236,108 @@ def test_public_get_returns_approved_aggregate_summary_without_email(
     assert "email" not in res.text
     for sel in seen_selects:
         assert sel is None or "email" not in sel
+
+
+def test_admin_list_enforces_auth_admin_emails_and_no_store(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    review_uuid = "00000000-0000-0000-0000-000000000042"
+    orig_client = reviews_router_mod.httpx.Client
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        assert req.url.params.get("status") == "eq.pending"
+        return httpx.Response(
+            200,
+            headers={"content-range": "0-0/1"},
+            json=[
+                {
+                    "id": review_uuid,
+                    "full_name": "Pending Founder",
+                    "email": "private-pending@example.in",
+                    "rating": 5,
+                    "review_text": "Waiting for explicit admin approval.",
+                    "status": "pending",
+                    "created_at": "2026-12-25T12:00:00Z",
+                    "moderated_at": None,
+                }
+            ],
+        )
+
+    monkeypatch.setattr(
+        reviews_router_mod.httpx,
+        "Client",
+        lambda *_a, **_k: orig_client(transport=httpx.MockTransport(handler)),
+    )
+
+    # 1. Missing ADMIN_EMAILS fails closed (403) even for a valid JWT.
+    with TestClient(create_app(_settings(admin_emails=""), enforce_config=False)) as client:
+        res_empty = client.get(
+            "/api/v1/reviews/admin?status=pending",
+            headers={"Authorization": f"Bearer {_token('admin@fluxora.example')}"},
+        )
+        assert res_empty.status_code == 403
+
+    with TestClient(create_app(_settings(), enforce_config=False)) as client:
+        # 2. Unauthenticated rejected (401)
+        assert client.get("/api/v1/reviews/admin").status_code == 401
+        # 3. Invalid JWT rejected (401)
+        assert (
+            client.get(
+                "/api/v1/reviews/admin",
+                headers={"Authorization": "Bearer not-a-valid-jwt"},
+            ).status_code
+            == 401
+        )
+        # 4. Non-admin rejected (403)
+        assert (
+            client.get(
+                "/api/v1/reviews/admin",
+                headers={"Authorization": f"Bearer {_token('user@other.example')}"},
+            ).status_code
+            == 403
+        )
+        # 5. Authorized admin receives pending rows + private email + Cache-Control: no-store
+        ok = client.get(
+            "/api/v1/reviews/admin?status=pending&limit=20&offset=0",
+            headers={"Authorization": f"Bearer {_token('admin@fluxora.example')}"},
+        )
+        assert ok.status_code == 200
+        assert ok.headers.get("Cache-Control") == "no-store"
+        body = ok.json()
+        assert body["status"] == "pending"
+        assert body["total_count"] == 1
+        assert body["items"][0]["email"] == "private-pending@example.in"
+        assert body["items"][0]["status"] == "pending"
+
+
+def test_moderation_reject_keeps_review_hidden_and_invalidates_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from core.cache import approved_reviews_cache
+
+    review_uuid = "00000000-0000-0000-0000-000000000055"
+    approved_reviews_cache.set("approved_reviews:6:0", "stale-sentinel")
+    captured_payloads: list[str] = []
+    orig_client = reviews_router_mod.httpx.Client
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        captured_payloads.append(req.content.decode("utf-8"))
+        return httpx.Response(200, json=[{"id": review_uuid}])
+
+    monkeypatch.setattr(
+        reviews_router_mod.httpx,
+        "Client",
+        lambda *_a, **_k: orig_client(transport=httpx.MockTransport(handler)),
+    )
+    with TestClient(create_app(_settings(), enforce_config=False)) as client:
+        res = client.patch(
+            f"/api/v1/reviews/{review_uuid}/moderate",
+            headers={"Authorization": f"Bearer {_token('admin@fluxora.example')}"},
+            json={"status": "rejected"},
+        )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "rejected"
+    assert body["moderated_at"]
+    assert '"status": "rejected"' in captured_payloads[0] or '"status":"rejected"' in captured_payloads[0]
+    assert approved_reviews_cache.get("approved_reviews:6:0") is None

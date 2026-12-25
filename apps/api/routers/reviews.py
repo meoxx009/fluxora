@@ -23,10 +23,13 @@ from core.cache import approved_reviews_cache
 from core.config import Settings
 from core.rate_limit import SlidingWindowRateLimiter
 from schemas.reviews import (
+    AdminReview,
+    AdminReviewListResponse,
     PublicReview,
     ReviewListResponse,
     ReviewModerationRequest,
     ReviewModerationResponse,
+    ReviewStatus,
     ReviewSubmissionRequest,
     ReviewSubmissionResponse,
 )
@@ -253,6 +256,93 @@ def submit_review(
     )
 
 
+def _require_admin_user(request: Request, user: AuthenticatedUser) -> Settings:
+    """Fail-closed server-side admin check using ADMIN_EMAILS from backend env."""
+    settings: Settings = request.app.state.settings
+    admin_emails = settings.admin_email_set
+    caller_email = (user.email or "").strip().lower()
+    if not admin_emails or not caller_email or caller_email not in admin_emails:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin moderation access is required.",
+        )
+    return settings
+
+
+@reviews_router.get("/admin", response_model=AdminReviewListResponse)
+def list_admin_reviews(
+    request: Request,
+    response: Response,
+    status_filter: ReviewStatus = Query(default="pending", alias="status"),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=5000),
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> AdminReviewListResponse:
+    """Protected admin-only paginated listing for pending, approved, and rejected reviews."""
+    settings = _require_admin_user(request, user)
+    base, svc = _require_supabase_service(settings)
+    response.headers["Cache-Control"] = "no-store"
+
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.get(
+                f"{base}/rest/v1/reviews"
+                f"?select=id,full_name,email,rating,review_text,status,created_at,moderated_at"
+                f"&status=eq.{status_filter}"
+                f"&order=created_at.desc,id.desc&limit={limit + 1}&offset={offset}",
+                headers=_svc_headers(svc, prefer="count=exact"),
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not load reviews for moderation right now.",
+        ) from exc
+
+    if resp.status_code != 200:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not retrieve reviews from storage.",
+        )
+
+    raw_items = resp.json()
+    has_more = isinstance(raw_items, list) and len(raw_items) > limit
+    page_rows = raw_items[:limit] if isinstance(raw_items, list) else []
+    items = [
+        AdminReview(
+            id=str(row["id"]),
+            full_name=str(row["full_name"]),
+            email=str(row["email"]),
+            rating=int(row["rating"]),
+            review_text=str(row["review_text"]),
+            status=row["status"],
+            created_at=str(row["created_at"]),
+            moderated_at=str(row["moderated_at"]) if row.get("moderated_at") else None,
+        )
+        for row in page_rows
+        if isinstance(row, dict)
+    ]
+
+    total_count: int | None = None
+    content_range = resp.headers.get("content-range", "")
+    if "/" in content_range:
+        total_part = content_range.rsplit("/", 1)[1].strip()
+        if total_part.isdigit():
+            total_count = max(int(total_part), offset + len(items))
+    if total_count is None and offset == 0 and not has_more:
+        total_count = len(items)
+
+    return AdminReviewListResponse(
+        items=items,
+        status=status_filter,
+        total_count=total_count,
+        total_returned=len(items),
+        limit=limit,
+        offset=offset,
+        has_more=has_more,
+        next_offset=offset + len(items) if has_more else None,
+    )
+
+
 @reviews_router.patch("/{review_id}/moderate", response_model=ReviewModerationResponse)
 def moderate_review(
     review_id: str,
@@ -261,14 +351,7 @@ def moderate_review(
     user: AuthenticatedUser = Depends(get_current_user),
 ) -> ReviewModerationResponse:
     """Explicit admin moderation endpoint. Fails closed unless caller email is in ADMIN_EMAILS."""
-    settings: Settings = request.app.state.settings
-    admin_emails = settings.admin_email_set
-    caller_email = (user.email or "").strip().lower()
-    if not admin_emails or caller_email not in admin_emails:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin moderation access is required.",
-        )
+    settings = _require_admin_user(request, user)
 
     try:
         validated_id = str(uuid.UUID(review_id))

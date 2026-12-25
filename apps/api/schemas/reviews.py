@@ -53,3 +53,27 @@ class ReviewModerationResponse(BaseModel):
     id: str
     status: ReviewStatus
     moderated_at: str
+
+
+class AdminReview(BaseModel):
+    """Protected admin-only projection including private email and moderation state."""
+
+    id: str
+    full_name: str
+    email: str
+    rating: int = Field(ge=1, le=5)
+    review_text: str
+    status: ReviewStatus
+    created_at: str
+    moderated_at: str | None = None
+
+
+class AdminReviewListResponse(BaseModel):
+    items: list[AdminReview] = Field(default_factory=list)
+    status: ReviewStatus
+    total_count: int | None = None
+    total_returned: int = 0
+    limit: int
+    offset: int
+    has_more: bool = False
+    next_offset: int | None = None
