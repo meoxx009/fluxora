@@ -57,21 +57,21 @@ Captured directly from the local production build (`docs/screenshots/`). Hero va
 <table>
   <tr>
     <td width="72%" valign="top">
-      <img src="docs/screenshots/polish-v1-1440-hero.png" alt="FLUXORA landing hero at 1440px showing live-computed sample profit range" width="100%" /><br/>
+      <img src="docs/screenshots/polish-v1-1440-hero.webp" alt="FLUXORA landing hero at 1440px showing live-computed sample profit range" width="100%" /><br/>
       <sub><strong>Landing Hero (1440px)</strong> — Real computed P10/P50/P90 &amp; break-even from <code>demo.ts</code> (5,000 runs, seed 42), tagged <em>Sample data</em>.</sub>
     </td>
     <td width="28%" valign="top">
-      <img src="docs/screenshots/polish-v1-360-hero.png" alt="FLUXORA landing hero at 360px mobile viewport" width="100%" /><br/>
+      <img src="docs/screenshots/polish-v1-360-hero.webp" alt="FLUXORA landing hero at 360px mobile viewport" width="100%" /><br/>
       <sub><strong>Mobile (360px)</strong> — Zero horizontal overflow.</sub>
     </td>
   </tr>
   <tr>
     <td width="72%" valign="top">
-      <img src="docs/screenshots/blueprint-v1-1440-app.png" alt="Signed-in Business Blueprint workspace showing saved Finance and Simulator results" width="100%" /><br/>
+      <img src="docs/screenshots/blueprint-v1-1440-app.webp" alt="Signed-in Business Blueprint workspace showing saved Finance and Simulator results" width="100%" /><br/>
       <sub><strong>Business Blueprint (<code>/app</code>, E2E test idea)</strong> — Reads saved module snapshots only; missing modules show <em>"Not done yet"</em>.</sub>
     </td>
     <td width="28%" valign="top">
-      <img src="docs/screenshots/suppliers-v1-360-demo.png" alt="Suppliers shortlist honest empty state at 360px" width="100%" /><br/>
+      <img src="docs/screenshots/suppliers-v1-360-demo.webp" alt="Suppliers shortlist honest empty state at 360px" width="100%" /><br/>
       <sub><strong>Suppliers (360px, <code>/demo</code>)</strong> — Honest empty state until real CSV data is imported.</sub>
     </td>
   </tr>
