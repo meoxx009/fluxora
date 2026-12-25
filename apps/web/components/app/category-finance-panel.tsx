@@ -35,7 +35,11 @@ const RunRateProjectionChart = dynamic(
   () => import("@/components/charts/multi-business-charts").then((m) => m.RunRateProjectionChart),
   { ssr: false, loading: chartFallback },
 );
-import { BUSINESS_CATEGORIES, type BusinessCategoryId } from "@/lib/business-foundation";
+import {
+  BUSINESS_CATEGORIES,
+  type BusinessCategoryId,
+  type BusinessStageId,
+} from "@/lib/business-foundation";
 import {
   buildBreakEvenSeries,
   buildCostBreakdownData,
@@ -46,12 +50,21 @@ import {
   getCategoryFinanceProfile,
   getDefaultCategoryValues,
 } from "@/lib/category-finance";
-import { formatInr, formatPayback } from "@/lib/finance";
+import {
+  formatContributionMarginPct,
+  formatInr,
+  formatPayback,
+  type FinanceInputs,
+} from "@/lib/finance";
 
 export function CategoryFinancePanel({
   initialCategory = "food_restaurants",
+  businessStage = null,
+  onApplyToPlanner,
 }: {
   initialCategory?: BusinessCategoryId;
+  businessStage?: BusinessStageId | null;
+  onApplyToPlanner?: (inputs: FinanceInputs, categoryId: BusinessCategoryId) => void;
 }) {
   const [categoryId, setCategoryId] = React.useState<BusinessCategoryId>(initialCategory);
   const [values, setValues] = React.useState<Record<string, number>>(() =>
@@ -90,6 +103,11 @@ export function CategoryFinancePanel({
               Category Finance Explorer (15 Business Types)
             </CardTitle>
             <ProvenanceBadge provenance="assumption" />
+            <Badge variant="neutral" className="tracking-normal normal-case">
+              {businessStage === "ongoing"
+                ? "Estimate — compare against actuals"
+                : "Estimated from editable assumptions"}
+            </Badge>
           </div>
           <CardDescription>{profile.summary}</CardDescription>
         </div>
@@ -156,18 +174,33 @@ export function CategoryFinancePanel({
           </Banner>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <MetricTile label="Monthly revenue" value={formatInr(calc.value.revenue)} />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               <MetricTile
-                label="Monthly cash needed"
-                value={formatInr(calc.value.monthlyCashRequirement)}
+                label="Monthly revenue (est.)"
+                value={formatInr(calc.value.revenue)}
+                sub="Net of returns / wastage"
               />
               <MetricTile
-                label="Net profit / loss"
+                label="Total expenses (est.)"
+                value={formatInr(calc.value.monthlyCashRequirement)}
+                sub="Fixed + ads + variable costs"
+              />
+              <MetricTile
+                label="Contribution margin"
+                value={formatInr(calc.value.contributionMargin)}
+                sub={`${formatContributionMarginPct(calc.value.financeOutputs.contributionMarginPct)} per unit / order`}
+              />
+              <MetricTile
+                label="Gross profit (est.)"
+                value={formatInr(calc.value.grossProfit)}
+                sub="Revenue minus variable costs"
+              />
+              <MetricTile
+                label="Net profit / loss (est.)"
                 value={formatInr(calc.value.netProfit)}
                 sub={
                   calc.value.profitMarginPct !== null
-                    ? `${(calc.value.profitMarginPct * 100).toFixed(1)}% margin`
+                    ? `${(calc.value.profitMarginPct * 100).toFixed(1)}% net margin`
                     : "No revenue"
                 }
               />
@@ -181,6 +214,24 @@ export function CategoryFinancePanel({
                 sub={`Payback: ${formatPayback(calc.value.financeOutputs)}`}
               />
             </div>
+
+            {onApplyToPlanner && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ice bg-linen/50 px-4 py-3 text-xs">
+                <p className="text-ink-muted">
+                  Apply these deterministic <strong>{profile.title}</strong> assumptions into the
+                  main Finance Planner so Decision Simulator stays mathematically matched.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  data-testid="apply-category-to-planner"
+                  onClick={() => onApplyToPlanner(calc.value.financeInputs, categoryId)}
+                >
+                  Apply to Finance Planner
+                </Button>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div className="rounded-lg border border-ice bg-surface p-3">

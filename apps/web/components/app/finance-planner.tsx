@@ -650,7 +650,17 @@ export function FinancePlanner({
         </aside>
       </div>
 
-      <CategoryFinancePanel initialCategory={initialCategoryId ?? "food_restaurants"} />
+      <CategoryFinancePanel
+        initialCategory={initialCategoryId ?? "food_restaurants"}
+        businessStage={businessStage}
+        onApplyToPlanner={(mappedInputs) => {
+          setDraft(financeInputsToDraft(mappedInputs));
+          setTouched(true);
+          setSaveError(null);
+          setSaveState("idle");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
 
       <ContextualAiPanel
         mode={mode}

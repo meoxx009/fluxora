@@ -60,6 +60,10 @@ describe("Phase 3 — Multi-business Finance & Simulator parity", () => {
       const m = res.value;
       expect(Number.isFinite(m.revenue)).toBe(true);
       expect(Number.isFinite(m.netProfit)).toBe(true);
+      expect(Number.isFinite(m.contributionMargin)).toBe(true);
+      expect(m.grossProfit).toBeCloseTo(m.revenue - m.variableExpenses, 6);
+      expect(m.monthlyCashRequirement).toBeCloseTo(m.fixedExpenses + m.variableExpenses, 6);
+      expect(m.netProfit).toBeCloseTo(m.grossProfit - m.fixedExpenses, 6);
       expect(m.monthlyCashRequirement).toBeGreaterThanOrEqual(0);
       expect(m.startupInvestment).toBeGreaterThanOrEqual(0);
 
