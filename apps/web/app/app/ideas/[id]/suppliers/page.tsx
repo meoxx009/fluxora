@@ -19,7 +19,7 @@ export default async function IdeaSuppliersPage({ params }: { params: Promise<{ 
 
   const { data: idea } = await supabase
     .from("ideas")
-    .select("id, title, business_type")
+    .select("id, title, business_type, city, category_id, city_id, business_stage")
     .eq("id", id)
     .maybeSingle();
 
@@ -52,6 +52,9 @@ export default async function IdeaSuppliersPage({ params }: { params: Promise<{ 
       userId={user.id}
       ideaTitle={idea.title}
       businessType={idea.business_type}
+      initialCategoryId={idea.category_id ?? null}
+      initialCityId={idea.city_id ?? null}
+      businessStage={idea.business_stage ?? null}
       suppliers={suppliers}
       initialShortlistedIds={shortlistedIds}
       loadError={loadError}

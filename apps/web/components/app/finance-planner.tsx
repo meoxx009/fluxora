@@ -198,10 +198,19 @@ const INPUT_GROUPS: ReadonlyArray<{
   },
 ];
 
+import {
+  type BusinessCategoryId,
+  type BusinessStageId,
+  type MpCityId,
+} from "@/lib/business-foundation";
+
 export interface FinancePlannerProps {
   mode: "demo" | "app";
   ideaId?: string;
   userId?: string;
+  initialCategoryId?: BusinessCategoryId | null;
+  initialCityId?: MpCityId | null;
+  businessStage?: BusinessStageId | null;
   initialInputs: FinanceInputs | null;
   initialUpdatedAt?: string | null;
   loadError?: string | null;
@@ -213,6 +222,9 @@ export function FinancePlanner({
   mode,
   ideaId,
   userId,
+  initialCategoryId = null,
+  initialCityId = null,
+  businessStage = null,
   initialInputs,
   initialUpdatedAt = null,
   loadError = null,
@@ -638,7 +650,7 @@ export function FinancePlanner({
         </aside>
       </div>
 
-      <CategoryFinancePanel />
+      <CategoryFinancePanel initialCategory={initialCategoryId ?? "food_restaurants"} />
 
       <ContextualAiPanel
         mode={mode}
@@ -646,6 +658,9 @@ export function FinancePlanner({
         title="Finance Planner AI Explanation"
         description="Explains unit costs, contribution margin, break-even, and profit or loss from your numbers."
         ideaId={ideaId}
+        categoryId={initialCategoryId}
+        cityId={initialCityId}
+        businessStage={businessStage}
         contextData={{
           contributionMargin: outputs?.contributionMargin ?? null,
           contributionMarginPct: outputs?.contributionMarginPct ?? null,

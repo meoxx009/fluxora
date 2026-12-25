@@ -4,6 +4,7 @@ import { ArrowRight, CircleDashed } from "lucide-react";
 
 import { WORKSPACE_MODULES, getWorkspaceHref } from "@/components/app/workspace-nav";
 import {
+  Badge,
   Button,
   Card,
   CardContent,
@@ -12,6 +13,7 @@ import {
   CardTitle,
   ProvenanceBadge,
 } from "@/components/ui";
+import { getCategoryById, getCityById } from "@/lib/business-foundation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const INR_FORMATTER = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
@@ -23,7 +25,9 @@ export default async function IdeaOverviewPage({ params }: { params: Promise<{ i
   const supabase = await createSupabaseServerClient();
   const { data: idea } = await supabase
     .from("ideas")
-    .select("id, title, business_type, city, budget_inr, selected_opportunity")
+    .select(
+      "id, title, business_type, city, budget_inr, category_id, city_id, district, business_stage, selected_opportunity",
+    )
     .eq("id", id)
     .maybeSingle();
 
@@ -34,18 +38,26 @@ export default async function IdeaOverviewPage({ params }: { params: Promise<{ i
   const basePath = `/app/ideas/${idea.id}`;
   const isSample =
     (idea.selected_opportunity as { provenance?: string } | null)?.provenance === "sample";
+  const canonicalCategory = getCategoryById(idea.category_id);
+  const canonicalCity = getCityById(idea.city_id);
 
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <p className="type-label text-ink-muted">Idea workspace</p>
+          {idea.business_stage && (
+            <Badge variant="neutral" className="uppercase">
+              {idea.business_stage}
+            </Badge>
+          )}
           {isSample && <ProvenanceBadge provenance="sample" />}
         </div>
         <h1 className="type-h1 text-ink">{idea.title}</h1>
         <p className="type-body max-w-2xl text-ink-muted">
-          {idea.business_type} · {idea.city} · Initial budget ₹
-          {INR_FORMATTER.format(idea.budget_inr)}.
+          {canonicalCategory ? canonicalCategory.name : idea.business_type} ·{" "}
+          {canonicalCity ? `${canonicalCity.name}, ${canonicalCity.state}` : idea.city} · Initial
+          budget ₹{INR_FORMATTER.format(idea.budget_inr)}.
         </p>
       </div>
 

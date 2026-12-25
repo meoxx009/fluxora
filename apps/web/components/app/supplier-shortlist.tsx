@@ -37,12 +37,22 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
+import {
+  getCityById,
+  type BusinessCategoryId,
+  type BusinessStageId,
+  type MpCityId,
+} from "@/lib/business-foundation";
+
 export interface SupplierShortlistProps {
   mode: "demo" | "app";
   ideaId?: string;
   userId?: string;
   ideaTitle: string;
   businessType: string;
+  initialCategoryId?: BusinessCategoryId | null;
+  initialCityId?: MpCityId | null;
+  businessStage?: BusinessStageId | null;
   suppliers: SupplierRow[];
   initialShortlistedIds?: string[];
   loadError?: string | null;
@@ -54,14 +64,21 @@ export function SupplierShortlist({
   userId,
   ideaTitle,
   businessType,
+  initialCategoryId = null,
+  initialCityId = null,
+  businessStage = null,
   suppliers,
   initialShortlistedIds = [],
   loadError = null,
 }: SupplierShortlistProps) {
   const inferredCategory = React.useMemo(() => inferSupplierCategory(businessType), [businessType]);
+  const initialCityName = React.useMemo(
+    () => (initialCityId ? (getCityById(initialCityId)?.name ?? "ALL") : "ALL"),
+    [initialCityId],
+  );
   const [category, setCategory] = React.useState<SupplierCategory | "all">(inferredCategory);
   const [selectedState, setSelectedState] = React.useState<string>("ALL");
-  const [selectedCity, setSelectedCity] = React.useState<string>("ALL");
+  const [selectedCity, setSelectedCity] = React.useState<string>(initialCityName);
   const [moqFilter, setMoqFilter] = React.useState<MoqFilter>("all");
   const [sortBy, setSortBy] = React.useState<SupplierSortKey>("name_asc");
   const [search, setSearch] = React.useState<string>("");
@@ -637,6 +654,9 @@ export function SupplierShortlist({
         title="Supplier Fit AI Explanation"
         description="Explains why listed or shortlisted suppliers may fit your business without claiming quality verification."
         ideaId={ideaId}
+        categoryId={initialCategoryId}
+        cityId={initialCityId}
+        businessStage={businessStage}
         contextData={{
           title: ideaTitle,
           business_type: businessType,
