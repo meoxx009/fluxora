@@ -51,6 +51,7 @@ import {
   type SimulatorBoundsDraft,
 } from "@/lib/simulator-form";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { BusinessCategoryId, BusinessStageId, MpCityId } from "@/lib/business-foundation";
 import { cn } from "@/lib/utils";
 
 interface RangeSliderProps {
@@ -109,6 +110,9 @@ export interface SimulatorWorkspaceProps {
   userId?: string;
   financeInputs: FinanceInputs | null;
   initialScenarios?: SavedSimulationRecord[];
+  categoryId?: BusinessCategoryId | null;
+  cityId?: MpCityId | null;
+  businessStage?: BusinessStageId | null;
   loadError?: string | null;
 }
 
@@ -118,6 +122,9 @@ export function SimulatorWorkspace({
   userId,
   financeInputs,
   initialScenarios = [],
+  categoryId = null,
+  cityId = null,
+  businessStage = null,
   loadError = null,
 }: SimulatorWorkspaceProps) {
   const [overrides, setOverrides] = React.useState<Required<ScenarioOverrides>>({
@@ -889,6 +896,9 @@ export function SimulatorWorkspace({
         title="Decision Simulator AI Explanation"
         description="Explains scenario differences, P10/P50/P90 range, and downside risks without guaranteeing profit."
         ideaId={ideaId}
+        categoryId={categoryId}
+        cityId={cityId}
+        businessStage={businessStage}
         contextData={{
           scenario_name: scenarioName,
           saved_scenario_count: savedScenarios.length,

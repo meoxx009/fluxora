@@ -35,7 +35,7 @@ export default async function IdeaOverviewPage({ params }: { params: Promise<{ i
     supabase
       .from("ideas")
       .select(
-        "id, title, business_type, city, budget_inr, category_id, city_id, district, business_stage, selected_opportunity, updated_at",
+        "id, title, business_type, city, budget_inr, category_id, city_id, district, business_stage, stage_profile, selected_opportunity, updated_at",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -106,6 +106,24 @@ export default async function IdeaOverviewPage({ params }: { params: Promise<{ i
     product: string | null;
   }>;
 
+  const rawProfile =
+    idea.stage_profile && typeof idea.stage_profile === "object"
+      ? (idea.stage_profile as Record<string, unknown>)
+      : {};
+  const toOptNum = (v: unknown): number | null =>
+    typeof v === "number" && Number.isFinite(v) ? v : null;
+  const ongoingActuals =
+    idea.business_stage === "ongoing" &&
+    (toOptNum(rawProfile.current_monthly_revenue_inr) !== null ||
+      toOptNum(rawProfile.current_monthly_costs_inr) !== null ||
+      toOptNum(rawProfile.active_customers) !== null)
+      ? {
+          monthlyRevenue: toOptNum(rawProfile.current_monthly_revenue_inr),
+          monthlyExpenses: toOptNum(rawProfile.current_monthly_costs_inr),
+          activeCustomers: toOptNum(rawProfile.active_customers),
+        }
+      : null;
+
   const snapshot: DashboardSnapshotInput = {
     idea: {
       id: idea.id,
@@ -153,7 +171,7 @@ export default async function IdeaOverviewPage({ params }: { params: Promise<{ i
       directoryTotal: supplierIndex.length,
       supplierIndex,
     },
-    ongoingActuals: null,
+    ongoingActuals,
   };
 
   return (

@@ -18,14 +18,20 @@ export default async function IdeaSimulatorPage({ params }: { params: Promise<{ 
     redirect(`/login?next=${encodeURIComponent(`/app/ideas/${id}/simulator`)}`);
   }
 
-  const [{ data: finRow, error: finErr }, { data: simRows, error: simErr }] = await Promise.all([
-    supabase.from("finance_inputs").select("inputs").eq("idea_id", id).maybeSingle(),
-    supabase
-      .from("simulations")
-      .select("id, name, assumptions, result, created_at")
-      .eq("idea_id", id)
-      .order("created_at", { ascending: false }),
-  ]);
+  const [{ data: finRow, error: finErr }, { data: simRows, error: simErr }, { data: ideaRow }] =
+    await Promise.all([
+      supabase.from("finance_inputs").select("inputs").eq("idea_id", id).maybeSingle(),
+      supabase
+        .from("simulations")
+        .select("id, name, assumptions, result, created_at")
+        .eq("idea_id", id)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("ideas")
+        .select("category_id, city_id, business_stage")
+        .eq("id", id)
+        .maybeSingle(),
+    ]);
 
   const initialScenarios: SavedSimulationRecord[] = (simRows ?? [])
     .map((row) => coerceSavedSimulation(row))
@@ -43,6 +49,9 @@ export default async function IdeaSimulatorPage({ params }: { params: Promise<{ 
       userId={user.id}
       financeInputs={finErr ? null : coerceStoredFinanceInputs(finRow?.inputs)}
       initialScenarios={initialScenarios}
+      categoryId={ideaRow?.category_id ?? null}
+      cityId={ideaRow?.city_id ?? null}
+      businessStage={ideaRow?.business_stage ?? null}
       loadError={loadError}
     />
   );

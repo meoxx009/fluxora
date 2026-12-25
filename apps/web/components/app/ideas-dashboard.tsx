@@ -37,10 +37,18 @@ import {
   type MpCityId,
 } from "@/lib/business-foundation";
 import {
+  BUSINESS_STAGE_OPTIONS,
   CANONICAL_SAMPLE_IDEAS,
+  DURATION_QUICK_OPTIONS,
+  INVESTMENT_READINESS_OPTIONS,
   buildCanonicalIdeaDbPayload,
+  formatDurationLabel,
+  normalizeDurationToMonths,
   type CanonicalSampleIdea,
+  type DurationPreset,
+  type DurationUnit,
 } from "@/lib/business-selectors";
+import { cn } from "@/lib/utils";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -54,6 +62,7 @@ export interface IdeaSummary {
   city_id?: MpCityId | null;
   district?: string | null;
   business_stage?: BusinessStageId | null;
+  stage_profile?: Record<string, unknown> | null;
   selected_opportunity: { provenance?: string; label?: string } | null;
   created_at: string;
   updated_at: string;
@@ -61,7 +70,7 @@ export interface IdeaSummary {
 
 const INR_FORMATTER = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 const IDEA_SELECT_COLS =
-  "id, title, business_type, city, budget_inr, category_id, city_id, district, business_stage, selected_opportunity, created_at, updated_at";
+  "id, title, business_type, city, budget_inr, category_id, city_id, district, business_stage, stage_profile, selected_opportunity, created_at, updated_at";
 
 export function IdeasDashboard({
   initialIdeas,
@@ -87,6 +96,17 @@ export function IdeasDashboard({
   const [categoryId, setCategoryId] = React.useState<BusinessCategoryId | "">("");
   const [cityId, setCityId] = React.useState<MpCityId | "">("");
   const [budget, setBudget] = React.useState("200000");
+  const [businessStage, setBusinessStage] = React.useState<BusinessStageId>("idea");
+  // Planning-only fields
+  const [launchTimelineMonths, setLaunchTimelineMonths] = React.useState("");
+  const [investmentReadiness, setInvestmentReadiness] = React.useState("");
+  // Ongoing-only fields
+  const [durationPreset, setDurationPreset] = React.useState<DurationPreset>("6");
+  const [durationCustomValue, setDurationCustomValue] = React.useState("2");
+  const [durationCustomUnit, setDurationCustomUnit] = React.useState<DurationUnit>("years");
+  const [ongoingRev, setOngoingRev] = React.useState("");
+  const [ongoingCosts, setOngoingCosts] = React.useState("");
+  const [ongoingCustomers, setOngoingCustomers] = React.useState("");
 
   // Edit form fields
   const [editTitle, setEditTitle] = React.useState("");
@@ -98,9 +118,23 @@ export function IdeasDashboard({
     setCategoryId("");
     setCityId("");
     setBudget("200000");
+    setBusinessStage("idea");
+    setLaunchTimelineMonths("");
+    setInvestmentReadiness("");
+    setDurationPreset("6");
+    setDurationCustomValue("2");
+    setDurationCustomUnit("years");
+    setOngoingRev("");
+    setOngoingCosts("");
+    setOngoingCustomers("");
     setFormError(null);
     setFieldErrors({});
   }
+
+  const normalizedCustomPreview =
+    businessStage === "ongoing" && durationPreset === "custom"
+      ? normalizeDurationToMonths(durationCustomValue, durationCustomUnit)
+      : null;
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,6 +147,19 @@ export function IdeasDashboard({
       category_id: categoryId,
       city_id: cityId,
       budget_inr: budget,
+      business_stage: businessStage,
+      launch_timeline_months: businessStage === "planning" ? launchTimelineMonths : undefined,
+      investment_readiness: businessStage === "planning" ? investmentReadiness : undefined,
+      duration_preset: businessStage === "ongoing" ? durationPreset : undefined,
+      duration_custom_value:
+        businessStage === "ongoing" && durationPreset === "custom"
+          ? durationCustomValue
+          : undefined,
+      duration_custom_unit:
+        businessStage === "ongoing" && durationPreset === "custom" ? durationCustomUnit : undefined,
+      current_monthly_revenue_inr: businessStage === "ongoing" ? ongoingRev : undefined,
+      current_monthly_costs_inr: businessStage === "ongoing" ? ongoingCosts : undefined,
+      active_customers: businessStage === "ongoing" ? ongoingCustomers : undefined,
     });
     if (!built.ok) {
       setFieldErrors(built.fieldErrors);
@@ -362,6 +409,11 @@ export function IdeasDashboard({
             const canonicalCategory = getCategoryById(idea.category_id);
             const canonicalCity = getCityById(idea.city_id);
             const isLegacyUnmapped = !canonicalCategory || !canonicalCity;
+            const rawStage = (idea.business_stage ?? "idea").toUpperCase();
+            const rawDuration =
+              idea.stage_profile && typeof idea.stage_profile.business_duration_months === "number"
+                ? formatDurationLabel(idea.stage_profile.business_duration_months)
+                : null;
             return (
               <Card key={idea.id} variant="interactive" className="flex h-full flex-col">
                 <CardHeader className="gap-3">
@@ -369,7 +421,10 @@ export function IdeasDashboard({
                     <Badge variant="neutral" className="tracking-normal normal-case">
                       {canonicalCity ? `${canonicalCity.name}, ${canonicalCity.state}` : idea.city}
                     </Badge>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="powder" className="text-[10px] uppercase">
+                        {rawStage}
+                      </Badge>
                       {isLegacyUnmapped && (
                         <Badge variant="taupe" className="tracking-normal normal-case">
                           Map category/city
@@ -381,6 +436,7 @@ export function IdeasDashboard({
                   <CardTitle className="font-display text-xl">{idea.title}</CardTitle>
                   <CardDescription>
                     {canonicalCategory ? canonicalCategory.name : idea.business_type}
+                    {rawStage === "ONGOING" && rawDuration ? ` · Running ${rawDuration}` : ""}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="mt-auto pb-4">
@@ -429,7 +485,7 @@ export function IdeasDashboard({
           if (!nextOpen) resetCreateForm();
         }}
       >
-        <DialogContent className="overflow-visible">
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Create a new idea</DialogTitle>
             <DialogDescription>
@@ -476,6 +532,197 @@ export function IdeasDashboard({
                 required
               />
             </div>
+
+            {/* Required Business Stage selector */}
+            <fieldset className="flex flex-col gap-2">
+              <legend className="type-small font-medium text-ink">
+                Business Stage <span className="text-danger">*</span>
+              </legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {BUSINESS_STAGE_OPTIONS.map((opt) => {
+                  const selected = businessStage === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={selected}
+                      data-testid={`stage-option-${opt.id}`}
+                      onClick={() => {
+                        setBusinessStage(opt.id);
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          business_stage: "",
+                          business_duration_months: "",
+                        }));
+                      }}
+                      className={cn(
+                        "flex flex-col items-start gap-0.5 rounded-lg border px-3 py-2.5 text-left text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                        selected
+                          ? "border-ink bg-ink text-linen"
+                          : "border-ice bg-surface text-ink hover:bg-cotton",
+                      )}
+                    >
+                      <span className="font-semibold">{opt.label}</span>
+                      <span
+                        className={cn("text-[11px]", selected ? "text-linen/80" : "text-ink-muted")}
+                      >
+                        {opt.id.toUpperCase()}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {fieldErrors.business_stage && (
+                <p className="text-xs text-danger">{fieldErrors.business_stage}</p>
+              )}
+            </fieldset>
+
+            {/* Stage-specific conditional fields */}
+            {businessStage === "planning" && (
+              <div className="grid grid-cols-1 gap-3 rounded-lg border border-ice bg-linen/50 p-3 sm:grid-cols-2">
+                <Input
+                  label="Launch timeline (months, optional)"
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={launchTimelineMonths}
+                  onChange={(e) => setLaunchTimelineMonths(e.target.value)}
+                  placeholder="e.g. 3"
+                  error={fieldErrors.launch_timeline_months}
+                />
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="create-readiness" className="type-small font-medium text-ink">
+                    Investment readiness (optional)
+                  </label>
+                  <select
+                    id="create-readiness"
+                    value={investmentReadiness}
+                    onChange={(e) => setInvestmentReadiness(e.target.value)}
+                    className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  >
+                    <option value="">Not specified</option>
+                    {INVESTMENT_READINESS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {businessStage === "ongoing" && (
+              <div
+                className="flex flex-col gap-3 rounded-lg border border-ice bg-linen/50 p-3"
+                data-testid="ongoing-duration-section"
+              >
+                <div className="flex flex-col gap-2">
+                  <p className="type-small font-medium text-ink">
+                    How long has your business been running? <span className="text-danger">*</span>
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {DURATION_QUICK_OPTIONS.map((opt) => {
+                      const active = durationPreset === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          aria-pressed={active}
+                          data-testid={`duration-preset-${opt.value}`}
+                          onClick={() => {
+                            setDurationPreset(opt.value);
+                            setFieldErrors((prev) => ({ ...prev, business_duration_months: "" }));
+                          }}
+                          className={cn(
+                            "min-h-9 rounded-md border px-3 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                            active
+                              ? "border-ink bg-ink text-linen"
+                              : "border-ice bg-surface text-ink hover:bg-cotton",
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {durationPreset === "custom" && (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <Input
+                        label="Duration"
+                        type="number"
+                        min={1}
+                        step="any"
+                        value={durationCustomValue}
+                        onChange={(e) => setDurationCustomValue(e.target.value)}
+                        data-testid="duration-custom-value"
+                      />
+                      <div className="flex flex-col gap-1">
+                        <label
+                          htmlFor="duration-custom-unit"
+                          className="type-small font-medium text-ink"
+                        >
+                          Unit
+                        </label>
+                        <select
+                          id="duration-custom-unit"
+                          value={durationCustomUnit}
+                          onChange={(e) => setDurationCustomUnit(e.target.value as DurationUnit)}
+                          className="min-h-11 rounded-md border border-ice bg-surface px-3 py-2 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        >
+                          <option value="months">Months</option>
+                          <option value="years">Years</option>
+                        </select>
+                      </div>
+                      {normalizedCustomPreview?.ok && (
+                        <p className="type-numeric col-span-2 text-xs text-ink-muted">
+                          Stored as{" "}
+                          <strong className="text-ink">
+                            {normalizedCustomPreview.months} months
+                          </strong>
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {fieldErrors.business_duration_months && (
+                    <p className="text-xs text-danger">{fieldErrors.business_duration_months}</p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 border-t border-ice pt-2.5 sm:grid-cols-3">
+                  <Input
+                    label="Monthly revenue (₹, opt.)"
+                    type="number"
+                    min={0}
+                    value={ongoingRev}
+                    onChange={(e) => setOngoingRev(e.target.value)}
+                    placeholder="Skip if unknown"
+                    error={fieldErrors.current_monthly_revenue_inr}
+                  />
+                  <Input
+                    label="Monthly expenses (₹, opt.)"
+                    type="number"
+                    min={0}
+                    value={ongoingCosts}
+                    onChange={(e) => setOngoingCosts(e.target.value)}
+                    placeholder="Skip if unknown"
+                    error={fieldErrors.current_monthly_costs_inr}
+                  />
+                  <Input
+                    label="Active customers (opt.)"
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={ongoingCustomers}
+                    onChange={(e) => setOngoingCustomers(e.target.value)}
+                    placeholder="Skip if unknown"
+                    error={fieldErrors.active_customers}
+                  />
+                </div>
+              </div>
+            )}
+
             <DialogFooter>
               <DialogClose asChild>
                 <Button type="button" variant="outline">

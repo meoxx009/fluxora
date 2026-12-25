@@ -8,6 +8,8 @@ import {
   buildCanonicalIdeaDbPayload,
   filterBusinessCategories,
   filterSupportedCities,
+  formatDurationLabel,
+  normalizeDurationToMonths,
 } from "./business-selectors";
 
 describe("Canonical Business Category & City Selectors", () => {
@@ -96,5 +98,64 @@ describe("Canonical Business Category & City Selectors", () => {
       const res = buildCanonicalIdeaDbPayload(sample);
       expect(res.ok).toBe(true);
     }
+  });
+
+  it("normalizes operating duration in months/years and rejects invalid values", () => {
+    expect(normalizeDurationToMonths(3, "months")).toEqual({ ok: true, months: 3 });
+    expect(normalizeDurationToMonths(6, "months")).toEqual({ ok: true, months: 6 });
+    expect(normalizeDurationToMonths(12, "months")).toEqual({ ok: true, months: 12 });
+    expect(normalizeDurationToMonths(2, "years")).toEqual({ ok: true, months: 24 });
+    expect(normalizeDurationToMonths("1.5", "years")).toEqual({ ok: true, months: 18 });
+    expect(normalizeDurationToMonths(0, "months").ok).toBe(false);
+    expect(normalizeDurationToMonths(-5, "years").ok).toBe(false);
+    expect(normalizeDurationToMonths(51, "years").ok).toBe(false);
+    expect(formatDurationLabel(6)).toBe("6 months");
+    expect(formatDurationLabel(12)).toBe("1 year");
+    expect(formatDurationLabel(18)).toBe("1 year 6 months");
+  });
+
+  it("validates IDEA, PLANNING, and ONGOING payloads without requiring unknown history", () => {
+    const planning = buildCanonicalIdeaDbPayload({
+      title: "City Bakery",
+      category_id: "snacks_cafes",
+      city_id: "indore",
+      budget_inr: 350000,
+      business_stage: "planning",
+      launch_timeline_months: "4",
+      investment_readiness: "partial",
+    });
+    expect(planning.ok).toBe(true);
+    if (planning.ok) {
+      expect(planning.data.business_stage).toBe("planning");
+      expect(planning.data.stage_profile).toEqual({
+        launch_timeline_months: 4,
+        investment_readiness: "partial",
+      });
+    }
+
+    const ongoingMin = buildCanonicalIdeaDbPayload({
+      title: "Running Cafe",
+      category_id: "snacks_cafes",
+      city_id: "rewa",
+      budget_inr: 500000,
+      business_stage: "ongoing",
+      duration_preset: "custom",
+      duration_custom_value: "2",
+      duration_custom_unit: "years",
+    });
+    expect(ongoingMin.ok).toBe(true);
+    if (ongoingMin.ok) {
+      expect(ongoingMin.data.business_stage).toBe("ongoing");
+      expect(ongoingMin.data.stage_profile).toEqual({ business_duration_months: 24 });
+    }
+
+    const missingDuration = buildCanonicalIdeaDbPayload({
+      title: "Running Cafe",
+      category_id: "snacks_cafes",
+      city_id: "rewa",
+      budget_inr: 500000,
+      business_stage: "ongoing",
+    });
+    expect(missingDuration.ok).toBe(false);
   });
 });

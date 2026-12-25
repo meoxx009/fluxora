@@ -102,3 +102,63 @@ def get_city(city_id: str) -> SupportedCityConfig | None:
 
 def get_stage(stage_id: str) -> BusinessStageConfig | None:
     return next((s for s in get_business_foundation().stages if s.id == stage_id), None)
+
+
+MAX_BUSINESS_DURATION_MONTHS = 600
+
+
+def normalize_duration_months(value: int | float, unit: Literal["months", "years"]) -> int:
+    """Convert a positive operating duration in months or years into normalized integer months."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        raise ValueError("Operating duration must be a positive number.")
+    months = int(round(value * 12 if unit == "years" else value))
+    if months < 1:
+        raise ValueError("Operating duration must be at least 1 month.")
+    if months > MAX_BUSINESS_DURATION_MONTHS:
+        raise ValueError(
+            f"Operating duration must be {MAX_BUSINESS_DURATION_MONTHS} months (50 years) or fewer."
+        )
+    return months
+
+
+def validate_stage_profile_payload(
+    stage: str,
+    profile: dict[str, object],
+) -> dict[str, object]:
+    """Validate stage-specific profile payload without requiring unknown ongoing history."""
+    if stage not in {"idea", "planning", "ongoing"}:
+        raise ValueError(f"Unsupported business stage: {stage}")
+    cleaned: dict[str, object] = {}
+
+    if stage == "planning":
+        if "launch_timeline_months" in profile and profile["launch_timeline_months"] is not None:
+            lt = profile["launch_timeline_months"]
+            if isinstance(lt, bool) or not isinstance(lt, int) or lt < 1 or lt > 60:
+                raise ValueError("launch_timeline_months must be an integer between 1 and 60.")
+            cleaned["launch_timeline_months"] = lt
+        if "investment_readiness" in profile and profile["investment_readiness"] is not None:
+            ir = profile["investment_readiness"]
+            if ir not in {"saved", "partial", "seeking_funding"}:
+                raise ValueError("Invalid investment_readiness value.")
+            cleaned["investment_readiness"] = ir
+
+    elif stage == "ongoing":
+        dur = profile.get("business_duration_months")
+        if isinstance(dur, bool) or not isinstance(dur, int) or dur < 1 or dur > MAX_BUSINESS_DURATION_MONTHS:
+            raise ValueError(
+                f"business_duration_months must be an integer between 1 and {MAX_BUSINESS_DURATION_MONTHS}."
+            )
+        cleaned["business_duration_months"] = dur
+        for num_key in ("current_monthly_revenue_inr", "current_monthly_costs_inr"):
+            if num_key in profile and profile[num_key] is not None:
+                val = profile[num_key]
+                if isinstance(val, bool) or not isinstance(val, (int, float)) or val < 0:
+                    raise ValueError(f"{num_key} must be a non-negative number.")
+                cleaned[num_key] = val
+        if "active_customers" in profile and profile["active_customers"] is not None:
+            ac = profile["active_customers"]
+            if isinstance(ac, bool) or not isinstance(ac, int) or ac < 0:
+                raise ValueError("active_customers must be a non-negative integer.")
+            cleaned["active_customers"] = ac
+
+    return cleaned
