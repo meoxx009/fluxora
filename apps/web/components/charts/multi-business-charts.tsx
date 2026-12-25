@@ -44,7 +44,7 @@ function tooltipValue(value: unknown): string {
 
 function ChartEmpty({ label }: { label: string }) {
   return (
-    <div className="flex h-52 items-center justify-center rounded-lg border border-dashed border-ice bg-linen/40 px-4 text-center text-xs text-ink-muted">
+    <div className="flex h-56 items-center justify-center rounded-lg border border-dashed border-ice bg-linen/40 px-4 text-center text-xs text-ink-muted">
       {label}
     </div>
   );

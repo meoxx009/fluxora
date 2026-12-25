@@ -163,7 +163,7 @@ export function AppShell({
       {/* Desktop collapsible white left sidebar */}
       <aside
         className={cn(
-          "hidden shrink-0 flex-col border-r border-ice bg-canvas transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex",
+          "hidden shrink-0 flex-col border-r border-ice bg-canvas transition-[width] duration-200 ease-out motion-reduce:transition-none lg:sticky lg:top-0 lg:flex lg:h-screen",
           collapsed ? "w-[76px]" : "w-[272px]",
         )}
       >

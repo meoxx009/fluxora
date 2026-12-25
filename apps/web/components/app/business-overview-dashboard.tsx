@@ -37,8 +37,9 @@ import {
 import { formatInr } from "@/lib/finance";
 import { cn } from "@/lib/utils";
 
-// Lazy-load Recharts visuals so overview text, KPIs, and actions paint immediately.
+// Lazy-load Recharts visuals with fallback heights matching each chart container to avoid CLS.
 const ChartFallback = () => <Skeleton className="h-52 w-full rounded-lg" />;
+const ChartFallbackTall = () => <Skeleton className="h-56 w-full rounded-lg" />;
 
 const BudgetAllocationChart = dynamic(
   () =>
@@ -50,7 +51,7 @@ const StartupCostBreakdownChart = dynamic(
     import("@/components/charts/overview-dashboard-charts").then(
       (m) => m.StartupCostBreakdownChart,
     ),
-  { ssr: false, loading: ChartFallback },
+  { ssr: false, loading: ChartFallbackTall },
 );
 const ValidationProgressChart = dynamic(
   () =>
@@ -60,20 +61,20 @@ const ValidationProgressChart = dynamic(
 const RevenueVsExpensesChart = dynamic(
   () =>
     import("@/components/charts/overview-dashboard-charts").then((m) => m.RevenueVsExpensesChart),
-  { ssr: false, loading: ChartFallback },
+  { ssr: false, loading: ChartFallbackTall },
 );
 const BreakEvenChart = dynamic(
   () => import("@/components/charts/overview-dashboard-charts").then((m) => m.BreakEvenChart),
-  { ssr: false, loading: ChartFallback },
+  { ssr: false, loading: ChartFallbackTall },
 );
 const ScenarioComparisonChart = dynamic(
   () =>
     import("@/components/charts/overview-dashboard-charts").then((m) => m.ScenarioComparisonChart),
-  { ssr: false, loading: ChartFallback },
+  { ssr: false, loading: ChartFallbackTall },
 );
 const HistoricalTrendChart = dynamic(
   () => import("@/components/charts/overview-dashboard-charts").then((m) => m.HistoricalTrendChart),
-  { ssr: false, loading: ChartFallback },
+  { ssr: false, loading: ChartFallbackTall },
 );
 
 export interface SwitchableBusinessItem {

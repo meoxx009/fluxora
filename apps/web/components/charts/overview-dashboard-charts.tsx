@@ -46,9 +46,11 @@ function tooltipInr(value: unknown): string {
   return Number.isFinite(num) ? formatInr(num) : "—";
 }
 
-function ChartEmpty({ label }: { label: string }) {
+function ChartEmpty({ label, heightClass = "h-52" }: { label: string; heightClass?: string }) {
   return (
-    <div className="flex h-52 items-center justify-center rounded-lg border border-dashed border-ice bg-linen/40 px-4 text-center text-xs text-ink-muted">
+    <div
+      className={`flex ${heightClass} items-center justify-center rounded-lg border border-dashed border-ice bg-linen/40 px-4 text-center text-xs text-ink-muted`}
+    >
       {label}
     </div>
   );
@@ -88,7 +90,9 @@ export function BudgetAllocationChart({ data }: { data: BudgetAllocationPoint[] 
 
 export function StartupCostBreakdownChart({ data }: { data: StartupCostItem[] }) {
   if (!data.some((d) => d.amount > 0)) {
-    return <ChartEmpty label="Add startup cost line items in Finance Planner." />;
+    return (
+      <ChartEmpty label="Add startup cost line items in Finance Planner." heightClass="h-56" />
+    );
   }
   const fills = [
     "var(--color-ink)",
@@ -161,7 +165,10 @@ export function ValidationProgressChart({ data }: { data: ValidationProgressPoin
 export function HistoricalTrendChart({ data }: { data: SavedMonthlySnapshot[] }) {
   if (data.length < 2) {
     return (
-      <ChartEmpty label="Historical trends require at least 2 saved monthly snapshots. FLUXORA never invents past performance." />
+      <ChartEmpty
+        label="Historical trends require at least 2 saved monthly snapshots. FLUXORA never invents past performance."
+        heightClass="h-56"
+      />
     );
   }
   return (
