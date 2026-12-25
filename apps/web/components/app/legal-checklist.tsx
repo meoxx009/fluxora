@@ -45,6 +45,12 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
+import {
+  type BusinessCategoryId,
+  type BusinessStageId,
+  type MpCityId,
+} from "@/lib/business-foundation";
+
 export interface LegalChecklistProps {
   mode: "demo" | "app";
   ideaId?: string;
@@ -52,6 +58,9 @@ export interface LegalChecklistProps {
   ideaTitle: string;
   businessType: string;
   city: string;
+  initialCategoryId?: BusinessCategoryId | null;
+  initialCityId?: MpCityId | null;
+  businessStage?: BusinessStageId | null;
   rules: LegalRuleRow[];
   initialDoneByRuleId?: Record<string, boolean>;
   initialAnswers?: LegalConditionAnswers;
@@ -71,6 +80,9 @@ export function LegalChecklist({
   ideaTitle,
   businessType,
   city,
+  initialCategoryId = null,
+  initialCityId = null,
+  businessStage = null,
   rules,
   initialDoneByRuleId = {},
   initialAnswers = {},
@@ -540,7 +552,7 @@ export function LegalChecklist({
         </div>
       )}
 
-      <CategoryComplianceGuide />
+      <CategoryComplianceGuide initialCategory={initialCategoryId ?? "food_restaurants"} />
 
       <ContextualAiPanel
         mode={mode}
@@ -548,6 +560,9 @@ export function LegalChecklist({
         title="Legal Checklist AI Explanation"
         description="Explains your deterministic checklist status in plain English without inventing legal rules."
         ideaId={ideaId}
+        categoryId={initialCategoryId}
+        cityId={initialCityId}
+        businessStage={businessStage}
         contextData={{
           title: ideaTitle,
           business_type: businessType,

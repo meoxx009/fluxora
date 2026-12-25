@@ -1,4 +1,5 @@
 export { AppShell, type AppShellProps } from "./app-shell";
+export { BusinessCategoryCombobox, CityDistrictCombobox } from "./business-selectors";
 export { CategoryComplianceGuide } from "./category-compliance-guide";
 export { CategoryFinancePanel } from "./category-finance-panel";
 export { ContextualAiPanel, type ContextualAiPanelProps } from "./contextual-ai-panel";

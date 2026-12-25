@@ -19,7 +19,7 @@ export default async function IdeaLegalPage({ params }: { params: Promise<{ id: 
 
   const { data: idea } = await supabase
     .from("ideas")
-    .select("id, title, business_type, city")
+    .select("id, title, business_type, city, category_id, city_id, business_stage")
     .eq("id", id)
     .maybeSingle();
 
@@ -59,6 +59,9 @@ export default async function IdeaLegalPage({ params }: { params: Promise<{ id: 
       ideaTitle={idea.title}
       businessType={idea.business_type}
       city={idea.city}
+      initialCategoryId={idea.category_id ?? null}
+      initialCityId={idea.city_id ?? null}
+      businessStage={idea.business_stage ?? null}
       rules={rules}
       initialDoneByRuleId={doneByRuleId}
       initialAnswers={sanitizeConditionAnswers(conditionsRes.data?.answers)}

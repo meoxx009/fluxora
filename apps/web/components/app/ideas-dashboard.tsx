@@ -4,8 +4,11 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, FlaskConical, Pencil, Plus, Trash2 } from "lucide-react";
-import { z } from "zod";
 
+import {
+  BusinessCategoryCombobox,
+  CityDistrictCombobox,
+} from "@/components/app/business-selectors";
 import {
   Badge,
   Banner,
@@ -26,7 +29,18 @@ import {
   Input,
   ProvenanceBadge,
 } from "@/components/ui";
-import { DEMO_IDEA } from "@/content/demo";
+import {
+  getCategoryById,
+  getCityById,
+  type BusinessCategoryId,
+  type BusinessStageId,
+  type MpCityId,
+} from "@/lib/business-foundation";
+import {
+  CANONICAL_SAMPLE_IDEAS,
+  buildCanonicalIdeaDbPayload,
+  type CanonicalSampleIdea,
+} from "@/lib/business-selectors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 
@@ -36,27 +50,18 @@ export interface IdeaSummary {
   business_type: string;
   city: string;
   budget_inr: number;
+  category_id?: BusinessCategoryId | null;
+  city_id?: MpCityId | null;
+  district?: string | null;
+  business_stage?: BusinessStageId | null;
   selected_opportunity: { provenance?: string; label?: string } | null;
   created_at: string;
   updated_at: string;
 }
 
 const INR_FORMATTER = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
-
-const CreateIdeaSchema = z.object({
-  title: z.string().trim().min(2, "Enter an idea name (at least 2 characters).").max(80),
-  business_type: z.string().trim().min(2, "Enter a category (e.g. Perfume, Apparel).").max(60),
-  city: z.string().trim().min(2, "Enter a launch city.").max(60),
-  budget_inr: z.coerce
-    .number()
-    .int("Budget must be a whole number in ₹.")
-    .min(1000, "Enter a budget of at least ₹1,000.")
-    .max(50000000, "Enter a realistic startup budget."),
-});
-
-const RenameIdeaSchema = z.object({
-  title: z.string().trim().min(2, "Enter an idea name (at least 2 characters).").max(80),
-});
+const IDEA_SELECT_COLS =
+  "id, title, business_type, city, budget_inr, category_id, city_id, district, business_stage, selected_opportunity, created_at, updated_at";
 
 export function IdeasDashboard({
   initialIdeas,
@@ -69,36 +74,53 @@ export function IdeasDashboard({
   const { toast } = useToast();
   const [ideas, setIdeas] = React.useState<IdeaSummary[]>(initialIdeas);
   const [createOpen, setCreateOpen] = React.useState(false);
-  const [renameTarget, setRenameTarget] = React.useState<IdeaSummary | null>(null);
+  const [editTarget, setEditTarget] = React.useState<IdeaSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<IdeaSummary | null>(null);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [submitting, setSubmitting] = React.useState(false);
   const [seedingSample, setSeedingSample] = React.useState(false);
+  const inFlightRef = React.useRef(false);
 
-  // Create form fields
+  // Create form fields (canonical IDs — zero free-text category or city)
   const [title, setTitle] = React.useState("");
-  const [businessType, setBusinessType] = React.useState("");
-  const [city, setCity] = React.useState("");
+  const [categoryId, setCategoryId] = React.useState<BusinessCategoryId | "">("");
+  const [cityId, setCityId] = React.useState<MpCityId | "">("");
   const [budget, setBudget] = React.useState("200000");
 
-  // Rename field
-  const [renameValue, setRenameValue] = React.useState("");
+  // Edit form fields
+  const [editTitle, setEditTitle] = React.useState("");
+  const [editCategoryId, setEditCategoryId] = React.useState<BusinessCategoryId | "">("");
+  const [editCityId, setEditCityId] = React.useState<MpCityId | "">("");
+
+  function resetCreateForm() {
+    setTitle("");
+    setCategoryId("");
+    setCityId("");
+    setBudget("200000");
+    setFormError(null);
+    setFieldErrors({});
+  }
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlightRef.current) return;
     setFormError(null);
+    setFieldErrors({});
 
-    const parsed = CreateIdeaSchema.safeParse({
+    const built = buildCanonicalIdeaDbPayload({
       title,
-      business_type: businessType,
-      city,
+      category_id: categoryId,
+      city_id: cityId,
       budget_inr: budget,
     });
-    if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? "Check your idea details.");
+    if (!built.ok) {
+      setFieldErrors(built.fieldErrors);
+      setFormError(Object.values(built.fieldErrors)[0] ?? "Check your idea details.");
       return;
     }
 
+    inFlightRef.current = true;
     setSubmitting(true);
     try {
       const supabase = createSupabaseBrowserClient();
@@ -106,14 +128,9 @@ export function IdeasDashboard({
         .from("ideas")
         .insert({
           user_id: userId,
-          title: parsed.data.title,
-          business_type: parsed.data.business_type,
-          city: parsed.data.city,
-          budget_inr: parsed.data.budget_inr,
+          ...built.data,
         })
-        .select(
-          "id, title, business_type, city, budget_inr, selected_opportunity, created_at, updated_at",
-        )
+        .select(IDEA_SELECT_COLS)
         .single();
 
       if (error || !data) {
@@ -122,19 +139,27 @@ export function IdeasDashboard({
       }
 
       setIdeas((prev) => [data as IdeaSummary, ...prev]);
-      setTitle("");
-      setBusinessType("");
-      setCity("");
-      setBudget("200000");
+      resetCreateForm();
       setCreateOpen(false);
       toast({ variant: "success", title: "Idea created", description: data.title });
       router.refresh();
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   }
 
-  async function handleSeedSample() {
+  async function handleSeedSample(sample: CanonicalSampleIdea = CANONICAL_SAMPLE_IDEAS[0]!) {
+    if (inFlightRef.current) return;
+    const built = buildCanonicalIdeaDbPayload({
+      title: `${sample.title} (Sample)`,
+      category_id: sample.category_id,
+      city_id: sample.city_id,
+      budget_inr: sample.budget_inr,
+    });
+    if (!built.ok) return;
+
+    inFlightRef.current = true;
     setSeedingSample(true);
     try {
       const supabase = createSupabaseBrowserClient();
@@ -142,18 +167,13 @@ export function IdeasDashboard({
         .from("ideas")
         .insert({
           user_id: userId,
-          title: `${DEMO_IDEA.name} (Sample)`,
-          business_type: DEMO_IDEA.businessType,
-          city: DEMO_IDEA.city,
-          budget_inr: 200000,
+          ...built.data,
           selected_opportunity: {
             provenance: "sample",
-            label: "Started from Jaipur perfume demo inputs",
+            label: `Sample: ${built.data.business_type} in ${built.data.district}, Madhya Pradesh`,
           },
         })
-        .select(
-          "id, title, business_type, city, budget_inr, selected_opportunity, created_at, updated_at",
-        )
+        .select(IDEA_SELECT_COLS)
         .single();
 
       if (error || !data) {
@@ -169,53 +189,78 @@ export function IdeasDashboard({
       toast({
         variant: "success",
         title: "Sample idea added",
-        description: "Labelled Sample data. Edit or delete it anytime.",
+        description: `${built.data.title} — labelled Sample data.`,
       });
       router.refresh();
     } finally {
+      inFlightRef.current = false;
       setSeedingSample(false);
     }
   }
 
-  async function handleRename(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!renameTarget) return;
+  function openEditModal(idea: IdeaSummary) {
     setFormError(null);
+    setFieldErrors({});
+    setEditTitle(idea.title);
+    setEditCategoryId(idea.category_id ?? "");
+    setEditCityId(idea.city_id ?? "");
+    setEditTarget(idea);
+  }
 
-    const parsed = RenameIdeaSchema.safeParse({ title: renameValue });
-    if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? "Enter a valid name.");
+  async function handleEdit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editTarget || inFlightRef.current) return;
+    setFormError(null);
+    setFieldErrors({});
+
+    const built = buildCanonicalIdeaDbPayload({
+      title: editTitle,
+      category_id: editCategoryId,
+      city_id: editCityId,
+      budget_inr: editTarget.budget_inr,
+    });
+    if (!built.ok) {
+      setFieldErrors(built.fieldErrors);
+      setFormError(Object.values(built.fieldErrors)[0] ?? "Select valid name, category, and city.");
       return;
     }
 
+    inFlightRef.current = true;
     setSubmitting(true);
     try {
       const supabase = createSupabaseBrowserClient();
       const { data, error } = await supabase
         .from("ideas")
-        .update({ title: parsed.data.title })
-        .eq("id", renameTarget.id)
-        .select(
-          "id, title, business_type, city, budget_inr, selected_opportunity, created_at, updated_at",
-        )
+        .update({
+          title: built.data.title,
+          category_id: built.data.category_id,
+          city_id: built.data.city_id,
+          district: built.data.district,
+          business_type: built.data.business_type,
+          city: built.data.city,
+        })
+        .eq("id", editTarget.id)
+        .select(IDEA_SELECT_COLS)
         .single();
 
       if (error || !data) {
-        setFormError(error?.message ?? "Could not rename idea.");
+        setFormError(error?.message ?? "Could not update idea.");
         return;
       }
 
       setIdeas((prev) => prev.map((item) => (item.id === data.id ? (data as IdeaSummary) : item)));
-      setRenameTarget(null);
-      toast({ variant: "success", title: "Idea renamed", description: data.title });
+      setEditTarget(null);
+      toast({ variant: "success", title: "Idea updated", description: data.title });
       router.refresh();
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   }
 
   async function handleDelete() {
-    if (!deleteTarget) return;
+    if (!deleteTarget || inFlightRef.current) return;
+    inFlightRef.current = true;
     setSubmitting(true);
     try {
       const supabase = createSupabaseBrowserClient();
@@ -234,6 +279,7 @@ export function IdeasDashboard({
       toast({ title: "Idea deleted", description: deletedName });
       router.refresh();
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   }
@@ -245,7 +291,8 @@ export function IdeasDashboard({
           <p className="type-label text-ink-muted">Your workspace</p>
           <h1 className="type-h1 text-ink">Ideas</h1>
           <p className="type-body text-ink-muted">
-            Create, rename, or delete ideas protected by row-level security.
+            Create, edit, or delete ideas using FLUXORA&apos;s 15 categories and 5 Madhya Pradesh
+            cities.
           </p>
         </div>
 
@@ -255,7 +302,7 @@ export function IdeasDashboard({
             size="md"
             loading={seedingSample}
             loadingLabel="Adding sample…"
-            onClick={handleSeedSample}
+            onClick={() => void handleSeedSample(CANONICAL_SAMPLE_IDEAS[0])}
           >
             <FlaskConical className="size-4" strokeWidth={1.5} aria-hidden="true" />
             Start from sample idea
@@ -264,9 +311,10 @@ export function IdeasDashboard({
             variant="primary"
             size="md"
             onClick={() => {
-              setFormError(null);
+              resetCreateForm();
               setCreateOpen(true);
             }}
+            data-testid="new-idea-button"
           >
             <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
             New idea
@@ -279,35 +327,61 @@ export function IdeasDashboard({
           <CardHeader className="gap-2">
             <CardTitle className="font-display text-2xl">No ideas saved yet</CardTitle>
             <CardDescription>
-              Create your own D2C idea, or explicitly click &ldquo;Start from sample idea&rdquo; to
-              copy the Jaipur perfume inputs (labelled Sample data).
+              Create your own business idea across 15 categories in Bhopal, Rewa, Sagar, Jabalpur,
+              or Indore — or start from a clearly labelled sample idea.
             </CardDescription>
           </CardHeader>
           <CardFooter className="flex-wrap gap-3">
-            <Button variant="primary" onClick={() => setCreateOpen(true)}>
+            <Button
+              variant="primary"
+              onClick={() => {
+                resetCreateForm();
+                setCreateOpen(true);
+              }}
+            >
               <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
               Create your first idea
             </Button>
-            <Button variant="outline" onClick={handleSeedSample} loading={seedingSample}>
-              Start from sample idea
-            </Button>
+            {CANONICAL_SAMPLE_IDEAS.map((sample) => (
+              <Button
+                key={sample.key}
+                variant="outline"
+                size="sm"
+                loading={seedingSample}
+                onClick={() => void handleSeedSample(sample)}
+              >
+                Sample: {sample.title}
+              </Button>
+            ))}
           </CardFooter>
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {ideas.map((idea) => {
             const isSample = idea.selected_opportunity?.provenance === "sample";
+            const canonicalCategory = getCategoryById(idea.category_id);
+            const canonicalCity = getCityById(idea.city_id);
+            const isLegacyUnmapped = !canonicalCategory || !canonicalCity;
             return (
               <Card key={idea.id} variant="interactive" className="flex h-full flex-col">
                 <CardHeader className="gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Badge variant="neutral" className="tracking-normal normal-case">
-                      {idea.city}
+                      {canonicalCity ? `${canonicalCity.name}, ${canonicalCity.state}` : idea.city}
                     </Badge>
-                    {isSample && <ProvenanceBadge provenance="sample" />}
+                    <div className="flex items-center gap-1.5">
+                      {isLegacyUnmapped && (
+                        <Badge variant="taupe" className="tracking-normal normal-case">
+                          Map category/city
+                        </Badge>
+                      )}
+                      {isSample && <ProvenanceBadge provenance="sample" />}
+                    </div>
                   </div>
                   <CardTitle className="font-display text-xl">{idea.title}</CardTitle>
-                  <CardDescription>{idea.business_type}</CardDescription>
+                  <CardDescription>
+                    {canonicalCategory ? canonicalCategory.name : idea.business_type}
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="mt-auto pb-4">
                   <p className="type-label text-ink-muted">Initial budget</p>
@@ -326,12 +400,8 @@ export function IdeasDashboard({
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`Rename ${idea.title}`}
-                      onClick={() => {
-                        setFormError(null);
-                        setRenameValue(idea.title);
-                        setRenameTarget(idea);
-                      }}
+                      aria-label={`Edit ${idea.title}`}
+                      onClick={() => openEditModal(idea)}
                     >
                       <Pencil className="size-4" strokeWidth={1.5} aria-hidden="true" />
                     </Button>
@@ -351,38 +421,49 @@ export function IdeasDashboard({
         </div>
       )}
 
-      {/* Create Idea Dialog */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
+      {/* Create Idea Dialog — Canonical Category & City Comboboxes */}
+      <Dialog
+        open={createOpen}
+        onOpenChange={(nextOpen) => {
+          setCreateOpen(nextOpen);
+          if (!nextOpen) resetCreateForm();
+        }}
+      >
+        <DialogContent className="overflow-visible">
           <DialogHeader>
             <DialogTitle>Create a new idea</DialogTitle>
             <DialogDescription>
               Saved privately to your Supabase account under row-level security.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleCreate} className="flex flex-col gap-4">
+          <form onSubmit={handleCreate} className="flex flex-col gap-4" noValidate>
             {formError && <Banner variant="danger">{formError}</Banner>}
             <Input
               label="Idea name"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Organic soap brand"
+              placeholder="e.g. Organic Cafe"
+              error={fieldErrors.title}
               required
             />
-            <Input
-              label="Category"
-              value={businessType}
-              onChange={(e) => setBusinessType(e.target.value)}
-              placeholder="e.g. Skincare & cosmetics"
-              required
+            <BusinessCategoryCombobox
+              id="create-idea-category"
+              value={categoryId}
+              onChange={(next) => {
+                setCategoryId(next);
+                setFieldErrors((prev) => ({ ...prev, category_id: "" }));
+              }}
+              error={fieldErrors.category_id || undefined}
             />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Input
-                label="City"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g. Pune"
-                required
+              <CityDistrictCombobox
+                id="create-idea-city"
+                value={cityId}
+                onChange={(next) => {
+                  setCityId(next);
+                  setFieldErrors((prev) => ({ ...prev, city_id: "" }));
+                }}
+                error={fieldErrors.city_id || undefined}
               />
               <Input
                 label="Budget (₹)"
@@ -391,6 +472,7 @@ export function IdeasDashboard({
                 step={1000}
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
+                error={fieldErrors.budget_inr}
                 required
               />
             </div>
@@ -400,7 +482,13 @@ export function IdeasDashboard({
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="submit" variant="primary" loading={submitting} loadingLabel="Saving…">
+              <Button
+                type="submit"
+                variant="primary"
+                loading={submitting}
+                loadingLabel="Saving…"
+                data-testid="submit-create-idea"
+              >
                 Create idea
               </Button>
             </DialogFooter>
@@ -408,20 +496,42 @@ export function IdeasDashboard({
         </DialogContent>
       </Dialog>
 
-      {/* Rename Idea Dialog */}
-      <Dialog open={Boolean(renameTarget)} onOpenChange={(open) => !open && setRenameTarget(null)}>
-        <DialogContent>
+      {/* Edit Idea Dialog — Update Name, Category & City Canonically */}
+      <Dialog open={Boolean(editTarget)} onOpenChange={(open) => !open && setEditTarget(null)}>
+        <DialogContent className="overflow-visible">
           <DialogHeader>
-            <DialogTitle>Rename idea</DialogTitle>
-            <DialogDescription>Update the display name for this workspace.</DialogDescription>
+            <DialogTitle>Edit idea</DialogTitle>
+            <DialogDescription>
+              Update name, canonical business category, or Madhya Pradesh city. Saved historical
+              financial snapshots are never altered.
+            </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleRename} className="flex flex-col gap-4">
+          <form onSubmit={handleEdit} className="flex flex-col gap-4" noValidate>
             {formError && <Banner variant="danger">{formError}</Banner>}
             <Input
               label="Idea name"
-              value={renameValue}
-              onChange={(e) => setRenameValue(e.target.value)}
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              error={fieldErrors.title}
               required
+            />
+            <BusinessCategoryCombobox
+              id="edit-idea-category"
+              value={editCategoryId}
+              onChange={(next) => {
+                setEditCategoryId(next);
+                setFieldErrors((prev) => ({ ...prev, category_id: "" }));
+              }}
+              error={fieldErrors.category_id || undefined}
+            />
+            <CityDistrictCombobox
+              id="edit-idea-city"
+              value={editCityId}
+              onChange={(next) => {
+                setEditCityId(next);
+                setFieldErrors((prev) => ({ ...prev, city_id: "" }));
+              }}
+              error={fieldErrors.city_id || undefined}
             />
             <DialogFooter>
               <DialogClose asChild>
@@ -430,7 +540,7 @@ export function IdeasDashboard({
                 </Button>
               </DialogClose>
               <Button type="submit" variant="primary" loading={submitting} loadingLabel="Saving…">
-                Save name
+                Save changes
               </Button>
             </DialogFooter>
           </form>

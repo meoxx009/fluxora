@@ -21,7 +21,7 @@ export default async function AppHomePage() {
     supabase
       .from("ideas")
       .select(
-        "id, title, business_type, city, budget_inr, selected_opportunity, created_at, updated_at",
+        "id, title, business_type, city, budget_inr, category_id, city_id, district, business_stage, selected_opportunity, created_at, updated_at",
       )
       .order("created_at", { ascending: false }),
   ]);
