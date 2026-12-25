@@ -91,7 +91,7 @@ def test_supabase_config_toml_valid_and_secret_free() -> None:
     assert parsed["db"]["major_version"] == 17
     assert parsed["db"]["migrations"]["enabled"] is True
     assert parsed["auth"]["enable_anonymous_sign_ins"] is False
-    assert parsed["auth"]["email"]["enable_confirmations"] is True
+    assert parsed["auth"]["email"]["enable_confirmations"] is False
     assert "http://localhost:3000/auth/callback" in parsed["auth"]["additional_redirect_urls"]
 
     for forbidden in ["service_role", "eyJ", "AIza", "sk-", "postgres://"]:
