@@ -1,0 +1,244 @@
+"""Moderated customer reviews router (/api/v1/reviews).
+
+Guarantees:
+- Emails are NEVER returned by public endpoints.
+- New submissions ALWAYS start as status='pending' (never auto-published).
+- Server-side validation, HTML/control-char sanitization, honeypot spam guard,
+  per-IP sliding-window rate limit, and duplicate submission protection.
+- Admin moderation fails closed (requires verified JWT whose email is in ADMIN_EMAILS).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import html
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+import httpx
+
+from core.auth import AuthenticatedUser, get_current_user
+from core.config import Settings
+from core.rate_limit import SlidingWindowRateLimiter
+from schemas.reviews import (
+    PublicReview,
+    ReviewListResponse,
+    ReviewModerationRequest,
+    ReviewModerationResponse,
+    ReviewSubmissionRequest,
+    ReviewSubmissionResponse,
+)
+
+reviews_router = APIRouter(prefix="/reviews", tags=["reviews"])
+
+_submit_rate_limiter = SlidingWindowRateLimiter(max_requests=5, window_seconds=3600.0)
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_TAG_RE = re.compile(r"<[^>]*>")
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def sanitize_text(raw: str) -> str:
+    """Strip HTML tags and control characters and collapse whitespace."""
+    no_tags = _TAG_RE.sub("", raw)
+    no_ctrl = _CONTROL_RE.sub("", no_tags)
+    unescaped = html.unescape(no_ctrl)
+    return " ".join(unescaped.split()).strip()
+
+
+def _require_supabase_service(settings: Settings) -> tuple[str, str]:
+    url = (settings.supabase_url or "").strip().rstrip("/")
+    svc = (
+        settings.supabase_service_role_key.get_secret_value().strip()
+        if settings.supabase_service_role_key
+        else ""
+    )
+    if not url or not svc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Review service is temporarily unavailable.",
+        )
+    return url, svc
+
+
+def _svc_headers(service_key: str, *, prefer: str | None = None) -> dict[str, str]:
+    hdrs = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Content-Type": "application/json",
+    }
+    if prefer:
+        hdrs["Prefer"] = prefer
+    return hdrs
+
+
+def _client_ip_key(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    if forwarded:
+        return forwarded
+    return request.client.host if request.client else "unknown"
+
+
+@reviews_router.get("", response_model=ReviewListResponse)
+def list_approved_reviews(
+    request: Request,
+    limit: int = Query(default=12, ge=1, le=50),
+    offset: int = Query(default=0, ge=0, le=500),
+) -> ReviewListResponse:
+    """Return ONLY approved public reviews — emails are never selected or exposed."""
+    settings: Settings = request.app.state.settings
+    base, svc = _require_supabase_service(settings)
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.get(
+                f"{base}/rest/v1/approved_reviews"
+                f"?select=id,full_name,rating,review_text,created_at&limit={limit}&offset={offset}",
+                headers=_svc_headers(svc),
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not load reviews right now.",
+        ) from exc
+
+    if resp.status_code != 200:
+        return ReviewListResponse(items=[], total_returned=0, limit=limit, offset=offset)
+
+    raw_items = resp.json()
+    items = [
+        PublicReview(
+            id=str(row["id"]),
+            full_name=str(row["full_name"]),
+            rating=int(row["rating"]),
+            review_text=str(row["review_text"]),
+            created_at=str(row["created_at"]),
+        )
+        for row in raw_items
+        if isinstance(row, dict)
+    ]
+    return ReviewListResponse(items=items, total_returned=len(items), limit=limit, offset=offset)
+
+
+@reviews_router.post(
+    "",
+    response_model=ReviewSubmissionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def submit_review(
+    body: ReviewSubmissionRequest,
+    request: Request,
+) -> ReviewSubmissionResponse:
+    """Submit a customer review for moderation (always stored as pending)."""
+    if body.website.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Submission rejected by spam protection.",
+        )
+
+    ip_key = _client_ip_key(request)
+    allowed, retry_after = _submit_rate_limiter.allow(ip_key)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many submissions. Please retry after {retry_after}s.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    clean_name = sanitize_text(body.full_name)
+    clean_email = body.email.strip().lower()
+    clean_text = sanitize_text(body.review_text)
+
+    if len(clean_name) < 2 or len(clean_name) > 80:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Full name must be between 2 and 80 characters.",
+        )
+    if not _EMAIL_RE.fullmatch(clean_email):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Enter a valid email address.",
+        )
+    if len(clean_text) < 10 or len(clean_text) > 1000:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Review text must be between 10 and 1,000 characters.",
+        )
+
+    settings: Settings = request.app.state.settings
+    base, svc = _require_supabase_service(settings)
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.post(
+                f"{base}/rest/v1/reviews",
+                headers=_svc_headers(svc, prefer="return=representation"),
+                json={
+                    "full_name": clean_name,
+                    "email": clean_email,
+                    "rating": body.rating,
+                    "review_text": clean_text,
+                    "status": "pending",
+                },
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not save review right now. Please try again later.",
+        ) from exc
+
+    if resp.status_code == 409:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You have already submitted this exact review.",
+        )
+    if resp.status_code not in {200, 201}:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not store your review right now.",
+        )
+
+    created = resp.json()[0]
+    return ReviewSubmissionResponse(
+        id=str(created["id"]),
+        status="pending",
+        message="Thank you. Your review was received and will appear after moderation approval.",
+    )
+
+
+@reviews_router.patch("/{review_id}/moderate", response_model=ReviewModerationResponse)
+def moderate_review(
+    review_id: str,
+    body: ReviewModerationRequest,
+    request: Request,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> ReviewModerationResponse:
+    """Explicit admin moderation endpoint. Fails closed unless caller email is in ADMIN_EMAILS."""
+    settings: Settings = request.app.state.settings
+    admin_emails = settings.admin_email_set
+    caller_email = (user.email or "").strip().lower()
+    if not admin_emails or caller_email not in admin_emails:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin moderation access is required.",
+        )
+
+    base, svc = _require_supabase_service(settings)
+    now_iso = datetime.now(tz=timezone.utc).replace(microsecond=0).isoformat()
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.patch(
+                f"{base}/rest/v1/reviews?id=eq.{review_id}",
+                headers=_svc_headers(svc, prefer="return=representation"),
+                json={"status": body.status, "moderated_at": now_iso},
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Could not update review status right now.",
+        ) from exc
+
+    if resp.status_code != 200 or not resp.json():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Review not found.",
+        )
+
+    return ReviewModerationResponse(id=review_id, status=body.status, moderated_at=now_iso)

@@ -4,18 +4,25 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 import httpx
 
 from core.auth import AuthenticatedUser, get_current_user
+from core.business_foundation import get_category, get_city
 from core.config import Settings
+from core.rate_limit import SlidingWindowRateLimiter
 from schemas.ai import (
+    AIAnalysisRequest,
+    AIAnalysisResponse,
+    AIStatusResponse,
     DeleteAccountRequest,
     DeleteAccountResponse,
     GeminiSmokeResponse,
     MeResponse,
 )
+from services.ai_service import generate_business_insight, get_ai_status
 
 me_router = APIRouter(tags=["auth"])
 ai_router = APIRouter(prefix="/ai", tags=["ai"])
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+_analyze_rate_limiter = SlidingWindowRateLimiter(max_requests=12, window_seconds=60.0)
 
 
 @me_router.get("/me", response_model=MeResponse)
@@ -152,3 +159,43 @@ def gemini_smoke(
             latency_ms=latency_ms,
             error="Gemini request failed before completing.",
         )
+
+
+@ai_router.get("/status", response_model=AIStatusResponse)
+def read_ai_status(
+    request: Request,
+    _user: AuthenticatedUser = Depends(get_current_user),
+) -> AIStatusResponse:
+    """Return non-sensitive AI configuration, tier slot availability, and token usage counters."""
+    settings: Settings = request.app.state.settings
+    return get_ai_status(settings)
+
+
+@ai_router.post("/analyze", response_model=AIAnalysisResponse)
+def analyze_context(
+    body: AIAnalysisRequest,
+    request: Request,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> AIAnalysisResponse:
+    """Run grounded contextual business intelligence. Never writes to Supabase. Rate-limited 12/min."""
+    if body.category_id and get_category(body.category_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown category_id: {body.category_id}",
+        )
+    if body.city_id and get_city(body.city_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown city_id: {body.city_id}",
+        )
+
+    allowed, retry_after = _analyze_rate_limiter.allow(user.id)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"AI analysis rate limit reached (12/min). Retry after {retry_after}s.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    settings: Settings = request.app.state.settings
+    return generate_business_insight(body, settings)

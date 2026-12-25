@@ -22,6 +22,8 @@ import {
   CardTitle,
   Skeleton,
 } from "@/components/ui";
+import { CategoryComplianceGuide } from "@/components/app/category-compliance-guide";
+import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import {
   CONDITION_LABEL_BY_KEY,
   LEGAL_CATEGORIES,
@@ -537,6 +539,30 @@ export function LegalChecklist({
           )}
         </div>
       )}
+
+      <CategoryComplianceGuide />
+
+      <ContextualAiPanel
+        mode={mode}
+        target="module_legal"
+        title="Legal Checklist AI Explanation"
+        description="Explains your deterministic checklist status in plain English without inventing legal rules."
+        ideaId={ideaId}
+        contextData={{
+          title: ideaTitle,
+          business_type: businessType,
+          city,
+          category,
+          state: selectedState,
+          rules_total: progress.total,
+          rules_done: progress.done,
+          answered_conditions: answeredCount,
+        }}
+        demoSummaryLines={[
+          `Checklist progress: ${progress.done}/${progress.total} applicable step(s) ticked.`,
+          "Legal information is guidance, not legal advice.",
+        ]}
+      />
     </div>
   );
 }

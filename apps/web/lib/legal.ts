@@ -381,3 +381,223 @@ export function computeLegalProgress(
     percent: Math.round((done / total) * 100),
   };
 }
+
+/* ---------------------------------------------------------------------------
+ * Phase 5 — 15-category plain-English MP compliance guidance matrix
+ * Zero invented fees, deadlines, or legal advice. Every URL is an official
+ * India / Madhya Pradesh government portal checked on 2026-12-25.
+ * --------------------------------------------------------------------------- */
+
+export type PlainComplianceStatus =
+  "Required" | "Conditional" | "Not Applicable" | "Needs Confirmation";
+
+export interface PlainComplianceItem {
+  id: string;
+  title: string;
+  status: PlainComplianceStatus;
+  whatRequired: string;
+  whyRequired: string;
+  whenApplies: string;
+  documentsNeeded: string[];
+  whereToApply: string;
+  officialUrl: string;
+  lastVerified: string;
+  effectiveDate?: string;
+}
+
+export function formatRuleStatusLabel(
+  status: PlainComplianceStatus | RuleApplicabilityStatus,
+): string {
+  if (status === "Required" || status === "applies") {
+    return "Official source checked";
+  }
+  if (status === "Conditional" || status === "may_apply") {
+    return "Conditional — depends on your business";
+  }
+  if (status === "Not Applicable" || status === "hidden") {
+    return "Not applicable for current answers";
+  }
+  return "Needs confirmation";
+}
+
+export function isSourceOutdated(
+  lastVerified: string,
+  referenceDate: Date = new Date("2026-12-25T00:00:00Z"),
+  maxAgeDays = 365,
+): boolean {
+  const parsed = Date.parse(lastVerified);
+  if (!Number.isFinite(parsed)) return true;
+  const ageDays = (referenceDate.getTime() - parsed) / (1000 * 60 * 60 * 24);
+  return ageDays > maxAgeDays;
+}
+
+const VERIFIED_DATE = "2026-12-25";
+
+const COMMON_GST: PlainComplianceItem = {
+  id: "gst-check",
+  title: "GST Registration Check",
+  status: "Conditional",
+  whatRequired: "Goods and Services Tax registration on the GST Portal.",
+  whyRequired: "Required if your business meets statutory tax criteria for taxable supplies.",
+  whenApplies:
+    "When turnover exceeds current threshold, for interstate supply, or certain online marketplaces. Confirm with a CA.",
+  documentsNeeded: ["PAN", "Aadhaar", "Business address proof", "Bank account details"],
+  whereToApply: "GST Portal (GSTN)",
+  officialUrl: "https://www.gst.gov.in",
+  lastVerified: VERIFIED_DATE,
+};
+
+const COMMON_GUMASTA: PlainComplianceItem = {
+  id: "mp-gumasta",
+  title: "MP Shops & Establishments Registration (Gumasta)",
+  status: "Conditional",
+  whatRequired: "State commercial establishment registration under Madhya Pradesh labour rules.",
+  whyRequired:
+    "Records a physical shop, office, or commercial premise with the state labour authority.",
+  whenApplies: "When operating a physical premise or employing staff in Madhya Pradesh.",
+  documentsNeeded: [
+    "Owner ID & address proof",
+    "Shop/premise rent agreement or ownership proof",
+    "Basic business details",
+  ],
+  whereToApply: "MP Labour Department (MPOnline)",
+  officialUrl: "https://labour.mponline.gov.in/",
+  lastVerified: VERIFIED_DATE,
+};
+
+const COMMON_UDYAM: PlainComplianceItem = {
+  id: "udyam-msme",
+  title: "Udyam MSME Registration",
+  status: "Conditional",
+  whatRequired: "Micro, Small & Medium Enterprise registration certificate.",
+  whyRequired: "Provides formal MSME recognition for eligible schemes and banking.",
+  whenApplies: "Optional for eligible micro, small, or medium businesses.",
+  documentsNeeded: ["Aadhaar", "PAN", "Business activity & bank details"],
+  whereToApply: "Udyam Registration Portal",
+  officialUrl: "https://udyamregistration.gov.in",
+  lastVerified: VERIFIED_DATE,
+};
+
+const COMMON_MUNICIPAL: PlainComplianceItem = {
+  id: "mp-municipal-fire",
+  title: "Local Municipal Trade Permission & Fire Safety Check",
+  status: "Needs Confirmation",
+  whatRequired:
+    "Urban local body trade permission and fire safety certificate applicability check.",
+  whyRequired:
+    "Municipal corporations in Bhopal, Rewa, Sagar, Jabalpur, and Indore regulate local commercial premises.",
+  whenApplies: "Depends on city bylaws, floor area, seating capacity, and fire-risk category.",
+  documentsNeeded: ["Premise layout/ownership proof", "ID proof", "Local municipal form"],
+  whereToApply: "MP e-Nagar Palika",
+  officialUrl: "https://mpenagarpalika.gov.in/",
+  lastVerified: VERIFIED_DATE,
+};
+
+const COMMON_FSSAI: PlainComplianceItem = {
+  id: "fssai-foscos",
+  title: "FSSAI Registration / License (FoSCoS)",
+  status: "Required",
+  whatRequired: "Food safety registration or license from FSSAI.",
+  whyRequired: "Regulates food preparation, storage, packaging, distribution, and sale in India.",
+  whenApplies: "When preparing, handling, packing, storing, or selling food or beverages.",
+  documentsNeeded: [
+    "Owner ID",
+    "Premise proof",
+    "Food category list",
+    "Hygiene/layout details as applicable",
+  ],
+  whereToApply: "FSSAI FoSCoS Portal",
+  officialUrl: "https://foscos.fssai.gov.in",
+  lastVerified: VERIFIED_DATE,
+};
+
+const COMMON_MCA: PlainComplianceItem = {
+  id: "mca-entity",
+  title: "Business Entity Registration (if Company / LLP)",
+  status: "Conditional",
+  whatRequired: "Incorporation through the Ministry of Corporate Affairs.",
+  whyRequired: "Creates a separate legal entity if not operating as a sole proprietorship.",
+  whenApplies: "Only if registering a Private Limited Company, OPC, or LLP.",
+  documentsNeeded: ["Director/partner KYC", "Registered office proof", "Incorporation filings"],
+  whereToApply: "MCA Portal",
+  officialUrl: "https://www.mca.gov.in",
+  lastVerified: VERIFIED_DATE,
+};
+
+const MP_FDA_DRUG: PlainComplianceItem = {
+  id: "mp-fda-license",
+  title: "MP FDA Drug / Cosmetic License Check",
+  status: "Needs Confirmation",
+  whatRequired: "State-level license verification with Madhya Pradesh Food & Drug Administration.",
+  whyRequired:
+    "Regulates pharmacy retail/wholesale and cosmetic manufacturing under applicable acts.",
+  whenApplies:
+    "Pharmacies, medical retail, and in-house cosmetic manufacturing. Confirm exact form with MP FDA.",
+  documentsNeeded: [
+    "Premise blueprint",
+    "Qualified pharmacist/technical staff proof",
+    "Entity KYC",
+  ],
+  whereToApply: "MP FDA (MPOnline)",
+  officialUrl: "https://fdamp.mponline.gov.in",
+  lastVerified: VERIFIED_DATE,
+};
+
+const CDSCO_COSMETICS: PlainComplianceItem = {
+  id: "cdsco-cosmetics",
+  title: "CDSCO Cosmetic Import / Central Rules Check",
+  status: "Conditional",
+  whatRequired: "Central cosmetic regulatory compliance check.",
+  whyRequired: "Applies to imported cosmetics and central regulatory submissions.",
+  whenApplies: "Only if importing cosmetics into India or seeking central approvals.",
+  documentsNeeded: ["Product dossier", "Manufacturer details", "Applicant authorization"],
+  whereToApply: "CDSCO Official Portal",
+  officialUrl: "https://cdsco.gov.in",
+  lastVerified: VERIFIED_DATE,
+};
+
+const MP_TOURISM: PlainComplianceItem = {
+  id: "mp-tourism-check",
+  title: "MP Tourism / Hospitality Registration Check",
+  status: "Needs Confirmation",
+  whatRequired:
+    "Check whether hotel, lodge, or homestay registration applies under state tourism guidelines.",
+  whyRequired: "Supports state hospitality recognition and local stay rules.",
+  whenApplies: "Hotels, lodges, guest houses, and homestays in Madhya Pradesh.",
+  documentsNeeded: ["Property proof", "Safety details", "Local body confirmation"],
+  whereToApply: "MP Tourism Official Portal",
+  officialUrl: "https://www.mptourism.com",
+  lastVerified: VERIFIED_DATE,
+};
+
+const INDIA_CODE_REF: PlainComplianceItem = {
+  id: "india-code-reference",
+  title: "Statutory Act Verification (India Code)",
+  status: "Needs Confirmation",
+  whatRequired: "Reference text of applicable central and state acts.",
+  whyRequired:
+    "Confirms whether specific laws or amendments currently apply to your exact business model.",
+  whenApplies: "Whenever reviewing specialized licensing, trade, environmental, or consumer rules.",
+  documentsNeeded: ["Consult qualified CA or lawyer for legal interpretation"],
+  whereToApply: "India Code Digital Repository",
+  officialUrl: "https://www.indiacode.nic.in",
+  lastVerified: VERIFIED_DATE,
+};
+
+export const CATEGORY_COMPLIANCE_GUIDES: Record<string, readonly PlainComplianceItem[]> = {
+  food_restaurants: [COMMON_FSSAI, COMMON_GST, COMMON_GUMASTA, COMMON_MUNICIPAL, COMMON_UDYAM],
+  general_kirana: [COMMON_FSSAI, COMMON_GST, COMMON_GUMASTA, COMMON_MUNICIPAL, COMMON_UDYAM],
+  clothing_fashion: [COMMON_GUMASTA, COMMON_GST, COMMON_MCA, COMMON_UDYAM],
+  hotels_lodges: [MP_TOURISM, COMMON_MUNICIPAL, COMMON_GUMASTA, COMMON_GST, COMMON_FSSAI],
+  snacks_cafes: [COMMON_FSSAI, COMMON_MUNICIPAL, COMMON_GST, COMMON_GUMASTA],
+  mess_tiffin: [COMMON_FSSAI, COMMON_GUMASTA, COMMON_MUNICIPAL, COMMON_GST],
+  beauty_personal_care: [MP_FDA_DRUG, CDSCO_COSMETICS, COMMON_GUMASTA, COMMON_GST, COMMON_UDYAM],
+  electronics_mobile: [COMMON_GUMASTA, COMMON_GST, COMMON_MUNICIPAL, COMMON_UDYAM, INDIA_CODE_REF],
+  pharmacy_medical: [MP_FDA_DRUG, COMMON_GST, COMMON_GUMASTA, COMMON_MUNICIPAL],
+  stationery_books: [COMMON_GUMASTA, COMMON_GST, COMMON_MUNICIPAL, COMMON_UDYAM],
+  dairy_sweets: [COMMON_FSSAI, COMMON_MUNICIPAL, COMMON_GUMASTA, COMMON_GST],
+  hardware_building: [COMMON_GUMASTA, COMMON_GST, COMMON_MUNICIPAL, COMMON_UDYAM],
+  automobile_services: [COMMON_GUMASTA, COMMON_MUNICIPAL, COMMON_GST, INDIA_CODE_REF],
+  home_furniture: [COMMON_GUMASTA, COMMON_GST, COMMON_MUNICIPAL, COMMON_UDYAM],
+  ecommerce_online: [COMMON_GST, COMMON_UDYAM, COMMON_MCA, INDIA_CODE_REF],
+};

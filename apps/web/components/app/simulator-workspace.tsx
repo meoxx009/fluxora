@@ -1,10 +1,18 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AlertCircle, Loader2, RotateCcw, Save, SlidersHorizontal, Trash2 } from "lucide-react";
 
+import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import { SimulatorDistributionChart } from "@/components/charts/simulator-distribution-chart";
+
+const ScenarioComparisonChart = dynamic(
+  () => import("@/components/charts/multi-business-charts").then((m) => m.ScenarioComparisonChart),
+  { ssr: false, loading: () => <Skeleton className="h-56 w-full rounded-lg" /> },
+);
+import { buildScenarioComparisonData } from "@/lib/category-finance";
 import { SimulatorRangeBar } from "@/components/charts/simulator-range-bar";
 import { SimulatorTornadoChart } from "@/components/charts/simulator-tornado-chart";
 import {
@@ -852,6 +860,53 @@ export function SimulatorWorkspace({
           )}
         </div>
       </div>
+
+      {stats && (
+        <Card className="border-card-border bg-surface">
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="font-display text-lg text-ink">
+                Scenario Comparison (Worst / Expected / Best)
+              </CardTitle>
+              <ProvenanceBadge provenance="assumption" />
+            </div>
+            <CardDescription>
+              Recharts comparison of P10 downside, P50 expected, and P90 upside from your Web Worker
+              run.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ScenarioComparisonChart
+              data={buildScenarioComparisonData(stats.p10Profit, stats.p50Profit, stats.p90Profit)}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      <ContextualAiPanel
+        mode={mode}
+        target="module_simulator"
+        title="Decision Simulator AI Explanation"
+        description="Explains scenario differences, P10/P50/P90 range, and downside risks without guaranteeing profit."
+        ideaId={ideaId}
+        contextData={{
+          scenario_name: scenarioName,
+          saved_scenario_count: savedScenarios.length,
+          p10Profit: stats?.p10Profit ?? null,
+          p50Profit: stats?.p50Profit ?? null,
+          p90Profit: stats?.p90Profit ?? null,
+          probProfitPositive: stats?.probProfitPositive ?? null,
+          runs: stats?.runs ?? DEFAULT_SIMULATION_RUNS,
+        }}
+        demoSummaryLines={
+          stats
+            ? [
+                `P10 downside: ${formatInr(stats.p10Profit)}, P50 likely: ${formatInr(stats.p50Profit)}, P90 upside: ${formatInr(stats.p90Profit)}.`,
+                `Simulated probability of profit: ${formatProbabilityPct(stats.probProfitPositive)}.`,
+              ]
+            : ["Run the simulator above to see scenario ranges."]
+        }
+      />
     </div>
   );
 }

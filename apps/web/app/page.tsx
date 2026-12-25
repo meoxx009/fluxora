@@ -9,6 +9,7 @@ import {
   MarqueeSection,
   Navbar,
   ProblemSection,
+  ReviewsSection,
 } from "@/components/marketing";
 
 export default function HomePage() {
@@ -22,6 +23,7 @@ export default function HomePage() {
         <HowItWorksSection />
         <HonestyStrip />
         <DecisionPhilosophySection />
+        <ReviewsSection />
         <FaqSection />
         <FinalCtaSection />
       </main>

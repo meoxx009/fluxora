@@ -71,3 +71,9 @@ Rule: finish phases in order. Mark `[x]` when Definition of Done (RULES.md §F) 
 
 ## Parked (Phase 2 — do not build now)
 Brand Studio · Store builder · Inventory · Marketing execution · Agents · Marketplace · Real Digital Twin · Hindi UI · Dark mode.
+
+## Phase 1 Multi-Business & Five-City Foundation (`feat/multi-business-foundation`)
+- [x] Audit codebase and write `docs/MULTI_BUSINESS_AUDIT.md`.
+- [x] Canonical 15-category taxonomy, 5-city MP location config, and 3-stage lifecycle (`packages/types/business-foundation.json`, `apps/web/lib/business-foundation.ts`, `apps/api/core/business_foundation.py`).
+- [x] Backward-compatible migration `006_multi_business_foundation.sql` + rollback companion `006_multi_business_foundation.down.sql` (not pushed to live DB yet).
+- [x] Unit & migration schema tests (Vitest + pytest).

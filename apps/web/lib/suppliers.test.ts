@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  MP_CITIES,
   SUPPLIER_DISCLAIMER,
+  deriveSourceStatus,
   filterSuppliers,
   formatOptionalSupplierField,
   getSupplierCities,
@@ -9,6 +11,7 @@ import {
   inferSupplierCategory,
   matchesMoqFilter,
   parseMoqNumber,
+  sortSuppliers,
   type SupplierRow,
 } from "./suppliers";
 
@@ -25,6 +28,9 @@ function makeSupplier(overrides: Partial<SupplierRow> = {}): SupplierRow {
     website: overrides.website ?? null,
     source_link: overrides.source_link ?? "https://example.invalid/source",
     added_on: overrides.added_on ?? "2026-12-20",
+    phone: overrides.phone ?? null,
+    address: overrides.address ?? null,
+    source_status: overrides.source_status ?? null,
   };
 }
 
@@ -120,6 +126,74 @@ describe("suppliers.ts", () => {
     expect(inferSupplierCategory("Perfume & cosmetics (D2C)")).toBe("cosmetics");
     expect(inferSupplierCategory("Apparel brand")).toBe("apparel");
     expect(inferSupplierCategory("Packaged food")).toBe("food");
+    expect(inferSupplierCategory("Restaurant & cafe")).toBe("food");
     expect(inferSupplierCategory("Unknown")).toBe("all");
+  });
+
+  it("derives honest source statuses without quality claims across missing phone/website", () => {
+    expect(deriveSourceStatus(makeSupplier({ website: "https://example.invalid" }))).toBe(
+      "Official Website Found",
+    );
+    expect(deriveSourceStatus(makeSupplier({ website: null, phone: null, address: null }))).toBe(
+      "Contact Information Unavailable",
+    );
+    expect(deriveSourceStatus(makeSupplier({ website: null, phone: "0755-0000000" }))).toBe(
+      "Public Listing Found",
+    );
+    expect(deriveSourceStatus(makeSupplier({ source_status: "Needs Rechecking" }))).toBe(
+      "Needs Rechecking",
+    );
+  });
+
+  it("filters and sorts cleanly across all five MP cities and handles empty results", () => {
+    const mpRows = MP_CITIES.map((city, idx) =>
+      makeSupplier({
+        id: `mp-${idx}`,
+        name: `Supplier ${city}`,
+        state: "Madhya Pradesh",
+        city,
+        added_on: `2026-12-${String(10 + idx).padStart(2, "0")}`,
+      }),
+    );
+
+    expect(sortSuppliers(mpRows, "city_asc").map((r) => r.city)).toEqual([
+      "Bhopal",
+      "Indore",
+      "Jabalpur",
+      "Rewa",
+      "Sagar",
+    ]);
+    expect(sortSuppliers(mpRows, "newest")[0]?.city).toBe("Indore");
+
+    for (const city of MP_CITIES) {
+      const found = filterSuppliers(
+        mpRows,
+        {
+          category: "all",
+          state: "Madhya Pradesh",
+          city,
+          moq: "all",
+          search: "",
+          shortlistedOnly: false,
+        },
+        new Set(),
+      );
+      expect(found).toHaveLength(1);
+      expect(found[0]?.city).toBe(city);
+    }
+
+    const empty = filterSuppliers(
+      mpRows,
+      {
+        category: "apparel",
+        state: "Madhya Pradesh",
+        city: "Rewa",
+        moq: "all",
+        search: "",
+        shortlistedOnly: false,
+      },
+      new Set(),
+    );
+    expect(empty).toHaveLength(0);
   });
 });
