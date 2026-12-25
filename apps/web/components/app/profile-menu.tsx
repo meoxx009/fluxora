@@ -46,6 +46,7 @@ export function ProfileMenu({ mode, displayName, email, settingsHref }: ProfileM
   const router = useRouter();
   const { resetPreferences } = usePreferences();
   const [open, setOpen] = React.useState(false);
+  const [mobileOpen, setMobileOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -83,6 +84,7 @@ export function ProfileMenu({ mode, displayName, email, settingsHref }: ProfileM
       // Clear local preference cache on logout so next user never sees stale UI settings.
       clearGuestPreferences();
       setOpen(false);
+      setMobileOpen(false);
       router.replace("/login");
       router.refresh();
     } finally {
@@ -93,6 +95,7 @@ export function ProfileMenu({ mode, displayName, email, settingsHref }: ProfileM
   async function handleResetDemo() {
     await resetPreferences();
     setOpen(false);
+    setMobileOpen(false);
     router.refresh();
   }
 
@@ -213,7 +216,7 @@ export function ProfileMenu({ mode, displayName, email, settingsHref }: ProfileM
 
   return (
     <div ref={containerRef} className="relative">
-      {/* Desktop/mobile trigger button — immediate active scale feedback */}
+      {/* Desktop trigger button — avoids modal aria-hidden blocking popover */}
       <button
         ref={triggerRef}
         type="button"
@@ -223,7 +226,29 @@ export function ProfileMenu({ mode, displayName, email, settingsHref }: ProfileM
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border text-xs font-bold tracking-tight transition-[background-color,border-color,transform] duration-100 ease-out active:scale-95 motion-reduce:transition-none",
+          "hidden size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border text-xs font-bold tracking-tight transition-[background-color,border-color,transform] duration-100 ease-out active:scale-95 motion-reduce:transition-none sm:inline-flex",
+          mode === "auth"
+            ? "border-obsidian bg-obsidian text-canvas hover:bg-ink"
+            : "border-ice bg-surface-subtle text-obsidian hover:border-obsidian/40",
+        )}
+      >
+        {mode === "guest" ? (
+          <User className="size-4" strokeWidth={1.8} aria-hidden="true" />
+        ) : (
+          <span className="font-mono-num">{initials}</span>
+        )}
+      </button>
+
+      {/* Mobile trigger button */}
+      <button
+        type="button"
+        data-profile-menu-mobile-trigger="true"
+        aria-label="Open profile and settings menu"
+        aria-haspopup="dialog"
+        aria-expanded={mobileOpen}
+        onClick={() => setMobileOpen(true)}
+        className={cn(
+          "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border text-xs font-bold tracking-tight transition-[background-color,border-color,transform] duration-100 ease-out active:scale-95 motion-reduce:transition-none sm:hidden",
           mode === "auth"
             ? "border-obsidian bg-obsidian text-canvas hover:bg-ink"
             : "border-ice bg-surface-subtle text-obsidian hover:border-obsidian/40",
@@ -274,7 +299,7 @@ export function ProfileMenu({ mode, displayName, email, settingsHref }: ProfileM
       )}
 
       {/* Mobile bottom sheet */}
-      <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
+      <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-obsidian/45 sm:hidden" />
           <DialogPrimitive.Content
@@ -314,8 +339,8 @@ export function ProfileMenu({ mode, displayName, email, settingsHref }: ProfileM
               </DialogPrimitive.Close>
             </div>
 
-            {menuLinks(() => setOpen(false))}
-            {menuFooter(() => setOpen(false))}
+            {menuLinks(() => setMobileOpen(false))}
+            {menuFooter(() => setMobileOpen(false))}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
