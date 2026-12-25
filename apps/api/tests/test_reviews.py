@@ -153,23 +153,28 @@ def test_duplicate_conflict_and_rate_limit(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_moderation_requires_admin_email_and_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    review_uuid = "00000000-0000-0000-0000-000000000001"
     orig_client = reviews_router_mod.httpx.Client
 
     def patch_client(*_args, **_kwargs):
         return orig_client(
-            transport=httpx.MockTransport(lambda _req: httpx.Response(200, json=[{"id": "rev-1"}]))
+            transport=httpx.MockTransport(
+                lambda _req: httpx.Response(200, json=[{"id": review_uuid}])
+            )
         )
 
     monkeypatch.setattr(reviews_router_mod.httpx, "Client", patch_client)
     with TestClient(create_app(_settings(), enforce_config=False)) as client:
         # Unauthenticated blocked
         assert (
-            client.patch("/api/v1/reviews/rev-1/moderate", json={"status": "approved"}).status_code
+            client.patch(
+                f"/api/v1/reviews/{review_uuid}/moderate", json={"status": "approved"}
+            ).status_code
             == 401
         )
         # Non-admin blocked
         non_admin = client.patch(
-            "/api/v1/reviews/rev-1/moderate",
+            f"/api/v1/reviews/{review_uuid}/moderate",
             headers={"Authorization": f"Bearer {_token('user@other.example')}"},
             json={"status": "approved"},
         )
@@ -177,7 +182,7 @@ def test_moderation_requires_admin_email_and_fails_closed(monkeypatch: pytest.Mo
 
         # Admin allowed
         admin_ok = client.patch(
-            "/api/v1/reviews/rev-1/moderate",
+            f"/api/v1/reviews/{review_uuid}/moderate",
             headers={"Authorization": f"Bearer {_token('admin@fluxora.example')}"},
             json={"status": "approved"},
         )

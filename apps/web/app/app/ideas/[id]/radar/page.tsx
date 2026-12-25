@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { RadarWorkspace } from "@/components/app/radar-workspace";
+import type { BusinessCategoryId, BusinessStageId, MpCityId } from "@/lib/business-foundation";
 import type { RadarRunResponse } from "@/lib/radar-types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -19,7 +20,9 @@ export default async function IdeaRadarPage({ params }: { params: Promise<{ id: 
 
   const { data: idea } = await supabase
     .from("ideas")
-    .select("id, title, business_type, city, budget_inr")
+    .select(
+      "id, title, business_type, city, budget_inr, category_id, city_id, district, business_stage",
+    )
     .eq("id", id)
     .maybeSingle();
 
@@ -27,13 +30,22 @@ export default async function IdeaRadarPage({ params }: { params: Promise<{ id: 
     notFound();
   }
 
-  const { data: latestRow } = await supabase
-    .from("radar_results")
-    .select("id, idea_id, results, created_at")
-    .eq("idea_id", id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const [{ data: latestRow }, suppliersRes] = await Promise.all([
+    supabase
+      .from("radar_results")
+      .select("id, idea_id, results, created_at")
+      .eq("idea_id", id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase.from("suppliers").select("city, category, product"),
+  ]);
+
+  const supplierIndex = (suppliersRes.data ?? []) as Array<{
+    city: string;
+    category: string;
+    product: string | null;
+  }>;
 
   const initialResult =
     latestRow && latestRow.results && typeof latestRow.results === "object"
@@ -53,7 +65,11 @@ export default async function IdeaRadarPage({ params }: { params: Promise<{ id: 
       businessType={idea.business_type}
       city={idea.city}
       budgetInr={idea.budget_inr}
+      initialCategoryId={(idea.category_id as BusinessCategoryId | null) ?? null}
+      initialCityId={(idea.city_id as MpCityId | null) ?? null}
+      initialStage={(idea.business_stage as BusinessStageId | null) ?? null}
       initialResult={initialResult}
+      supplierIndex={supplierIndex}
     />
   );
 }

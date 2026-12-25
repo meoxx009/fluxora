@@ -75,5 +75,13 @@ Brand Studio · Store builder · Inventory · Marketing execution · Agents · M
 ## Phase 1 Multi-Business & Five-City Foundation (`feat/multi-business-foundation`)
 - [x] Audit codebase and write `docs/MULTI_BUSINESS_AUDIT.md`.
 - [x] Canonical 15-category taxonomy, 5-city MP location config, and 3-stage lifecycle (`packages/types/business-foundation.json`, `apps/web/lib/business-foundation.ts`, `apps/api/core/business_foundation.py`).
-- [x] Backward-compatible migration `006_multi_business_foundation.sql` + rollback companion `006_multi_business_foundation.down.sql` (not pushed to live DB yet).
+- [x] Backward-compatible migration `006_multi_business_foundation.sql` + rollback companion `006_multi_business_foundation.down.sql` (applied on Supabase `skunnsphwhvxsolmohft`).
 - [x] Unit & migration schema tests (Vitest + pytest).
+
+## Phases 1–5 Integration & Release Hardening (`feat/ai-radar-dashboard-performance`)
+- [x] AI `Failed to fetch` fix, user-scoped SHA-256 TTL cache, `apiRequest` AbortController timeout (`cad8137`).
+- [x] Stage-aware Opportunity Radar + `Discover My Business Idea` (`explore_from_scratch`) + live supplier keyword matching (`0f8d8c1`, `f610892`).
+- [x] Intelligent Stage-Aware Business Overview Dashboard + lazy Recharts + 6-viewport Playwright/axe checks (`025c592`).
+- [x] Backend structured JSON logging, `X-Request-ID`, security headers, Gemini `CircuitBreaker`, `uuid.UUID` review guard, debounced/paginated Suppliers, and App Router error boundaries (`0fe75b6`).
+- [ ] Drafted unapplied migration `009_business_monthly_snapshots.sql` + rollback companion (pending owner approval before pushing to Supabase).
+- [ ] Release readiness audit documented in `docs/RELEASE_READINESS_PHASE5.md` (`niches.json` still empty; 8 specialized legal categories `pending_rules`; `apparel` supplier rows 0; `excel-expected.json` pending).

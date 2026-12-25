@@ -13,6 +13,7 @@ Guarantees (RULES.md #7, #34):
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
 import json
 import logging
 import re
@@ -25,6 +26,7 @@ from pydantic import ValidationError
 
 from core.business_foundation import get_category, get_city
 from core.config import Settings
+from core.resilience import api_latency_tracker, gemini_circuit_breaker
 from schemas.ai import (
     AIAnalysisRequest,
     AIAnalysisResponse,
@@ -47,8 +49,81 @@ from services.ai_prompts import (
 from services.blueprint_data import format_inr
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+PROMPT_VERSION = "v2.0"
+_MAX_CACHE_ENTRIES = 256
 _NUMBER_TOKEN_RE = re.compile(r"(?<!\w)(?:[−-]?₹?\d[\d,]*(?:\.\d+)?)(?:%)?(?!\w)")
 _logger = logging.getLogger("fluxora.ai")
+
+_cache_lock = Lock()
+_response_cache: dict[str, tuple[float, AIAnalysisResponse]] = {}
+
+
+def reset_ai_cache() -> None:
+    with _cache_lock:
+        _response_cache.clear()
+
+
+def _compact_context(data: dict[str, Any]) -> dict[str, Any]:
+    """Strip null and empty string fields to reduce prompt token bloat & latency."""
+    return {k: v for k, v in data.items() if v is not None and v != ""}
+
+
+def _build_cache_key(
+    request: AIAnalysisRequest,
+    user_id: str | None,
+    candidates: list[str],
+) -> str | None:
+    """Strictly user-scoped hash key; returns None if user_id is missing (never share across users)."""
+    if not user_id:
+        return None
+    canonical = json.dumps(
+        {
+            "user_id": user_id,
+            "idea_id": request.idea_id or "",
+            "target": request.target,
+            "stage": request.business_stage or "",
+            "category_id": request.category_id or "",
+            "city_id": request.city_id or "",
+            "context": _compact_context(request.context_data),
+            "models": candidates,
+            "prompt_version": PROMPT_VERSION,
+        },
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _get_cached_insight(key: str | None, ttl_seconds: int) -> AIAnalysisResponse | None:
+    if not key or ttl_seconds <= 0:
+        return None
+    now = time.monotonic()
+    with _cache_lock:
+        entry = _response_cache.get(key)
+        if entry is None:
+            return None
+        stored_at, payload = entry
+        if now - stored_at > ttl_seconds:
+            _response_cache.pop(key, None)
+            return None
+        return payload.model_copy(
+            update={
+                "cache_hit": True,
+                "usage": payload.usage.model_copy(
+                    update={"cache_hit": True, "latency_ms": 0, "gemini_ms": 0}
+                ),
+            }
+        )
+
+
+def _store_cached_insight(key: str | None, response: AIAnalysisResponse, ttl_seconds: int) -> None:
+    if not key or ttl_seconds <= 0 or response.source != "gemini":
+        return
+    with _cache_lock:
+        if len(_response_cache) >= _MAX_CACHE_ENTRIES:
+            oldest_key = min(_response_cache, key=lambda k: _response_cache[k][0])
+            _response_cache.pop(oldest_key, None)
+        _response_cache[key] = (time.monotonic(), response)
 
 _usage_lock = Lock()
 _usage_stats: dict[str, int] = {
@@ -101,6 +176,7 @@ def get_ai_status(settings: Settings) -> AIStatusResponse:
     }
     with _usage_lock:
         snap = dict(_usage_stats)
+    latency = api_latency_tracker.snapshot()
     return AIStatusResponse(
         configured=has_key and has_default,
         has_default_model=has_default,
@@ -112,6 +188,10 @@ def get_ai_status(settings: Settings) -> AIStatusResponse:
         gemini_successes=snap["gemini_successes"],
         fallback_count=snap["fallback_count"],
         total_tokens_used=snap["total_tokens_used"],
+        circuit_state=gemini_circuit_breaker.state,
+        latency_p50_ms=float(latency["p50_ms"]),
+        latency_p95_ms=float(latency["p95_ms"]),
+        latency_samples=int(latency["sample_count"]),
     )
 
 
@@ -400,9 +480,10 @@ def generate_business_insight(
     request: AIAnalysisRequest,
     settings: Settings,
     *,
+    user_id: str | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> AIAnalysisResponse:
-    """Execute a grounded structured Gemini call with routing, retries, validation, and fallback."""
+    """Execute a grounded structured Gemini call with routing, retries, caching, validation, and fallback."""
     tier = get_tier_for_target(request.target)
     api_key = settings.gemini_api_key.get_secret_value().strip() if settings.gemini_api_key else ""
     candidates = resolve_model_candidates(settings, tier)
@@ -419,14 +500,46 @@ def generate_business_insight(
         )
         return res
 
-    missing_fields = detect_missing_fields(request.target, request.business_stage, request.context_data)
-    sourced_vs_assumed = build_sourced_vs_assumed(request.target, request.context_data)
+    ttl_seconds = max(0, int(getattr(settings, "gemini_cache_ttl_seconds", 600)))
+    cache_key = _build_cache_key(request, user_id, candidates) if transport is None else None
+    cached = _get_cached_insight(cache_key, ttl_seconds)
+    if cached is not None:
+        _log_telemetry(
+            request=request,
+            tier=tier,
+            model=cached.model,
+            source=cached.source,
+            error_code=None,
+            usage=cached.usage,
+        )
+        return cached
+
+    if not gemini_circuit_breaker.allow_request():
+        res = build_template_insight(
+            request,
+            reason_label="Fallback summary (AI temporarily paused after repeated upstream errors)",
+            error_code="circuit_open",
+            retryable=True,
+        )
+        _log_telemetry(
+            request=request,
+            tier=tier,
+            model=None,
+            source=res.source,
+            error_code=res.error_code,
+            usage=res.usage,
+        )
+        return res
+
+    compact_ctx = _compact_context(request.context_data)
+    missing_fields = detect_missing_fields(request.target, request.business_stage, compact_ctx)
+    sourced_vs_assumed = build_sourced_vs_assumed(request.target, compact_ctx)
     system_instruction, user_prompt = build_prompt_payload(
         target=request.target,
         category_id=request.category_id,
         city_id=request.city_id,
         business_stage=request.business_stage,
-        context_data=request.context_data,
+        context_data=compact_ctx,
         missing_fields=missing_fields,
     )
     schema = structured_response_schema(request.target)
@@ -450,6 +563,7 @@ def generate_business_insight(
         for model_name in candidates:
             for attempt in range(max_retries + 1):
                 total_attempts += 1
+                t_gem = time.perf_counter()
                 try:
                     resp = client.post(
                         f"{GEMINI_API_BASE}/models/{model_name}:generateContent",
@@ -500,6 +614,7 @@ def generate_business_insight(
                     retryable = True
                     break
 
+                gemini_ms = int((time.perf_counter() - t_gem) * 1000)
                 elapsed_ms = int((time.perf_counter() - started_total) * 1000)
                 try:
                     envelope = resp.json()
@@ -509,8 +624,11 @@ def generate_business_insight(
                         output_tokens=int(usage_meta.get("candidatesTokenCount") or 0),
                         total_tokens=int(usage_meta.get("totalTokenCount") or 0),
                         latency_ms=elapsed_ms,
+                        gemini_ms=gemini_ms,
                         attempts=total_attempts,
                         fallback_used=False,
+                        cache_hit=False,
+                        prompt_version=PROMPT_VERSION,
                     )
                     parts = envelope["candidates"][0]["content"]["parts"]
                     raw_text = "".join(
@@ -520,22 +638,11 @@ def generate_business_insight(
                     structured = StructuredBusinessInsight.model_validate(parsed_json["structured"])
                     stage_details = _validate_stage_details(request.target, parsed_json.get("stage_details"))
                 except (ValueError, KeyError, IndexError, TypeError, ValidationError):
-                    res = build_template_insight(
-                        request,
-                        reason_label="Fallback summary (AI returned malformed output)",
-                        error_code="malformed_output",
-                        retryable=True,
-                        usage=AIUsageMetrics(latency_ms=elapsed_ms, attempts=total_attempts, fallback_used=True),
-                    )
-                    _log_telemetry(
-                        request=request,
-                        tier=tier,
-                        model=model_name,
-                        source=res.source,
-                        error_code=res.error_code,
-                        usage=res.usage,
-                    )
-                    return res
+                    last_error_code = "malformed_output"
+                    last_label = "Fallback summary (AI returned malformed output)"
+                    retryable = True
+                    # Try next configured model candidate (e.g. fast model) if available.
+                    break
 
                 bad_numbers = find_unverified_numbers_in_texts(
                     _extract_all_prose(structured, stage_details),
@@ -561,10 +668,11 @@ def generate_business_insight(
                     return res
 
                 _record_usage("gemini", usage.total_tokens)
+                gemini_circuit_breaker.record_success()
                 _log_telemetry(
                     request=request, tier=tier, model=model_name, source="gemini", error_code=None, usage=usage
                 )
-                return AIAnalysisResponse(
+                result = AIAnalysisResponse(
                     target=request.target,
                     tier=tier,
                     source="gemini",
@@ -575,11 +683,16 @@ def generate_business_insight(
                     missing_fields=missing_fields,
                     sourced_vs_assumed=sourced_vs_assumed,
                     retryable=False,
+                    cache_hit=False,
                     usage=usage,
                     generated_at=datetime.now(tz=timezone.utc).replace(microsecond=0).isoformat(),
                 )
+                _store_cached_insight(cache_key, result, ttl_seconds)
+                return result
 
     elapsed_ms = int((time.perf_counter() - started_total) * 1000)
+    if last_error_code in {"timeout", "network_error", "quota_exhausted", "http_error"}:
+        gemini_circuit_breaker.record_failure()
     fallback = build_template_insight(
         request,
         reason_label=last_label,

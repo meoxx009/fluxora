@@ -34,6 +34,7 @@ import {
   type SupplierRow,
   type SupplierSortKey,
 } from "@/lib/suppliers";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -82,8 +83,14 @@ export function SupplierShortlist({
   const [moqFilter, setMoqFilter] = React.useState<MoqFilter>("all");
   const [sortBy, setSortBy] = React.useState<SupplierSortKey>("name_asc");
   const [search, setSearch] = React.useState<string>("");
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [pageState, setPageState] = React.useState<{ sig: string; page: number }>({
+    sig: "",
+    page: 1,
+  });
   const [shortlistedOnly, setShortlistedOnly] = React.useState<boolean>(false);
   const [compareIds, setCompareIds] = React.useState<string[]>([]);
+  const SUPPLIERS_PAGE_SIZE = 12;
 
   const [shortlistedIds, setShortlistedIds] = React.useState<Set<string>>(
     () => new Set(initialShortlistedIds),
@@ -107,7 +114,7 @@ export function SupplierShortlist({
           state: selectedState,
           city: selectedCity,
           moq: moqFilter,
-          search,
+          search: debouncedSearch,
           shortlistedOnly,
           sort: sortBy,
         },
@@ -119,12 +126,20 @@ export function SupplierShortlist({
       selectedState,
       selectedCity,
       moqFilter,
-      search,
+      debouncedSearch,
       shortlistedOnly,
       sortBy,
       shortlistedIds,
     ],
   );
+
+  const filterSig = `${category}|${selectedState}|${selectedCity}|${moqFilter}|${debouncedSearch}|${shortlistedOnly}|${sortBy}`;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / SUPPLIERS_PAGE_SIZE));
+  const currentPage = pageState.sig === filterSig ? Math.min(pageState.page, totalPages) : 1;
+  const paginatedSuppliers = React.useMemo(() => {
+    const start = (currentPage - 1) * SUPPLIERS_PAGE_SIZE;
+    return filtered.slice(start, start + SUPPLIERS_PAGE_SIZE);
+  }, [filtered, currentPage]);
 
   const comparedSuppliers = React.useMemo(
     () => suppliers.filter((s) => compareIds.includes(s.id)),
@@ -525,127 +540,170 @@ export function SupplierShortlist({
           </CardHeader>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {filtered.map((supplier) => {
-            const isShortlisted = shortlistedIds.has(supplier.id);
-            const isCompared = compareIds.includes(supplier.id);
-            const isSaving = savingSupplierId === supplier.id;
-            const moqText = formatOptionalSupplierField(supplier.moq);
-            const priceText = formatOptionalSupplierField(supplier.price_range);
-            const sourceStatus = deriveSourceStatus(supplier);
-            const locationParts = [supplier.city, supplier.state].filter(Boolean).join(", ");
+        <>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {paginatedSuppliers.map((supplier) => {
+              const isShortlisted = shortlistedIds.has(supplier.id);
+              const isCompared = compareIds.includes(supplier.id);
+              const isSaving = savingSupplierId === supplier.id;
+              const moqText = formatOptionalSupplierField(supplier.moq);
+              const priceText = formatOptionalSupplierField(supplier.price_range);
+              const sourceStatus = deriveSourceStatus(supplier);
+              const locationParts = [supplier.city, supplier.state].filter(Boolean).join(", ");
 
-            return (
-              <Card
-                key={supplier.id}
-                className={cn(isShortlisted && "border-powder bg-powder/15")}
-                data-testid={`supplier-card-${supplier.id}`}
-              >
-                <CardHeader className="flex flex-row items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="neutral" className="tracking-normal normal-case">
-                        {SUPPLIER_CATEGORY_LABELS[supplier.category] ?? supplier.category}
-                      </Badge>
-                      <Badge
-                        variant={sourceStatus === "Official Website Found" ? "powder" : "neutral"}
-                        className="tracking-normal normal-case"
+              return (
+                <Card
+                  key={supplier.id}
+                  className={cn(isShortlisted && "border-powder bg-powder/15")}
+                  data-testid={`supplier-card-${supplier.id}`}
+                >
+                  <CardHeader className="flex flex-row items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="neutral" className="tracking-normal normal-case">
+                          {SUPPLIER_CATEGORY_LABELS[supplier.category] ?? supplier.category}
+                        </Badge>
+                        <Badge
+                          variant={sourceStatus === "Official Website Found" ? "powder" : "neutral"}
+                          className="tracking-normal normal-case"
+                        >
+                          {sourceStatus}
+                        </Badge>
+                        {locationParts && (
+                          <span className="text-xs text-ink-muted">{locationParts}</span>
+                        )}
+                      </div>
+                      <CardTitle className="font-display text-lg text-ink">
+                        {supplier.name}
+                      </CardTitle>
+                      <CardDescription>{supplier.product ?? "Product not listed"}</CardDescription>
+                    </div>
+
+                    <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
+                      <button
+                        type="button"
+                        aria-pressed={isCompared}
+                        onClick={() => handleToggleCompare(supplier.id)}
+                        className={cn(
+                          "inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border px-2.5 py-2 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                          isCompared
+                            ? "border-ink bg-cotton text-ink"
+                            : "border-ice bg-surface text-ink hover:bg-cotton",
+                        )}
                       >
-                        {sourceStatus}
-                      </Badge>
-                      {locationParts && (
-                        <span className="text-xs text-ink-muted">{locationParts}</span>
-                      )}
+                        {isCompared ? "Comparing" : "Compare"}
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={isShortlisted}
+                        disabled={isSaving}
+                        onClick={() => void handleToggleShortlist(supplier.id)}
+                        data-testid={`supplier-shortlist-btn-${supplier.id}`}
+                        className={cn(
+                          "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                          isShortlisted
+                            ? "border-ink bg-ink text-linen"
+                            : "border-ice bg-surface text-ink hover:bg-cotton",
+                        )}
+                      >
+                        {isShortlisted ? (
+                          <>
+                            <BookmarkCheck
+                              className="size-4"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                            Shortlisted
+                          </>
+                        ) : (
+                          <>
+                            <Bookmark className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                            Shortlist
+                          </>
+                        )}
+                      </button>
                     </div>
-                    <CardTitle className="font-display text-lg text-ink">{supplier.name}</CardTitle>
-                    <CardDescription>{supplier.product ?? "Product not listed"}</CardDescription>
-                  </div>
+                  </CardHeader>
 
-                  <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
-                    <button
-                      type="button"
-                      aria-pressed={isCompared}
-                      onClick={() => handleToggleCompare(supplier.id)}
-                      className={cn(
-                        "inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border px-2.5 py-2 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                        isCompared
-                          ? "border-ink bg-cotton text-ink"
-                          : "border-ice bg-surface text-ink hover:bg-cotton",
-                      )}
-                    >
-                      {isCompared ? "Comparing" : "Compare"}
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={isShortlisted}
-                      disabled={isSaving}
-                      onClick={() => void handleToggleShortlist(supplier.id)}
-                      data-testid={`supplier-shortlist-btn-${supplier.id}`}
-                      className={cn(
-                        "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border px-3 py-2 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                        isShortlisted
-                          ? "border-ink bg-ink text-linen"
-                          : "border-ice bg-surface text-ink hover:bg-cotton",
-                      )}
-                    >
-                      {isShortlisted ? (
-                        <>
-                          <BookmarkCheck className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                          Shortlisted
-                        </>
-                      ) : (
-                        <>
-                          <Bookmark className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                          Shortlist
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </CardHeader>
+                  <CardContent className="flex flex-col gap-3">
+                    <dl className="grid grid-cols-2 gap-3 rounded-lg border border-ice bg-linen/70 p-3 text-xs">
+                      <div className="flex flex-col gap-0.5">
+                        <dt className="text-ink-muted">MOQ</dt>
+                        <dd className="type-numeric font-medium text-ink">{moqText}</dd>
+                      </div>
+                      <div className="flex flex-col gap-0.5">
+                        <dt className="text-ink-muted">Price range</dt>
+                        <dd className="type-numeric font-medium text-ink">{priceText}</dd>
+                      </div>
+                    </dl>
 
-                <CardContent className="flex flex-col gap-3">
-                  <dl className="grid grid-cols-2 gap-3 rounded-lg border border-ice bg-linen/70 p-3 text-xs">
-                    <div className="flex flex-col gap-0.5">
-                      <dt className="text-ink-muted">MOQ</dt>
-                      <dd className="type-numeric font-medium text-ink">{moqText}</dd>
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                      <dt className="text-ink-muted">Price range</dt>
-                      <dd className="type-numeric font-medium text-ink">{priceText}</dd>
-                    </div>
-                  </dl>
-
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-ice pt-2 text-xs text-ink-muted">
-                    <span className="type-numeric">
-                      Collected:{" "}
-                      <strong className="font-medium text-ink">{supplier.added_on}</strong>
-                    </span>
-                    <a
-                      href={supplier.source_link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-11 items-center gap-1 font-medium text-ink underline underline-offset-4 hover:text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                    >
-                      Source link
-                      <ExternalLink className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                    </a>
-                    {supplier.website && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-ice pt-2 text-xs text-ink-muted">
+                      <span className="type-numeric">
+                        Collected:{" "}
+                        <strong className="font-medium text-ink">{supplier.added_on}</strong>
+                      </span>
                       <a
-                        href={supplier.website}
+                        href={supplier.source_link}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex min-h-11 items-center gap-1 font-medium text-ink underline underline-offset-4 hover:text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                       >
-                        Website
+                        Source link
                         <ExternalLink className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
                       </a>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+                      {supplier.website && (
+                        <a
+                          href={supplier.website}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-11 items-center gap-1 font-medium text-ink underline underline-offset-4 hover:text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                        >
+                          Website
+                          <ExternalLink className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+          {totalPages > 1 && (
+            <nav
+              aria-label="Supplier directory pagination"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ice bg-surface px-4 py-2.5 text-xs"
+            >
+              <span className="type-numeric text-ink-muted">
+                Page <strong className="text-ink">{currentPage}</strong> of{" "}
+                <strong className="text-ink">{totalPages}</strong> ({filtered.length} suppliers)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={currentPage <= 1}
+                  onClick={() =>
+                    setPageState({ sig: filterSig, page: Math.max(1, currentPage - 1) })
+                  }
+                >
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={currentPage >= totalPages}
+                  onClick={() =>
+                    setPageState({ sig: filterSig, page: Math.min(totalPages, currentPage + 1) })
+                  }
+                >
+                  Next
+                </Button>
+              </div>
+            </nav>
+          )}
+        </>
       )}
 
       <ContextualAiPanel

@@ -1,126 +1,166 @@
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ArrowRight, CircleDashed } from "lucide-react";
+import { notFound, redirect } from "next/navigation";
 
-import { WORKSPACE_MODULES, getWorkspaceHref } from "@/components/app/workspace-nav";
 import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  ProvenanceBadge,
-} from "@/components/ui";
-import { getCategoryById, getCityById } from "@/lib/business-foundation";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-
-const INR_FORMATTER = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+  BusinessOverviewDashboard,
+  type SwitchableBusinessItem,
+} from "@/components/app/business-overview-dashboard";
+import type { DashboardSnapshotInput } from "@/lib/business-dashboard";
+import type { BusinessCategoryId, BusinessStageId, MpCityId } from "@/lib/business-foundation";
+import { coerceStoredFinanceInputs } from "@/lib/finance-form";
+import { coerceSavedSimulation } from "@/lib/simulator-form";
+import { createSupabaseServerClient, getServerUser } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function IdeaOverviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await createSupabaseServerClient();
-  const { data: idea } = await supabase
-    .from("ideas")
-    .select(
-      "id, title, business_type, city, budget_inr, category_id, city_id, district, business_stage, selected_opportunity",
-    )
-    .eq("id", id)
-    .maybeSingle();
+  const user = await getServerUser();
+  if (!user) {
+    redirect(`/login?next=${encodeURIComponent(`/app/ideas/${id}`)}`);
+  }
 
+  const supabase = await createSupabaseServerClient();
+
+  const [
+    ideaRes,
+    allIdeasRes,
+    finRes,
+    simRes,
+    radarRes,
+    progRes,
+    condRes,
+    suppliersRes,
+    shortlistRes,
+  ] = await Promise.all([
+    supabase
+      .from("ideas")
+      .select(
+        "id, title, business_type, city, budget_inr, category_id, city_id, district, business_stage, selected_opportunity, updated_at",
+      )
+      .eq("id", id)
+      .maybeSingle(),
+    supabase
+      .from("ideas")
+      .select("id, title, business_stage")
+      .order("updated_at", { ascending: false }),
+    supabase
+      .from("finance_inputs")
+      .select("inputs, outputs, updated_at")
+      .eq("idea_id", id)
+      .maybeSingle(),
+    supabase
+      .from("simulations")
+      .select("id, name, assumptions, result, created_at")
+      .eq("idea_id", id)
+      .order("created_at", { ascending: false })
+      .limit(1),
+    supabase
+      .from("radar_results")
+      .select("results, created_at")
+      .eq("idea_id", id)
+      .order("created_at", { ascending: false })
+      .limit(1),
+    supabase.from("legal_progress").select("rule_id, done").eq("idea_id", id),
+    supabase.from("legal_conditions").select("answers").eq("idea_id", id).maybeSingle(),
+    supabase.from("suppliers").select("city, category, product"),
+    supabase.from("supplier_shortlist").select("supplier_id").eq("idea_id", id),
+  ]);
+
+  const idea = ideaRes.data;
   if (!idea) {
     notFound();
   }
 
-  const basePath = `/app/ideas/${idea.id}`;
   const isSample =
     (idea.selected_opportunity as { provenance?: string } | null)?.provenance === "sample";
-  const canonicalCategory = getCategoryById(idea.category_id);
-  const canonicalCity = getCityById(idea.city_id);
+
+  const availableBusinesses: SwitchableBusinessItem[] = (allIdeasRes.data ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    stageLabel: typeof row.business_stage === "string" ? row.business_stage.toUpperCase() : "IDEA",
+  }));
+
+  const rawSim = (simRes.data ?? [])[0] ?? null;
+  const parsedSim = rawSim ? coerceSavedSimulation(rawSim) : null;
+
+  const rawRadar = (radarRes.data ?? [])[0] ?? null;
+  const radarObj =
+    rawRadar?.results && typeof rawRadar.results === "object"
+      ? (rawRadar.results as {
+          niches?: Array<{ opportunity_score?: number | null; title?: string }>;
+          trends_fetched_at?: string | null;
+        })
+      : null;
+  const radarNiches = Array.isArray(radarObj?.niches) ? radarObj.niches : [];
+  const topNiche = radarNiches[0] ?? null;
+
+  const progRows = progRes.data ?? [];
+  const answersObj =
+    condRes.data?.answers && typeof condRes.data.answers === "object"
+      ? (condRes.data.answers as Record<string, unknown>)
+      : {};
+
+  const supplierIndex = (suppliersRes.data ?? []) as Array<{
+    city: string;
+    category: string;
+    product: string | null;
+  }>;
+
+  const snapshot: DashboardSnapshotInput = {
+    idea: {
+      id: idea.id,
+      title: idea.title,
+      businessType: idea.business_type,
+      city: idea.city,
+      district: idea.district ?? null,
+      budgetInr: idea.budget_inr,
+      categoryId: (idea.category_id as BusinessCategoryId | null) ?? null,
+      cityId: (idea.city_id as MpCityId | null) ?? null,
+      businessStage: (idea.business_stage as BusinessStageId | null) ?? "idea",
+      isSample,
+      updatedAt: idea.updated_at ?? null,
+    },
+    basePath: `/app/ideas/${idea.id}`,
+    financeInputs: finRes.error ? null : coerceStoredFinanceInputs(finRes.data?.inputs),
+    financeUpdatedAt: typeof finRes.data?.updated_at === "string" ? finRes.data.updated_at : null,
+    simulation: parsedSim
+      ? {
+          id: parsedSim.id,
+          name: parsedSim.name,
+          createdAt: parsedSim.created_at,
+          p10: parsedSim.result.p10Profit,
+          p50: parsedSim.result.p50Profit,
+          p90: parsedSim.result.p90Profit,
+          probProfitPositive: parsedSim.result.probProfitPositive,
+        }
+      : null,
+    radar: {
+      hasRun: Boolean(rawRadar),
+      createdAt: rawRadar?.created_at ?? null,
+      nicheCount: radarNiches.length,
+      topScore: typeof topNiche?.opportunity_score === "number" ? topNiche.opportunity_score : null,
+      topTitle: typeof topNiche?.title === "string" ? topNiche.title : null,
+      trendsFetchedAt:
+        typeof radarObj?.trends_fetched_at === "string" ? radarObj.trends_fetched_at : null,
+    },
+    legal: {
+      rulesTotal: progRows.length,
+      rulesDone: progRows.filter((r) => r.done === true).length,
+      conditionsAnswered: Object.keys(answersObj).length,
+    },
+    suppliers: {
+      shortlistedCount: (shortlistRes.data ?? []).length,
+      directoryTotal: supplierIndex.length,
+      supplierIndex,
+    },
+    ongoingActuals: null,
+  };
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="type-label text-ink-muted">Idea workspace</p>
-          {idea.business_stage && (
-            <Badge variant="neutral" className="uppercase">
-              {idea.business_stage}
-            </Badge>
-          )}
-          {isSample && <ProvenanceBadge provenance="sample" />}
-        </div>
-        <h1 className="type-h1 text-ink">{idea.title}</h1>
-        <p className="type-body max-w-2xl text-ink-muted">
-          {canonicalCategory ? canonicalCategory.name : idea.business_type} ·{" "}
-          {canonicalCity ? `${canonicalCity.name}, ${canonicalCity.state}` : idea.city} · Initial
-          budget ₹{INR_FORMATTER.format(idea.budget_inr)}.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Card className="border-ink bg-ink text-linen shadow-md xl:col-span-5">
-          <CardHeader className="gap-3">
-            <p className="type-label text-powder">Next step</p>
-            <CardTitle className="font-display text-2xl text-linen">Open Finance Planner</CardTitle>
-            <CardDescription className="text-linen/80">
-              Start by reviewing your unit economics, monthly profit or loss, break-even orders, and
-              payback period.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild variant="secondary" size="lg" className="focus-visible:outline-linen">
-              <Link href={`${basePath}/finance`}>
-                Go to Finance Planner
-                <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden="true" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="xl:col-span-7">
-          <CardHeader>
-            <CardTitle className="font-display text-xl">Six-step launch checklist</CardTitle>
-            <CardDescription>
-              Step through all six modules to evaluate your idea before investing.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ol className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {WORKSPACE_MODULES.map((item, idx) => {
-                const Icon = item.Icon;
-                return (
-                  <li key={item.slug}>
-                    <Link
-                      href={getWorkspaceHref(basePath, item)}
-                      className="flex min-h-11 flex-col gap-1.5 rounded-lg border border-ice bg-linen/60 px-3.5 py-3 transition-colors hover:bg-cotton motion-reduce:transition-none"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <span className="type-numeric inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-ice bg-surface text-xs text-ink">
-                          {idx + 1}
-                        </span>
-                        <Icon
-                          className="size-4 shrink-0 text-ink-muted"
-                          strokeWidth={1.5}
-                          aria-hidden="true"
-                        />
-                        <span className="type-small font-medium text-ink">{item.label}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1 pl-8.5 text-xs text-ink-muted">
-                        <CircleDashed className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                        Open module
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ol>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+    <BusinessOverviewDashboard
+      mode="app"
+      snapshot={snapshot}
+      availableBusinesses={availableBusinesses}
+    />
   );
 }

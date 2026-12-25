@@ -198,9 +198,13 @@ export function ScenarioComparisonChart({ data }: { data: ScenarioComparisonPoin
   return (
     <div role="img" className="h-56 w-full" aria-label="Scenario comparison chart (P10, P50, P90)">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 10, right: 12, left: 4, bottom: 4 }}>
+        <BarChart data={data} margin={{ top: 14, right: 12, left: 4, bottom: 4 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ice)" />
-          <XAxis dataKey="scenario" tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }} />
+          <XAxis
+            dataKey="scenario"
+            interval={0}
+            tick={{ fontSize: 10, fill: "var(--color-ink-muted)" }}
+          />
           <YAxis tickFormatter={axisInr} tick={{ fontSize: 11, fill: "var(--color-ink-muted)" }} />
           <Tooltip formatter={tooltipValue} />
           <ReferenceLine y={0} stroke="var(--color-ink-muted)" />

@@ -16,6 +16,10 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
+import { StageRadarPanel } from "@/components/app/stage-radar-panel";
+import { ApiError, apiRequest } from "@/lib/api";
+import type { BusinessCategoryId, BusinessStageId, MpCityId } from "@/lib/business-foundation";
+import type { SupplierIndexEntry } from "@/lib/stage-radar";
 import {
   RADAR_CATEGORIES,
   RADAR_CATEGORY_LABELS,
@@ -35,7 +39,11 @@ export interface RadarWorkspaceProps {
   businessType: string;
   city: string;
   budgetInr: number;
+  initialCategoryId?: BusinessCategoryId | null;
+  initialCityId?: MpCityId | null;
+  initialStage?: BusinessStageId | null;
   initialResult: RadarRunResponse | null;
+  supplierIndex?: readonly SupplierIndexEntry[];
 }
 
 const INR_FORMATTER = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
@@ -56,7 +64,11 @@ export function RadarWorkspace({
   businessType,
   city,
   budgetInr,
+  initialCategoryId = null,
+  initialCityId = null,
+  initialStage = null,
   initialResult,
+  supplierIndex = [],
 }: RadarWorkspaceProps) {
   const defaultCategory = React.useMemo(() => inferRadarCategory(businessType), [businessType]);
   const [category, setCategory] = React.useState<RadarCategory>(
@@ -82,36 +94,25 @@ export function RadarWorkspace({
         return;
       }
 
-      const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(
-        /\/$/,
-        "",
-      );
-      const res = await fetch(`${apiBase}/api/v1/radar`, {
+      const data = await apiRequest<RadarRunResponse>("/api/v1/radar", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        accessToken: token,
+        timeoutMs: 20000,
         body: JSON.stringify({ idea_id: ideaId, category }),
       });
-
-      if (res.status === 429) {
-        const retry = res.headers.get("Retry-After");
-        setErrorMsg(
-          `Rate limit reached (6 runs/minute).${retry ? ` Try again in ${retry}s.` : " Please wait a moment."}`,
-        );
-        return;
-      }
-
-      if (!res.ok) {
-        setErrorMsg(`Radar request failed (HTTP ${res.status}). Check that the API is running.`);
-        return;
-      }
-
-      const data = (await res.json()) as RadarRunResponse;
       setResult(data);
-    } catch {
-      setErrorMsg("Could not reach the Radar API. Verify the backend server is running.");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.kind === "rate_limited") {
+          setErrorMsg(
+            `Rate limit reached (6 runs/minute).${err.retryAfterSeconds ? ` Try again in ${err.retryAfterSeconds}s.` : " Please wait a moment."}`,
+          );
+        } else {
+          setErrorMsg(err.message);
+        }
+      } else {
+        setErrorMsg("Could not reach the Radar API. Verify the backend server is running.");
+      }
     } finally {
       setRunning(false);
     }
@@ -332,12 +333,26 @@ export function RadarWorkspace({
         </div>
       )}
 
+      <StageRadarPanel
+        mode={mode}
+        ideaId={ideaId}
+        ideaTitle={ideaTitle}
+        initialCategoryId={initialCategoryId}
+        initialCityId={initialCityId}
+        initialStage={initialStage}
+        budgetInr={budgetInr}
+        supplierIndex={supplierIndex}
+      />
+
       <ContextualAiPanel
         mode={mode}
         target="module_radar"
         title="Opportunity Radar AI Explanation"
         description="Explains why these niches scored well or poorly using only available signal scores."
         ideaId={ideaId}
+        categoryId={initialCategoryId}
+        cityId={initialCityId}
+        businessStage={initialStage}
         contextData={{
           title: ideaTitle,
           business_type: businessType,

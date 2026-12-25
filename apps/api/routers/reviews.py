@@ -13,6 +13,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import html
 import re
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 import httpx
@@ -220,12 +221,20 @@ def moderate_review(
             detail="Admin moderation access is required.",
         )
 
+    try:
+        validated_id = str(uuid.UUID(review_id))
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid review ID format.",
+        ) from exc
+
     base, svc = _require_supabase_service(settings)
     now_iso = datetime.now(tz=timezone.utc).replace(microsecond=0).isoformat()
     try:
         with httpx.Client(timeout=10.0) as client:
             resp = client.patch(
-                f"{base}/rest/v1/reviews?id=eq.{review_id}",
+                f"{base}/rest/v1/reviews?id=eq.{validated_id}",
                 headers=_svc_headers(svc, prefer="return=representation"),
                 json={"status": body.status, "moderated_at": now_iso},
             )
@@ -241,4 +250,4 @@ def moderate_review(
             detail="Review not found.",
         )
 
-    return ReviewModerationResponse(id=review_id, status=body.status, moderated_at=now_iso)
+    return ReviewModerationResponse(id=validated_id, status=body.status, moderated_at=now_iso)
