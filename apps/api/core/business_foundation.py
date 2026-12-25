@@ -13,9 +13,20 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-FOUNDATION_JSON_PATH = (
-    Path(__file__).resolve().parents[3] / "packages" / "types" / "business-foundation.json"
-)
+def _resolve_foundation_json_path() -> Path:
+    """Resolve canonical taxonomy JSON in both monorepo and standalone Vercel apps/api deploys."""
+    here = Path(__file__).resolve()
+    candidates: list[Path] = []
+    if len(here.parents) > 3:
+        candidates.append(here.parents[3] / "packages" / "types" / "business-foundation.json")
+    candidates.append(here.parents[1] / "data" / "business-foundation.json")
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return candidates[-1]
+
+
+FOUNDATION_JSON_PATH = _resolve_foundation_json_path()
 
 BusinessCategoryId = Literal[
     "food_restaurants",

@@ -132,3 +132,12 @@ def test_radar_intelligence_endpoint_caches_per_category_and_city(
     assert r3.headers.get("X-Cache") == "MISS"
     assert r3.json()["city_id"] == "indore"
     assert r3.json()["category_id"] == "clothing_fashion"
+
+
+def test_bundled_foundation_json_matches_canonical_package_json() -> None:
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[3]
+    canonical = (repo_root / "packages" / "types" / "business-foundation.json").read_bytes()
+    bundled = (repo_root / "apps" / "api" / "data" / "business-foundation.json").read_bytes()
+    assert bundled == canonical
