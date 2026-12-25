@@ -15,10 +15,11 @@ import html
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 import httpx
 
 from core.auth import AuthenticatedUser, get_current_user
+from core.cache import approved_reviews_cache
 from core.config import Settings
 from core.rate_limit import SlidingWindowRateLimiter
 from schemas.reviews import (
@@ -82,10 +83,18 @@ def _client_ip_key(request: Request) -> str:
 @reviews_router.get("", response_model=ReviewListResponse)
 def list_approved_reviews(
     request: Request,
+    response: Response,
     limit: int = Query(default=12, ge=1, le=50),
     offset: int = Query(default=0, ge=0, le=500),
 ) -> ReviewListResponse:
     """Return ONLY approved public reviews — emails are never selected or exposed."""
+    cache_key = f"approved_reviews:{limit}:{offset}"
+    cached = approved_reviews_cache.get(cache_key)
+    if isinstance(cached, ReviewListResponse):
+        response.headers["X-Cache"] = "HIT"
+        response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=120"
+        return cached
+
     settings: Settings = request.app.state.settings
     base, svc = _require_supabase_service(settings)
     try:
@@ -102,6 +111,7 @@ def list_approved_reviews(
         ) from exc
 
     if resp.status_code != 200:
+        response.headers["X-Cache"] = "MISS"
         return ReviewListResponse(items=[], total_returned=0, limit=limit, offset=offset)
 
     raw_items = resp.json()
@@ -116,7 +126,11 @@ def list_approved_reviews(
         for row in raw_items
         if isinstance(row, dict)
     ]
-    return ReviewListResponse(items=items, total_returned=len(items), limit=limit, offset=offset)
+    payload = ReviewListResponse(items=items, total_returned=len(items), limit=limit, offset=offset)
+    approved_reviews_cache.set(cache_key, payload)
+    response.headers["X-Cache"] = "MISS"
+    response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=120"
+    return payload
 
 
 @reviews_router.post(
@@ -250,4 +264,6 @@ def moderate_review(
             detail="Review not found.",
         )
 
+    # Immediately invalidate public approved reviews cache when moderation changes.
+    approved_reviews_cache.invalidate_prefix("approved_reviews:")
     return ReviewModerationResponse(id=validated_id, status=body.status, moderated_at=now_iso)
