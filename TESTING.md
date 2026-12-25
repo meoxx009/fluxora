@@ -86,3 +86,8 @@ lint · typecheck · unit tests · pytest · build (web + api) · (nightly) Play
 ## 10. Bug policy
 Severity P0 (demo-breaking) fix immediately · P1 (wrong numbers/security) fix before release · P2 polish later.
 Every fixed P0/P1 gets a regression test.
+
+## 11. Phase 4 resilience & security checks
+- `apps/api/tests/test_phase4_resilience.py`: verifies `LatencyTracker` p50/p95 math, `CircuitBreaker` state transitions & fast-open fallback (0 extra upstream calls), `X-Request-ID` & security response headers, `GET /api/v1/ai/status` non-sensitive telemetry, and strict `uuid.UUID` validation on `PATCH /api/v1/reviews/{id}/moderate`.
+- `apps/web/app/app/error.tsx` & `apps/web/app/demo/error.tsx`: App Router error boundaries with `reset()` recovery.
+- `apps/web/hooks/use-debounced-value.ts`: 300ms debounced search + paginated Supplier Directory (`12/page`, filter-keyed page reset without cascading `useEffect`).

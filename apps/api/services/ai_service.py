@@ -26,6 +26,7 @@ from pydantic import ValidationError
 
 from core.business_foundation import get_category, get_city
 from core.config import Settings
+from core.resilience import api_latency_tracker, gemini_circuit_breaker
 from schemas.ai import (
     AIAnalysisRequest,
     AIAnalysisResponse,
@@ -175,6 +176,7 @@ def get_ai_status(settings: Settings) -> AIStatusResponse:
     }
     with _usage_lock:
         snap = dict(_usage_stats)
+    latency = api_latency_tracker.snapshot()
     return AIStatusResponse(
         configured=has_key and has_default,
         has_default_model=has_default,
@@ -186,6 +188,10 @@ def get_ai_status(settings: Settings) -> AIStatusResponse:
         gemini_successes=snap["gemini_successes"],
         fallback_count=snap["fallback_count"],
         total_tokens_used=snap["total_tokens_used"],
+        circuit_state=gemini_circuit_breaker.state,
+        latency_p50_ms=float(latency["p50_ms"]),
+        latency_p95_ms=float(latency["p95_ms"]),
+        latency_samples=int(latency["sample_count"]),
     )
 
 
@@ -508,6 +514,23 @@ def generate_business_insight(
         )
         return cached
 
+    if not gemini_circuit_breaker.allow_request():
+        res = build_template_insight(
+            request,
+            reason_label="Fallback summary (AI temporarily paused after repeated upstream errors)",
+            error_code="circuit_open",
+            retryable=True,
+        )
+        _log_telemetry(
+            request=request,
+            tier=tier,
+            model=None,
+            source=res.source,
+            error_code=res.error_code,
+            usage=res.usage,
+        )
+        return res
+
     compact_ctx = _compact_context(request.context_data)
     missing_fields = detect_missing_fields(request.target, request.business_stage, compact_ctx)
     sourced_vs_assumed = build_sourced_vs_assumed(request.target, compact_ctx)
@@ -645,6 +668,7 @@ def generate_business_insight(
                     return res
 
                 _record_usage("gemini", usage.total_tokens)
+                gemini_circuit_breaker.record_success()
                 _log_telemetry(
                     request=request, tier=tier, model=model_name, source="gemini", error_code=None, usage=usage
                 )
@@ -667,6 +691,8 @@ def generate_business_insight(
                 return result
 
     elapsed_ms = int((time.perf_counter() - started_total) * 1000)
+    if last_error_code in {"timeout", "network_error", "quota_exhausted", "http_error"}:
+        gemini_circuit_breaker.record_failure()
     fallback = build_template_insight(
         request,
         reason_label=last_label,

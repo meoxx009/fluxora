@@ -161,3 +161,7 @@ class AIStatusResponse(BaseModel):
     gemini_successes: int
     fallback_count: int
     total_tokens_used: int
+    circuit_state: str = "closed"
+    latency_p50_ms: float = 0.0
+    latency_p95_ms: float = 0.0
+    latency_samples: int = 0

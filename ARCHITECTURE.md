@@ -128,3 +128,13 @@ fluxora/
 - Scope: 15 validated business categories, 5 Madhya Pradesh cities (`bhopal`, `rewa`, `sagar`, `jabalpur`, `indore`) with separate `district`, and 3 business lifecycle stages (`idea`, `planning`, `ongoing`) with stage-specific profile schemas.
 - Backward-compatible migration: `supabase/migrations/006_multi_business_foundation.sql` + rollback companion `006_multi_business_foundation.down.sql` (additive columns, CHECK constraints, and composite indexes on `public.ideas`; existing RLS preserved).
 - Detailed audit: `docs/MULTI_BUSINESS_AUDIT.md`.
+
+## 13. Reliability, observability & recovery (Phase 4)
+- **Middleware (`apps/api/core/resilience.py`):** Attaches sanitized `X-Request-ID`, standard security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`), rolling `LatencyTracker` (`p50`/`p95` across last 512 requests), and safe single-line JSON request logs (`request_id`, `method`, `path`, `status`, `duration_ms`, `error_category` — never secrets, tokens, query strings, or bodies).
+- **Upstream circuit breaker:** Thread-safe `CircuitBreaker` guards Gemini (`failure_threshold=3`, `recovery_timeout_seconds=60.0`) so repeated upstream failures (`timeout`, `network_error`, `quota_exhausted`, `5xx`) short-circuit to honest labelled `template_fallback` (`error_code="circuit_open"`) without retry storms. Runtime state and latency percentiles are exposed via authenticated `GET /api/v1/ai/status`.
+- **Input & RBAC hardening:** Review moderation (`PATCH /api/v1/reviews/{review_id}/moderate`) strictly validates `review_id` as `uuid.UUID` before querying PostgREST and fails closed unless caller email is in `ADMIN_EMAILS`. Supabase Auth manages password hashing; no duplicate hashing layer exists.
+- **No unnecessary infrastructure:** Redis, Kubernetes, microservices, job queues, and unused OpenTelemetry collectors are intentionally excluded — current stateless FastAPI + Next.js + Supabase Postgres handles MVP load cleanly.
+- **Backups & rollback procedure:**
+  - *Database backups:* Managed Supabase plan backups (availability depends on the project's active Supabase billing tier; verify inside the Supabase Dashboard before relying on PITR — do not assume PITR is enabled on Free tier).
+  - *Schema rollbacks:* Additive migrations (`001`–`008`) live in `supabase/migrations/`; tested manual rollback companions for `006`–`008` live in `supabase/rollbacks/` (outside auto-applied migrations).
+  - *Frontend/Backend rollbacks:* Instant deployment promotion/rollback via Vercel deployments (`trevors/fluxora-web` and `trevors/fluxora`) or reverting the Git commit on `main`.

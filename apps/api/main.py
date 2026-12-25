@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from core.config import Settings, get_settings, validate_startup_settings
 from core.errors import register_exception_handlers
+from core.resilience import RequestObservabilityMiddleware
 from routers.ai import ai_router, me_router
 from routers.blueprint import blueprint_router
 from routers.health import router as health_router
@@ -41,6 +42,7 @@ def create_app(
     )
     app.state.settings = app_settings
 
+    app.add_middleware(RequestObservabilityMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=app_settings.cors_origins,
