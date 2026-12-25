@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { AlertCircle, Loader2, RotateCcw, Save, SlidersHorizontal, Trash2 } from "lucide-react";
 
+import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import { SimulatorDistributionChart } from "@/components/charts/simulator-distribution-chart";
 import { SimulatorRangeBar } from "@/components/charts/simulator-range-bar";
 import { SimulatorTornadoChart } from "@/components/charts/simulator-tornado-chart";
@@ -852,6 +853,31 @@ export function SimulatorWorkspace({
           )}
         </div>
       </div>
+
+      <ContextualAiPanel
+        mode={mode}
+        target="module_simulator"
+        title="Decision Simulator AI Explanation"
+        description="Explains scenario differences, P10/P50/P90 range, and downside risks without guaranteeing profit."
+        ideaId={ideaId}
+        contextData={{
+          scenario_name: scenarioName,
+          saved_scenario_count: savedScenarios.length,
+          p10Profit: stats?.p10Profit ?? null,
+          p50Profit: stats?.p50Profit ?? null,
+          p90Profit: stats?.p90Profit ?? null,
+          probProfitPositive: stats?.probProfitPositive ?? null,
+          runs: stats?.runs ?? DEFAULT_SIMULATION_RUNS,
+        }}
+        demoSummaryLines={
+          stats
+            ? [
+                `P10 downside: ${formatInr(stats.p10Profit)}, P50 likely: ${formatInr(stats.p50Profit)}, P90 upside: ${formatInr(stats.p90Profit)}.`,
+                `Simulated probability of profit: ${formatProbabilityPct(stats.probProfitPositive)}.`,
+              ]
+            : ["Run the simulator above to see scenario ranges."]
+        }
+      />
     </div>
   );
 }

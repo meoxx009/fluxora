@@ -15,6 +15,7 @@ import {
   ProvenanceBadge,
   Skeleton,
 } from "@/components/ui";
+import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import {
   RADAR_CATEGORIES,
   RADAR_CATEGORY_LABELS,
@@ -330,6 +331,37 @@ export function RadarWorkspace({
           </div>
         </div>
       )}
+
+      <ContextualAiPanel
+        mode={mode}
+        target="module_radar"
+        title="Opportunity Radar AI Explanation"
+        description="Explains why these niches scored well or poorly using only available signal scores."
+        ideaId={ideaId}
+        contextData={{
+          title: ideaTitle,
+          business_type: businessType,
+          city,
+          budget_inr: budgetInr,
+          category,
+          niche_count: result?.niches.length ?? 0,
+          ranking_signals: result?.ranking_signals ?? [],
+          niches:
+            result?.niches.map((n) => ({
+              slug: n.slug,
+              title: n.title,
+              rank: n.rank,
+              opportunity_score: n.opportunity_score,
+              confidence: n.confidence,
+            })) ?? [],
+        }}
+        demoSummaryLines={[
+          result && result.niches.length > 0
+            ? `${result.niches.length} niche(s) evaluated in ${RADAR_CATEGORY_LABELS[category]}.`
+            : "No curated niches evaluated yet — Radar never fabricates scores.",
+          "Unavailable signals are excluded from ranking rather than scored as 0.",
+        ]}
+      />
     </div>
   );
 }

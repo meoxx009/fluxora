@@ -15,6 +15,7 @@ import {
   Input,
   Skeleton,
 } from "@/components/ui";
+import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import {
   MOQ_FILTER_OPTIONS,
   SUPPLIER_CATEGORIES,
@@ -472,6 +473,27 @@ export function SupplierShortlist({
           })}
         </div>
       )}
+
+      <ContextualAiPanel
+        mode={mode}
+        target="module_suppliers"
+        title="Supplier Fit AI Explanation"
+        description="Explains why listed or shortlisted suppliers may fit your business without claiming quality verification."
+        ideaId={ideaId}
+        contextData={{
+          title: ideaTitle,
+          business_type: businessType,
+          category,
+          state: selectedState,
+          city: selectedCity,
+          available_count: filtered.length,
+          shortlisted_count: shortlistedIds.size,
+        }}
+        demoSummaryLines={[
+          `${filtered.length} supplier(s) match your current filters; ${shortlistedIds.size} shortlisted.`,
+          "Curated from public sources. Not a quality guarantee.",
+        ]}
+      />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { AlertCircle, CheckCircle2, RotateCcw, Save } from "lucide-react";
 
+import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import { FinanceProfitChart } from "@/components/charts/finance-profit-chart";
 import {
   Badge,
@@ -635,6 +636,32 @@ export function FinancePlanner({
           )}
         </aside>
       </div>
+
+      <ContextualAiPanel
+        mode={mode}
+        target="module_finance"
+        title="Finance Planner AI Explanation"
+        description="Explains unit costs, contribution margin, break-even, and profit or loss from your numbers."
+        ideaId={ideaId}
+        contextData={{
+          contributionMargin: outputs?.contributionMargin ?? null,
+          contributionMarginPct: outputs?.contributionMarginPct ?? null,
+          orders0: outputs?.orders0 ?? null,
+          monthlyProfit: outputs?.monthlyProfit ?? null,
+          breakEvenOrders: outputs?.breakEvenOrders ?? null,
+          paybackMonths: outputs?.paybackMonths ?? null,
+          initialInvestmentI: outputs?.startupBudgetBreakdown.total ?? null,
+        }}
+        demoSummaryLines={
+          outputs
+            ? [
+                `Contribution margin: ${formatInr(outputs.contributionMargin)} per order.`,
+                `Estimated monthly profit/loss: ${formatInr(outputs.monthlyProfit)}.`,
+                `Break-even volume: ${outputs.breakEvenOrders ?? "not viable"} orders/month.`,
+              ]
+            : ["Enter finance inputs above to inspect unit economics."]
+        }
+      />
     </div>
   );
 }

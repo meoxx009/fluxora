@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     # AI (server-side only; explanation layer; no hardcoded default model)
     gemini_api_key: SecretStr | None = None
     gemini_model: str | None = None
+    # Optional tier-specific model overrides (each falls back to GEMINI_MODEL when unset)
+    gemini_model_complex: str | None = None
+    gemini_model_general: str | None = None
+    gemini_model_fast: str | None = None
+    gemini_timeout_seconds: float = 15.0
+    gemini_max_retries: int = 1
+    gemini_max_output_tokens: int = 2048
 
     # Radar Trends via SerpApi (server-side only; optional — missing key marks signal unavailable)
     serpapi_key: SecretStr | None = None

@@ -22,6 +22,7 @@ import {
   DialogTitle,
   Skeleton,
 } from "@/components/ui";
+import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
 import {
   formatBlueprintInr,
   formatBlueprintWholePct,
@@ -452,6 +453,31 @@ export function BlueprintWorkspace({ mode, data }: BlueprintWorkspaceProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ContextualAiPanel
+        mode={mode}
+        target="module_blueprint"
+        title="Structured Blueprint AI Report"
+        description="Generates an 8-section grounded executive report across all saved modules."
+        ideaId={data.idea.id}
+        contextData={{
+          title: data.idea.title,
+          business_type: data.idea.business_type,
+          city: data.idea.city,
+          budget_inr: data.idea.budget_inr,
+          finance_done: data.finance.done,
+          simulation_done: data.simulation.done,
+          simulation_out_of_date: data.simulation.out_of_date,
+          radar_done: data.radar.done,
+          legal_done: data.legal.done,
+          suppliers_done: data.suppliers.done,
+        }}
+        demoSummaryLines={[
+          `Workspace "${data.idea.title}" (${data.idea.business_type} in ${data.idea.city}).`,
+          `Budget: ${formatBlueprintInr(data.idea.budget_inr)}.`,
+          "Sign in to run a grounded 8-section Gemini report on your saved modules.",
+        ]}
+      />
     </div>
   );
 }
