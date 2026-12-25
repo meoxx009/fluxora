@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 
 import { logAuthEvent, mapAuthError, type MappedAuthError } from "@/lib/auth-errors";
 import { safeInternalRedirect } from "@/lib/auth-helpers";
+import { getPublicEnv } from "@/lib/env";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -57,6 +58,26 @@ export function GoogleAuthButton({
     inFlightRef.current = true;
     setLoading(true);
     try {
+      const env = getPublicEnv();
+      // Check CORS-safe Supabase Auth /settings before navigating so users never hit raw JSON 400.
+      const settingsRes = await fetch(
+        `${env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/+$/, "")}/auth/v1/settings`,
+        { headers: { apikey: env.NEXT_PUBLIC_SUPABASE_ANON_KEY }, cache: "no-store" },
+      ).catch(() => null);
+      if (settingsRes && settingsRes.ok) {
+        const settingsJson = (await settingsRes.json().catch(() => null)) as {
+          external?: { google?: boolean };
+        } | null;
+        if (settingsJson?.external?.google === false) {
+          const mapped = mapAuthError({ code: "provider_disabled" }, "oauth");
+          logAuthEvent("oauth_google", { category: mapped.category });
+          onError(mapped);
+          inFlightRef.current = false;
+          setLoading(false);
+          return;
+        }
+      }
+
       const supabase = createSupabaseBrowserClient();
       const target = safeInternalRedirect(nextPath, "/app");
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(target)}`;
@@ -75,17 +96,6 @@ export function GoogleAuthButton({
           "oauth",
         );
         logAuthEvent("oauth_google", { category: mapped.category, status: error?.status });
-        onError(mapped);
-        inFlightRef.current = false;
-        setLoading(false);
-        return;
-      }
-
-      // Check explicitly whether the hosted provider returned an error in the target URL.
-      const res = await fetch(data.url, { method: "HEAD", redirect: "manual" }).catch(() => null);
-      if (res && res.status === 400) {
-        const mapped = mapAuthError({ code: "provider_disabled" }, "oauth");
-        logAuthEvent("oauth_google", { category: mapped.category, status: res.status });
         onError(mapped);
         inFlightRef.current = false;
         setLoading(false);
