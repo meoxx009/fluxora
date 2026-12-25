@@ -119,7 +119,7 @@ export function LegalChecklist({
   );
 
   const persistAnswers = React.useCallback(
-    async (nextAnswers: LegalConditionAnswers) => {
+    async (nextAnswers: LegalConditionAnswers, prevAnswers: LegalConditionAnswers) => {
       if (mode !== "app" || !ideaId || !userId) return;
       setSaveState("saving");
       setSaveError(null);
@@ -138,14 +138,20 @@ export function LegalChecklist({
         }
         setSaveState("saved");
       } catch (err) {
+        setAnswers(prevAnswers);
         setSaveState("error");
-        setSaveError(err instanceof Error ? err.message : "Could not save your condition answers.");
+        setSaveError(
+          err instanceof Error
+            ? `${err.message} — reverted to your previous answers.`
+            : "Could not save your condition answers — reverted.",
+        );
       }
     },
     [mode, ideaId, userId],
   );
 
   const handleConditionChange = (key: LegalConditionKey, value: LegalConditionAnswer | null) => {
+    const prev = answers;
     const next: LegalConditionAnswers = { ...answers };
     if (value === null) {
       delete next[key];
@@ -153,12 +159,13 @@ export function LegalChecklist({
       next[key] = value;
     }
     setAnswers(next);
-    void persistAnswers(next);
+    void persistAnswers(next, prev);
   };
 
   const handleClearAnswers = () => {
+    const prev = answers;
     setAnswers({});
-    void persistAnswers({});
+    void persistAnswers({}, prev);
   };
 
   const handleToggleRule = async (ruleId: string, nextDone: boolean) => {

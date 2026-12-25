@@ -286,6 +286,21 @@ export function IdeasDashboard({
       return;
     }
 
+    const previousIdeas = ideas;
+    const targetId = editTarget.id;
+    const optimisticIdea: IdeaSummary = {
+      ...editTarget,
+      title: built.data.title,
+      category_id: built.data.category_id,
+      city_id: built.data.city_id,
+      district: built.data.district,
+      business_type: built.data.business_type,
+      city: built.data.city,
+    };
+
+    // Optimistic update for safe reversible rename/detail edit (never used for delete).
+    setIdeas((prev) => prev.map((item) => (item.id === targetId ? optimisticIdea : item)));
+    setEditTarget(null);
     inFlightRef.current = true;
     setSubmitting(true);
     try {
@@ -300,19 +315,30 @@ export function IdeasDashboard({
           business_type: built.data.business_type,
           city: built.data.city,
         })
-        .eq("id", editTarget.id)
+        .eq("id", targetId)
         .select(IDEA_SELECT_COLS)
         .single();
 
       if (error || !data) {
-        setFormError(error?.message ?? "Could not update idea.");
+        setIdeas(previousIdeas);
+        toast({
+          variant: "destructive",
+          title: "Could not save changes — reverted",
+          description: error?.message ?? "Please retry updating this idea.",
+        });
         return;
       }
 
       setIdeas((prev) => prev.map((item) => (item.id === data.id ? (data as IdeaSummary) : item)));
-      setEditTarget(null);
       toast({ variant: "success", title: "Idea updated", description: data.title });
       router.refresh();
+    } catch (err) {
+      setIdeas(previousIdeas);
+      toast({
+        variant: "destructive",
+        title: "Could not save changes — reverted",
+        description: err instanceof Error ? err.message : "Network error while saving idea.",
+      });
     } finally {
       inFlightRef.current = false;
       setSubmitting(false);
