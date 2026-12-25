@@ -1,14 +1,9 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { RotateCcw, TrendingDown, TrendingUp } from "lucide-react";
 
-import {
-  BreakEvenChart,
-  CostBreakdownChart,
-  RevenueVsExpensesChart,
-  RunRateProjectionChart,
-} from "@/components/charts/multi-business-charts";
 import {
   Badge,
   Banner,
@@ -20,7 +15,26 @@ import {
   CardTitle,
   Input,
   ProvenanceBadge,
+  Skeleton,
 } from "@/components/ui";
+
+const chartFallback = () => <Skeleton className="h-56 w-full rounded-lg" />;
+const RevenueVsExpensesChart = dynamic(
+  () => import("@/components/charts/multi-business-charts").then((m) => m.RevenueVsExpensesChart),
+  { ssr: false, loading: chartFallback },
+);
+const CostBreakdownChart = dynamic(
+  () => import("@/components/charts/multi-business-charts").then((m) => m.CostBreakdownChart),
+  { ssr: false, loading: chartFallback },
+);
+const BreakEvenChart = dynamic(
+  () => import("@/components/charts/multi-business-charts").then((m) => m.BreakEvenChart),
+  { ssr: false, loading: chartFallback },
+);
+const RunRateProjectionChart = dynamic(
+  () => import("@/components/charts/multi-business-charts").then((m) => m.RunRateProjectionChart),
+  { ssr: false, loading: chartFallback },
+);
 import { BUSINESS_CATEGORIES, type BusinessCategoryId } from "@/lib/business-foundation";
 import {
   buildBreakEvenSeries,

@@ -1,0 +1,185 @@
+"""Tests for moderated customer reviews API (privacy, spam, duplicates, rate limit, moderation)."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+from fastapi.testclient import TestClient
+import httpx
+import jwt
+import pytest
+
+from core.config import Settings
+from main import create_app
+from routers import reviews as reviews_router_mod
+
+TEST_SECRET = "unit-test-reviews-jwt-secret-0123456789abcdef"
+
+
+def _settings(**overrides: object) -> Settings:
+    base: dict[str, object] = {
+        "env": "test",
+        "allowed_origins": "http://localhost:3000",
+        "supabase_url": "https://example.supabase.co",
+        "supabase_jwt_secret": TEST_SECRET,
+        "supabase_service_role_key": "sb_secret_unit_test",
+        "admin_emails": "admin@fluxora.example",
+    }
+    base.update(overrides)
+    return Settings(_env_file=None, **base)
+
+
+def _token(email: str, sub: str = "user-1") -> str:
+    return jwt.encode(
+        {
+            "sub": sub,
+            "email": email,
+            "aud": "authenticated",
+            "role": "authenticated",
+            "exp": datetime.now(tz=timezone.utc) + timedelta(hours=1),
+        },
+        TEST_SECRET,
+        algorithm="HS256",
+    )
+
+
+@pytest.fixture(autouse=True)
+def _reset_limiter() -> None:
+    reviews_router_mod._submit_rate_limiter.reset()
+
+
+def test_public_get_excludes_email_addresses(monkeypatch: pytest.MonkeyPatch) -> None:
+    orig_client = reviews_router_mod.httpx.Client
+
+    def mock_client(*_args, **_kwargs):
+        return orig_client(
+            transport=httpx.MockTransport(
+                lambda _req: httpx.Response(
+                    200,
+                    json=[
+                        {
+                            "id": "rev-1",
+                            "full_name": "Asha Verma",
+                            "email": "secret-should-not-leak@example.in",
+                            "rating": 5,
+                            "review_text": "Super clear simulator for my cafe planning.",
+                            "created_at": "2026-12-25T10:00:00+00:00",
+                        }
+                    ],
+                )
+            )
+        )
+
+    monkeypatch.setattr(reviews_router_mod.httpx, "Client", mock_client)
+    with TestClient(create_app(_settings(), enforce_config=False)) as client:
+        res = client.get("/api/v1/reviews")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total_returned"] == 1
+    assert "email" not in body["items"][0]
+    assert "secret-should-not-leak@example.in" not in res.text
+
+
+def test_submission_sanitizes_blocks_spam_and_enforces_pending_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured_payloads: list[str] = []
+    orig_client = reviews_router_mod.httpx.Client
+
+    def mock_client(*_args, **_kwargs):
+        def handler(req: httpx.Request) -> httpx.Response:
+            captured_payloads.append(req.content.decode("utf-8"))
+            return httpx.Response(201, json=[{"id": "rev-new-1"}])
+
+        return orig_client(transport=httpx.MockTransport(handler))
+
+    monkeypatch.setattr(reviews_router_mod.httpx, "Client", mock_client)
+    with TestClient(create_app(_settings(), enforce_config=False)) as client:
+        # Honeypot catches bot
+        bot = client.post(
+            "/api/v1/reviews",
+            json={
+                "full_name": "Bot User",
+                "email": "bot@example.in",
+                "rating": 5,
+                "review_text": "Spammy promotional text inside review.",
+                "website": "https://spam.invalid",
+            },
+        )
+        assert bot.status_code == 400
+
+        # Valid submission sanitized & stored as pending
+        ok = client.post(
+            "/api/v1/reviews",
+            json={
+                "full_name": "<b>Ravi</b> Sharma",
+                "email": "ravi@example.in",
+                "rating": 4,
+                "review_text": "<script>alert(1)</script>Very helpful break-even planner for small shops.",
+                "website": "",
+            },
+        )
+        assert ok.status_code == 201
+        assert ok.json()["status"] == "pending"
+        assert "<b>" not in captured_payloads[0]
+        assert "<script>" not in captured_payloads[0]
+        assert '"status": "pending"' in captured_payloads[0] or '"status":"pending"' in captured_payloads[0]
+
+
+def test_duplicate_conflict_and_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    orig_client = reviews_router_mod.httpx.Client
+
+    def conflict_client(*_args, **_kwargs):
+        return orig_client(
+            transport=httpx.MockTransport(lambda _req: httpx.Response(409, json={"code": "23505"}))
+        )
+
+    monkeypatch.setattr(reviews_router_mod.httpx, "Client", conflict_client)
+    valid_body = {
+        "full_name": "Meera Patel",
+        "email": "meera@example.in",
+        "rating": 5,
+        "review_text": "Helpful tool for planning our Indore kirana store.",
+    }
+    with TestClient(create_app(_settings(), enforce_config=False)) as client:
+        dup = client.post("/api/v1/reviews", json=valid_body)
+        assert dup.status_code == 409
+
+        # Consume remaining 4 hits (total 5/hour)
+        for _ in range(4):
+            client.post("/api/v1/reviews", json=valid_body)
+        limited = client.post("/api/v1/reviews", json=valid_body)
+        assert limited.status_code == 429
+
+
+def test_moderation_requires_admin_email_and_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    orig_client = reviews_router_mod.httpx.Client
+
+    def patch_client(*_args, **_kwargs):
+        return orig_client(
+            transport=httpx.MockTransport(lambda _req: httpx.Response(200, json=[{"id": "rev-1"}]))
+        )
+
+    monkeypatch.setattr(reviews_router_mod.httpx, "Client", patch_client)
+    with TestClient(create_app(_settings(), enforce_config=False)) as client:
+        # Unauthenticated blocked
+        assert (
+            client.patch("/api/v1/reviews/rev-1/moderate", json={"status": "approved"}).status_code
+            == 401
+        )
+        # Non-admin blocked
+        non_admin = client.patch(
+            "/api/v1/reviews/rev-1/moderate",
+            headers={"Authorization": f"Bearer {_token('user@other.example')}"},
+            json={"status": "approved"},
+        )
+        assert non_admin.status_code == 403
+
+        # Admin allowed
+        admin_ok = client.patch(
+            "/api/v1/reviews/rev-1/moderate",
+            headers={"Authorization": f"Bearer {_token('admin@fluxora.example')}"},
+            json={"status": "approved"},
+        )
+        assert admin_ok.status_code == 200
+        assert admin_ok.json()["status"] == "approved"

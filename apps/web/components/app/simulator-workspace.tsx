@@ -1,12 +1,17 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AlertCircle, Loader2, RotateCcw, Save, SlidersHorizontal, Trash2 } from "lucide-react";
 
 import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
-import { ScenarioComparisonChart } from "@/components/charts/multi-business-charts";
 import { SimulatorDistributionChart } from "@/components/charts/simulator-distribution-chart";
+
+const ScenarioComparisonChart = dynamic(
+  () => import("@/components/charts/multi-business-charts").then((m) => m.ScenarioComparisonChart),
+  { ssr: false, loading: () => <Skeleton className="h-56 w-full rounded-lg" /> },
+);
 import { buildScenarioComparisonData } from "@/lib/category-finance";
 import { SimulatorRangeBar } from "@/components/charts/simulator-range-bar";
 import { SimulatorTornadoChart } from "@/components/charts/simulator-tornado-chart";

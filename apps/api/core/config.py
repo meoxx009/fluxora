@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     # Radar Trends via SerpApi (server-side only; optional — missing key marks signal unavailable)
     serpapi_key: SecretStr | None = None
 
+    # Comma-separated admin emails allowed to moderate reviews (fails closed when empty)
+    admin_emails: str = ""
+
+    @property
+    def admin_email_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
+
     @property
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.allowed_origins.split(",") if origin.strip()]
