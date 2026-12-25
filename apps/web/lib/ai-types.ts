@@ -90,10 +90,19 @@ export function clearClientAiCache(): void {
   clientInflight.clear();
 }
 
-function buildClientCacheKey(userScope: string, payload: AIAnalysisRequest): string {
-  const sortedEntries = Object.entries(payload.context_data)
+export function stableSerialize(value: unknown): string {
+  if (value === null || value === undefined) return "null";
+  if (typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableSerialize(item)).join(",")}]`;
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
     .filter(([, v]) => v !== null && v !== undefined && v !== "")
     .sort(([a], [b]) => a.localeCompare(b));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableSerialize(v)}`).join(",")}}`;
+}
+
+export function buildClientCacheKey(userScope: string, payload: AIAnalysisRequest): string {
   return JSON.stringify([
     userScope,
     payload.idea_id ?? "",
@@ -101,8 +110,16 @@ function buildClientCacheKey(userScope: string, payload: AIAnalysisRequest): str
     payload.category_id ?? "",
     payload.city_id ?? "",
     payload.business_stage ?? "",
-    sortedEntries,
+    stableSerialize(payload.context_data),
   ]);
+}
+
+function isValidInsightPayload(value: unknown): value is AIAnalysisResponse {
+  if (!value || typeof value !== "object") return false;
+  const obj = value as Record<string, unknown>;
+  if (obj.source !== "gemini" && obj.source !== "template_fallback") return false;
+  if (!obj.structured || typeof obj.structured !== "object") return false;
+  return true;
 }
 
 export async function requestBusinessInsight(
@@ -112,7 +129,8 @@ export async function requestBusinessInsight(
 ): Promise<AIAnalysisResponse> {
   const userScope = options.userScope ?? "";
   const canCache = Boolean(userScope) && !options.forceRefresh;
-  const cacheKey = canCache ? buildClientCacheKey(userScope, payload) : null;
+  const dedupeKey = userScope ? buildClientCacheKey(userScope, payload) : null;
+  const cacheKey = canCache ? dedupeKey : null;
 
   if (cacheKey) {
     const hit = clientInsightCache.get(cacheKey);
@@ -123,7 +141,9 @@ export async function requestBusinessInsight(
         usage: { ...hit.data.usage, cache_hit: true, latency_ms: 0 },
       };
     }
-    const existing = clientInflight.get(cacheKey);
+  }
+  if (dedupeKey) {
+    const existing = clientInflight.get(dedupeKey);
     if (existing) {
       return existing;
     }
@@ -133,23 +153,32 @@ export async function requestBusinessInsight(
     method: "POST",
     accessToken,
     timeoutMs: 18000,
+    retries: 1,
+    retryDelayMs: 400,
     externalSignal: options.signal,
     body: JSON.stringify(payload),
   })
     .then((data) => {
+      if (!isValidInsightPayload(data)) {
+        throw new ApiError({
+          kind: "server",
+          retryable: true,
+          message: "Received an incomplete AI response. Deterministic figures remain valid.",
+        });
+      }
       if (cacheKey && data.source === "gemini") {
         clientInsightCache.set(cacheKey, { at: Date.now(), data });
       }
       return data;
     })
     .finally(() => {
-      if (cacheKey) {
-        clientInflight.delete(cacheKey);
+      if (dedupeKey) {
+        clientInflight.delete(dedupeKey);
       }
     });
 
-  if (cacheKey) {
-    clientInflight.set(cacheKey, reqPromise);
+  if (dedupeKey) {
+    clientInflight.set(dedupeKey, reqPromise);
   }
   return reqPromise;
 }

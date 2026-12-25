@@ -18,6 +18,7 @@ import {
   STRUCTURED_SECTION_LABELS,
   buildDemoFallbackInsight,
   requestBusinessInsight,
+  stableSerialize,
   type AIAnalysisResponse,
   type AnalysisTarget,
   type BusinessStage,
@@ -52,9 +53,25 @@ export function ContextualAiPanel({
   className,
 }: ContextualAiPanelProps) {
   const [result, setResult] = React.useState<AIAnalysisResponse | null>(null);
+  const [resultFingerprint, setResultFingerprint] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [errorInfo, setErrorInfo] = React.useState<{ title: string; message: string } | null>(null);
   const abortRef = React.useRef<AbortController | null>(null);
+  const currentFingerprint = React.useMemo(
+    () =>
+      JSON.stringify([
+        ideaId ?? "",
+        target,
+        categoryId ?? "",
+        cityId ?? "",
+        businessStage ?? "",
+        stableSerialize(contextData),
+      ]),
+    [ideaId, target, categoryId, cityId, businessStage, contextData],
+  );
+  const isResultStale = Boolean(
+    result && resultFingerprint && resultFingerprint !== currentFingerprint,
+  );
 
   React.useEffect(() => {
     return () => {
@@ -69,15 +86,18 @@ export function ContextualAiPanel({
   };
 
   const handleAnalyze = async (forceRefresh = false) => {
+    if (loading) return;
     setErrorInfo(null);
     if (mode === "demo") {
       setResult(buildDemoFallbackInsight(target, title, demoSummaryLines));
+      setResultFingerprint(currentFingerprint);
       return;
     }
 
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const requestedFingerprint = currentFingerprint;
     setLoading(true);
 
     try {
@@ -108,6 +128,7 @@ export function ContextualAiPanel({
         { userScope: userId, signal: controller.signal, forceRefresh },
       );
       setResult(payload);
+      setResultFingerprint(requestedFingerprint);
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.kind === "cancelled") {
@@ -183,7 +204,7 @@ export function ContextualAiPanel({
           <Button
             type="button"
             variant={result ? "secondary" : "primary"}
-            onClick={() => void handleAnalyze(Boolean(result))}
+            onClick={() => void handleAnalyze(Boolean(result) && !isResultStale)}
             disabled={loading}
             className="min-h-11 shrink-0"
             data-testid={`ai-run-${target}`}
@@ -250,6 +271,14 @@ export function ContextualAiPanel({
                   </span>
                 )}
               </div>
+
+              {isResultStale && (
+                <Banner variant="info" title="Inputs changed since this explanation">
+                  <p className="type-small text-ink-muted">
+                    Click Refresh explanation to re-analyze your updated module numbers.
+                  </p>
+                </Banner>
+              )}
 
               {result.rejection_reason && (
                 <Banner variant="warning" title="Unverified number blocked">

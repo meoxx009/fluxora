@@ -66,7 +66,12 @@ export interface ApiRequestOptions extends RequestInit {
   accessToken?: string | null;
   timeoutMs?: number;
   externalSignal?: AbortSignal;
+  /** Maximum transient retries (network / 502 / 503 / 504 only). Never retries 401/403/404/400/422/429. */
+  retries?: number;
+  retryDelayMs?: number;
 }
+
+const TRANSIENT_HTTP_STATUSES = new Set([502, 503, 504]);
 
 function apiBaseUrl(): string {
   return getPublicEnv().NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
@@ -112,6 +117,14 @@ function mapHttpError(status: number, path: string, retryAfterHeader: string | n
       message: "Request data was invalid. Check your inputs and try again.",
     });
   }
+  if (status === 409) {
+    return new ApiError({
+      kind: "validation",
+      status,
+      retryable: false,
+      message: "This record already exists.",
+    });
+  }
   return new ApiError({
     kind: "server",
     status,
@@ -120,91 +133,167 @@ function mapHttpError(status: number, path: string, retryAfterHeader: string | n
   });
 }
 
-/**
- * Shared typed API client with JWT propagation, AbortController timeout,
- * caller cancellation, and distinct error classification (never leaks tokens).
- */
-export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
-  const { accessToken, timeoutMs = 15000, externalSignal, ...fetchOptions } = options;
-
-  const controller = new AbortController();
-  let timedOut = false;
-
-  const timeoutId = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, timeoutMs);
-
-  const onExternalAbort = () => controller.abort();
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      clearTimeout(timeoutId);
-      throw new ApiError({
-        kind: "cancelled",
-        message: "Request cancelled.",
-        retryable: true,
-      });
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new ApiError({ kind: "cancelled", message: "Request cancelled.", retryable: true }));
+      return;
     }
-    externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new ApiError({ kind: "cancelled", message: "Request cancelled.", retryable: true }));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+function isTransientRetryable(err: ApiError): boolean {
+  if (err.kind === "network") return true;
+  if (err.kind === "server" && err.status !== null && TRANSIENT_HTTP_STATUSES.has(err.status)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Shared low-level fetch wrapper returning the raw `Response` (for JSON or binary downloads).
+ * Enforces JWT propagation, AbortController timeout, cancellation, controlled transient retry,
+ * and typed `ApiError` classification without ever leaking tokens.
+ */
+export async function apiFetchRaw(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<Response> {
+  const {
+    accessToken,
+    timeoutMs = 15000,
+    externalSignal,
+    retries = 0,
+    retryDelayMs = 350,
+    ...fetchOptions
+  } = options;
+
+  const maxAttempts = Math.max(1, 1 + Math.min(2, Math.max(0, retries)));
+  let lastError: ApiError | null = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    let timedOut = false;
+
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        clearTimeout(timeoutId);
+        throw new ApiError({
+          kind: "cancelled",
+          message: "Request cancelled.",
+          retryable: true,
+        });
+      }
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+
+    try {
+      const headers = new Headers(fetchOptions.headers);
+      if (accessToken) {
+        headers.set("Authorization", `Bearer ${accessToken}`);
+      }
+      if (fetchOptions.body && !headers.has("Content-Type")) {
+        headers.set("Content-Type", "application/json");
+      }
+
+      const res = await fetch(`${apiBaseUrl()}${path}`, {
+        ...fetchOptions,
+        headers,
+        signal: controller.signal,
+        cache: "no-store",
+      });
+
+      if (!res.ok) {
+        throw mapHttpError(res.status, path, res.headers.get("Retry-After"));
+      }
+
+      return res;
+    } catch (err) {
+      let apiErr: ApiError;
+      if (err instanceof ApiError) {
+        apiErr = err;
+      } else if (timedOut) {
+        apiErr = new ApiError({
+          kind: "timeout",
+          message: `The server took longer than ${Math.round(timeoutMs / 1000)}s to respond. Please retry.`,
+          retryable: true,
+        });
+      } else if (externalSignal?.aborted || (err instanceof Error && err.name === "AbortError")) {
+        apiErr = new ApiError({
+          kind: "cancelled",
+          message: "Request cancelled.",
+          retryable: true,
+        });
+      } else {
+        apiErr = new ApiError({
+          kind: "network",
+          message:
+            "Could not reach the FLUXORA API (network, offline, or CORS error). Check your connection and retry.",
+          retryable: true,
+        });
+      }
+
+      lastError = apiErr;
+      const canRetry = attempt < maxAttempts - 1 && isTransientRetryable(apiErr);
+      if (!canRetry) {
+        throw apiErr;
+      }
+      await sleepAbortable(retryDelayMs * (attempt + 1), externalSignal);
+    } finally {
+      clearTimeout(timeoutId);
+      externalSignal?.removeEventListener("abort", onExternalAbort);
+    }
   }
 
-  try {
-    const headers = new Headers(fetchOptions.headers);
-    if (accessToken) {
-      headers.set("Authorization", `Bearer ${accessToken}`);
-    }
-    if (fetchOptions.body && !headers.has("Content-Type")) {
-      headers.set("Content-Type", "application/json");
-    }
-
-    const res = await fetch(`${apiBaseUrl()}${path}`, {
-      ...fetchOptions,
-      headers,
-      signal: controller.signal,
-      cache: "no-store",
-    });
-
-    if (!res.ok) {
-      throw mapHttpError(res.status, path, res.headers.get("Retry-After"));
-    }
-
-    return (await res.json()) as T;
-  } catch (err) {
-    if (err instanceof ApiError) {
-      throw err;
-    }
-    if (timedOut) {
-      throw new ApiError({
-        kind: "timeout",
-        message: `The server took longer than ${Math.round(timeoutMs / 1000)}s to respond. Please retry.`,
-        retryable: true,
-      });
-    }
-    if (externalSignal?.aborted || (err instanceof Error && err.name === "AbortError")) {
-      throw new ApiError({
-        kind: "cancelled",
-        message: "Request cancelled.",
-        retryable: true,
-      });
-    }
-    throw new ApiError({
+  throw (
+    lastError ??
+    new ApiError({
       kind: "network",
-      message:
-        "Could not reach the FLUXORA API (network, offline, or CORS error). Check your connection and retry.",
+      message: "Request failed unexpectedly.",
       retryable: true,
+    })
+  );
+}
+
+/**
+ * Shared typed JSON API client built on `apiFetchRaw`.
+ */
+export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+  const res = await apiFetchRaw(path, options);
+  try {
+    return (await res.json()) as T;
+  } catch {
+    throw new ApiError({
+      kind: "server",
+      status: res.status,
+      retryable: true,
+      message: "Received an invalid JSON response from the FLUXORA API.",
     });
-  } finally {
-    clearTimeout(timeoutId);
-    externalSignal?.removeEventListener("abort", onExternalAbort);
   }
 }
 
 export function fetchApiHealth(): Promise<HealthStatus> {
-  return apiRequest<HealthStatus>("/health", { method: "GET", timeoutMs: 8000 });
+  return apiRequest<HealthStatus>("/health", { method: "GET", timeoutMs: 8000, retries: 1 });
 }
 
 export function fetchApiMe(accessToken: string): Promise<MePayload> {
-  return apiRequest<MePayload>("/api/v1/me", { method: "GET", accessToken });
+  return apiRequest<MePayload>("/api/v1/me", { method: "GET", accessToken, retries: 1 });
 }
 
 export function deleteAccountViaApi(

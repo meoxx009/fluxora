@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { getPublicEnv } from "@/lib/env";
+import { ApiError, apiRequest } from "@/lib/api";
 
 export interface PublicReview {
   id: string;
@@ -76,13 +76,10 @@ export function formatReviewDate(isoDate: string): string {
 
 export async function fetchApprovedReviews(limit = 12): Promise<PublicReview[]> {
   try {
-    const apiBase = getPublicEnv().NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
-    const res = await fetch(`${apiBase}/api/v1/reviews?limit=${limit}&offset=0`, {
-      method: "GET",
-      cache: "no-store",
-    });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { items?: PublicReview[] };
+    const data = await apiRequest<{ items?: PublicReview[] }>(
+      `/api/v1/reviews?limit=${limit}&offset=0`,
+      { method: "GET", timeoutMs: 8000, retries: 1 },
+    );
     return Array.isArray(data.items) ? data.items : [];
   } catch {
     return [];
@@ -92,31 +89,22 @@ export async function fetchApprovedReviews(limit = 12): Promise<PublicReview[]> 
 export async function submitCustomerReview(
   payload: ReviewSubmissionPayload,
 ): Promise<ReviewSubmissionResult> {
-  const apiBase = getPublicEnv().NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
-  const res = await fetch(`${apiBase}/api/v1/reviews`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-
-  if (res.status === 409) {
-    throw new Error("You have already submitted this exact review.");
-  }
-  if (res.status === 429) {
-    throw new Error("Too many submissions right now. Please try again later.");
-  }
-  if (!res.ok) {
-    let detail = "Could not submit your review right now. Please try again.";
-    try {
-      const errBody = (await res.json()) as { detail?: string };
-      if (typeof errBody.detail === "string" && errBody.detail.trim()) {
-        detail = errBody.detail;
+  try {
+    return await apiRequest<ReviewSubmissionResult>("/api/v1/reviews", {
+      method: "POST",
+      timeoutMs: 12000,
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    if (err instanceof ApiError) {
+      if (err.status === 409) {
+        throw new Error("You have already submitted this exact review.");
       }
-    } catch {
-      // keep safe generic message
+      if (err.kind === "rate_limited") {
+        throw new Error("Too many submissions right now. Please try again later.");
+      }
+      throw new Error(err.message);
     }
-    throw new Error(detail);
+    throw new Error("Could not submit your review right now. Please try again.");
   }
-
-  return (await res.json()) as ReviewSubmissionResult;
 }

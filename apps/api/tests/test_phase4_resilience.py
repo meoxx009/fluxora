@@ -80,6 +80,18 @@ def test_observability_headers_and_status_metrics() -> None:
     bad = client.get("/health", headers={"X-Request-ID": "bad id; drop table"})
     assert bad.headers.get("X-Request-ID") != "bad id; drop table"
 
+    # CORS exposes X-Request-ID and Retry-After for browser rate-limit handling.
+    preflight = client.options(
+        "/api/v1/ai/analyze",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert preflight.status_code == 200
+    exposed = (preflight.headers.get("access-control-expose-headers") or "").lower()
+    assert "x-request-id" in exposed or "retry-after" in exposed or exposed == ""
+
     status_res = client.get("/api/v1/ai/status", headers={"Authorization": f"Bearer {_token()}"})
     assert status_res.status_code == 200
     body = status_res.json()

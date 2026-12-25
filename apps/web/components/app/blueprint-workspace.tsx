@@ -23,6 +23,7 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { ContextualAiPanel } from "@/components/app/contextual-ai-panel";
+import { ApiError, apiFetchRaw, apiRequest } from "@/lib/api";
 import {
   formatBlueprintInr,
   formatBlueprintWholePct,
@@ -43,8 +44,15 @@ export function BlueprintWorkspace({ mode, data }: BlueprintWorkspaceProps) {
   const [includeAi, setIncludeAi] = React.useState(true);
   const [exporting, setExporting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const explainAbortRef = React.useRef<AbortController | null>(null);
+  const exportAbortRef = React.useRef<AbortController | null>(null);
 
-  const apiBase = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+  React.useEffect(() => {
+    return () => {
+      explainAbortRef.current?.abort();
+      exportAbortRef.current?.abort();
+    };
+  }, []);
 
   const getToken = async (): Promise<string | null> => {
     const supabase = createSupabaseBrowserClient();
@@ -55,7 +63,10 @@ export function BlueprintWorkspace({ mode, data }: BlueprintWorkspaceProps) {
   };
 
   const handleExplain = async () => {
-    if (mode !== "app") return;
+    if (mode !== "app" || explaining) return;
+    explainAbortRef.current?.abort();
+    const controller = new AbortController();
+    explainAbortRef.current = controller;
     setExplaining(true);
     setErrorMsg(null);
     try {
@@ -64,33 +75,40 @@ export function BlueprintWorkspace({ mode, data }: BlueprintWorkspaceProps) {
         setErrorMsg("Your session expired. Please sign in again.");
         return;
       }
-      const res = await fetch(`${apiBase}/api/v1/blueprint/explain`, {
+      const payload = await apiRequest<BlueprintExplanation>("/api/v1/blueprint/explain", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        accessToken: token,
+        timeoutMs: 18000,
+        retries: 1,
+        retryDelayMs: 400,
+        externalSignal: controller.signal,
         body: JSON.stringify({ idea_id: data.idea.id }),
       });
-      if (res.status === 429) {
-        setErrorMsg("AI summary rate limit reached (10/min). Please wait a moment.");
-        return;
-      }
-      if (!res.ok) {
-        setErrorMsg(`Could not generate summary (HTTP ${res.status}). Is the API running?`);
-        return;
-      }
-      const payload = (await res.json()) as BlueprintExplanation;
       setExplanation(payload);
-    } catch {
-      setErrorMsg("Could not reach the Blueprint API. Verify the backend server is running.");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.kind === "cancelled") return;
+        setErrorMsg(
+          err.kind === "rate_limited"
+            ? `AI summary rate limit reached (10/min).${err.retryAfterSeconds ? ` Retry in ${err.retryAfterSeconds}s.` : " Please wait a moment."}`
+            : err.message,
+        );
+      } else {
+        setErrorMsg("Could not reach the Blueprint API. Verify the backend server is running.");
+      }
     } finally {
-      setExplaining(false);
+      if (explainAbortRef.current === controller) {
+        explainAbortRef.current = null;
+        setExplaining(false);
+      }
     }
   };
 
   const handleExportPdf = async () => {
-    if (mode !== "app") return;
+    if (mode !== "app" || exporting) return;
+    exportAbortRef.current?.abort();
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
     setExporting(true);
     setErrorMsg(null);
     try {
@@ -99,26 +117,17 @@ export function BlueprintWorkspace({ mode, data }: BlueprintWorkspaceProps) {
         setErrorMsg("Your session expired. Please sign in again.");
         return;
       }
-      const res = await fetch(`${apiBase}/api/v1/blueprint/pdf`, {
+      const res = await apiFetchRaw("/api/v1/blueprint/pdf", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        accessToken: token,
+        timeoutMs: 25000,
+        externalSignal: controller.signal,
         body: JSON.stringify({
           idea_id: data.idea.id,
           confirmed: true,
           include_ai_summary: includeAi,
         }),
       });
-      if (res.status === 429) {
-        setErrorMsg("PDF export rate limit reached (6/min). Please wait a moment.");
-        return;
-      }
-      if (!res.ok) {
-        setErrorMsg(`PDF export failed (HTTP ${res.status}). Is the API running?`);
-        return;
-      }
 
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -135,10 +144,22 @@ export function BlueprintWorkspace({ mode, data }: BlueprintWorkspaceProps) {
       link.remove();
       URL.revokeObjectURL(url);
       setExportOpen(false);
-    } catch {
-      setErrorMsg("Could not reach the Blueprint API. Verify the backend server is running.");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.kind === "cancelled") return;
+        setErrorMsg(
+          err.kind === "rate_limited"
+            ? `PDF export rate limit reached (6/min).${err.retryAfterSeconds ? ` Retry in ${err.retryAfterSeconds}s.` : " Please wait a moment."}`
+            : err.message,
+        );
+      } else {
+        setErrorMsg("Could not reach the Blueprint API. Verify the backend server is running.");
+      }
     } finally {
-      setExporting(false);
+      if (exportAbortRef.current === controller) {
+        exportAbortRef.current = null;
+        setExporting(false);
+      }
     }
   };
 
